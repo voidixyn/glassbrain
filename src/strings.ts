@@ -37,13 +37,25 @@ export interface GraphStrings {
   stackLayer: (layer: string, on: boolean) => string;
   stack: string;
   stackTip: (on: boolean) => string;
+  flow?: string;
+  flowKey?: string;
+  flowOrder?: string;
   /* ⋯ */
   more: string;
   origins: string;
   allOrigins: string;
+  viewSubtree?: string;
+  viewSubtreeTip?: string;
+  exitScopeLabel?: string;
+  exitScope?: string;
+  absentNode?: string;
+  absentSource?: string;
+  enteredScope?: string;
+  leftScope?: string;
   /* validation */
-  issuesTip: (errors: number, warns: number) => string;
-  issuesTitle: (errors: number, warns: number) => string;
+  issuesBySource?: (review: number, lint: number) => string;
+  issuesTip: (errors: number, warns: number, infos?: number) => string;
+  issuesTitle: (errors: number, warns: number, infos?: number, groups?: number) => string;
   moreItems: (n: number) => string;
   /* camera */
   cameraTip: string;
@@ -54,6 +66,7 @@ export interface GraphStrings {
   legend: string;
   /** Names of the two legend entries without a kind name, and their tooltips. */
   legendPlainName: string;
+  noColor: string;
   legendPlain: string;
   legendContainsName: string;
   legendContains: string;
@@ -67,18 +80,33 @@ export interface GraphStrings {
   legendReset: string;
   /* details */
   node: string;
+  edge?: string;
+  back?: string;
+  showLess?: string;
+  position?: string;
+  inEdges?: string;
+  outEdges?: string;
+  previousSibling?: string;
+  nextSibling?: string;
+  beforeSibling?: string;
+  lastSibling?: string;
   /** A selected node with nothing to show beyond its name. */
   noDetails: string;
   close: string;
+  resizeDetails?: string;
   /* editing */
   addNode: string;
   addEdge: string;
   /** The canvas ⋯ menu: lay out the same data again. */
   relayout: string;
+  restructure: string;
+  restructureFull?: string;
   edit: string;
   editNode: string;
   newNode: string;
   newEdge: string;
+  editEdge?: string;
+  clearField?: string;
   id: string;
   idHint: string;
   parent: string;
@@ -101,8 +129,17 @@ export interface GraphStrings {
   error: Record<EditError, string>;
 }
 
-export const EN: GraphStrings = {
+export const EN: Required<GraphStrings> = {
   empty: 'No data yet',
+  viewSubtree: 'Scope',
+  viewSubtreeTip: 'View subtree',
+  restructureFull: 'Auto-fix full graph',
+  exitScopeLabel: 'Exit scope',
+  exitScope: 'Return to full graph',
+  absentNode: 'This node is absent in this pass.',
+  absentSource: 'No graph content from this file in this pass.',
+  enteredScope: 'Moved into view',
+  leftScope: 'Moved out of view',
   stats: (n, e) => `${n} nodes · ${e} edges`,
   layingOut: (d, t) => `Laying out ${d}/${t}`,
   preparing: 'Preparing layout…',
@@ -121,22 +158,32 @@ export const EN: GraphStrings = {
   keysPick: 'select',
   keysClear: 'clear',
   viewLayer: (l) => `View “${l}”`,
-  stackLayer: (l, on) => `${on ? 'Hide' : 'Stack'} “${l}”`,
+  stackLayer: (l, on) => `${on ? 'Hide' : 'Show'} “${l}”`,
   stack: 'Stack layers',
-  stackTip: (on) => (on ? 'Stacked (turn off to view one layer at a time)' : 'Stack layers (2.5D)'),
+  stackTip: (on) => (on ? 'Turn off stacking and show all layers' : 'Stack layers (2.5D)'),
+  flow: 'Flow view',
+  flowKey: 'Frame: children. Arrow: reading order.', flowOrder: 'Reading order',
   more: 'More',
   origins: 'Source',
   allOrigins: 'All sources',
-  issuesTip: (e, w) => [e && `${e} error${e > 1 ? 's' : ''}`, w && `${w} warning${w > 1 ? 's' : ''}`].filter(Boolean).join(' · '),
-  issuesTitle: (e, w) => `Checks · ${[e && `${e} errors`, w && `${w} warnings`].filter(Boolean).join(' · ')}`,
+  issuesBySource: (review, lint) => {
+    const count = (n: number) => `${n} ${n === 1 ? 'category' : 'categories'}`;
+    return `Data review · ${count(review)} / Graph lint · ${count(lint)}`;
+  },
+  issuesTip: (e, w, i) => [e && `${e} error${e > 1 ? 's' : ''}`, w && `${w} warning${w > 1 ? 's' : ''}`, i && `${i} info`].filter(Boolean).join(' · '),
+  issuesTitle: (e, w, i, groups) => {
+    const count = groups ?? e + w + (i ?? 0);
+    return count ? `Graph checks · ${count} ${count === 1 ? 'category' : 'categories'}` : 'Graph checks · No findings';
+  },
   moreItems: (n) => `${n} more`,
-  cameraTip: 'Scroll / two fingers to pan · ⌘ + scroll or pinch to zoom',
+  cameraTip: 'Scroll or drag to pan · Hold on touch to probe · ⌘ + scroll or pinch to zoom',
   zoomIn: 'Zoom in (+)',
   zoomOut: 'Zoom out (-)',
   fit: 'Fit (0)',
   legend: 'Legend',
   legendPlainName: 'Default',
-  legendPlain: 'Nodes without a color of their own: containers and placeholders, shaded by how much hangs under them',
+  noColor: 'no colour set',
+  legendPlain: 'Nodes without a kind use the skeleton color, shaded by subtree size',
   legendContainsName: 'Contains',
   legendHint: 'Hover an item: color, hide, size',
   legendContains: 'Containment: one shade from light to dark, trunk thick, leaves thin',
@@ -147,15 +194,19 @@ export const EN: GraphStrings = {
   legendSize: 'Size',
   legendReset: 'Reset',
   node: 'Node',
+  edge: 'Edge', back: 'Back', showLess: 'Show less', position: 'Position', previousSibling: 'Previous sibling', nextSibling: 'Next sibling', beforeSibling: 'Before', lastSibling: 'Last',
+  inEdges: 'In-edges', outEdges: 'Out-edges',
   noDetails: 'No details yet',
   close: 'Close',
+  resizeDetails: 'Resize details panel',
   addNode: 'Add node…',
   addEdge: 'Add edge…',
   relayout: 'Re-layout',
+  restructure: 'Auto-fix',
   edit: 'Edit',
   editNode: 'Edit node',
   newNode: 'New node',
-  newEdge: 'New edge',
+  newEdge: 'New edge', editEdge: 'Edit edge', clearField: 'Clear',
   id: 'id',
   idHint: 'Unique, cannot be changed later',
   parent: 'Inside',
@@ -181,6 +232,9 @@ export const EN: GraphStrings = {
     'no-node': 'Node not found',
     'no-parent': 'Parent not found',
     cycle: 'Cannot be placed inside itself',
+    'multiple-roots': 'Choose a parent. The graph already has a root.',
+    'invalid-position': 'Choose a different node in the same children list',
+    'order-invalid': 'Order must be positive and unique among siblings (blank = unordered)',
     'has-children': 'Has children — delete or move them first',
     'no-endpoint': 'Pick both ends',
     'self-loop': 'Both ends are the same node',

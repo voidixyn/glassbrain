@@ -1,0 +1,683 @@
+{
+  "nodes": [
+    {
+      "id": "docs-journeys",
+      "label": "Documentation user journeys",
+      "kind": "folder",
+      "description": "Independent reading of `RARgames/4gaBoardsDocs@56c04fa/docs`. One observable user action per step, ordered by journey. Source paths are relative to the repo.",
+      "children": [
+        {
+          "id": "docs-onboarding",
+          "label": "Onboarding",
+          "kind": "folder",
+          "description": "First contact: create an account, sign in, and learn the four-level model.",
+          "children": [
+            {
+              "id": "docs-account",
+              "label": "Create an account",
+              "kind": "journey",
+              "description": "A new user opens the instance and creates an account. Source: `docs/account.md`, `docs/intro.md`.",
+              "children": [
+                {
+                  "id": "docs-account-open",
+                  "label": "Open the instance",
+                  "kind": "step",
+                  "description": "Go to the instance URL; the login screen appears. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-account-register",
+                  "label": "Choose Create an account",
+                  "kind": "step",
+                  "description": "Click the 'Create an account' button; the registration screen opens. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-account-password",
+                  "label": "Enter email and strong password",
+                  "kind": "step",
+                  "description": "Fill in an email and a strong password. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-account-policy",
+                  "label": "Accept terms and privacy policy",
+                  "kind": "step",
+                  "description": "Accept the Terms of Service and Privacy Policy before submitting the form. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-account-sso",
+                  "label": "Or register with SSO",
+                  "kind": "step",
+                  "description": "Register through Google, Microsoft, GitHub, or generic OIDC when the instance enables SSO. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-account-admin-disabled",
+                  "label": "Fallback: admin adds user",
+                  "kind": "step",
+                  "description": "If both registration methods are unavailable, registration is disabled and an administrator must add the user manually. Source: `docs/account.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-login",
+              "label": "Sign in",
+              "kind": "journey",
+              "description": "A returning user signs in. Source: `docs/account.md`.",
+              "children": [
+                {
+                  "id": "docs-login-open",
+                  "label": "Open the login screen",
+                  "kind": "step",
+                  "description": "The login screen is the entry point for an existing account. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-login-credentials",
+                  "label": "Submit credentials",
+                  "kind": "step",
+                  "description": "Enter the account credentials and sign in. Source: `docs/account.md`."
+                },
+                {
+                  "id": "docs-login-sso",
+                  "label": "Sign in with SSO",
+                  "kind": "step",
+                  "description": "Use the configured SSO provider instead of a local password. Source: `docs/account.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-getting-started",
+              "label": "Learn the structure",
+              "kind": "journey",
+              "description": "Orient in the product after first login. Source: `docs/intro.md`, `docs/structure.md`.",
+              "children": [
+                {
+                  "id": "docs-start-main",
+                  "label": "See the main board view",
+                  "kind": "step",
+                  "description": "The main view is a Kanban board with cards across lists. Source: `docs/intro.md`."
+                },
+                {
+                  "id": "docs-start-structure",
+                  "label": "Read the four-level model",
+                  "kind": "step",
+                  "description": "Project contains boards; a board is shown as list view or board view; a list contains cards. Source: `docs/structure.md`."
+                },
+                {
+                  "id": "docs-start-navigate",
+                  "label": "Follow section links",
+                  "kind": "step",
+                  "description": "The intro links to account, project, board, list, card, sidebar, settings, and administration pages. Source: `docs/intro.md`."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "docs-work-structure",
+          "label": "Work structure",
+          "kind": "folder",
+          "description": "Projects, boards, lists, and cards form the four-level work structure. Source: `docs/structure.md`.",
+          "children": [
+            {
+              "id": "docs-project",
+              "label": "Create and open a project",
+              "kind": "journey",
+              "description": "A user creates a project from the dashboard or sidebar and opens it. Source: `docs/project.md`.",
+              "children": [
+                {
+                  "id": "docs-project-dashboard",
+                  "label": "Open the dashboard",
+                  "kind": "step",
+                  "description": "Click the 4ga Boards logo in the header to return to the projects dashboard. Source: `docs/project.md`."
+                },
+                {
+                  "id": "docs-project-create",
+                  "label": "Add a project",
+                  "kind": "step",
+                  "description": "Click '+Add project' at the bottom of the sidebar or top-right of the dashboard, then name it. Source: `docs/project.md`."
+                },
+                {
+                  "id": "docs-project-menu",
+                  "label": "Open the project menu",
+                  "kind": "step",
+                  "description": "Hover the project and use the ellipsis menu to rename, open settings, view activity, or add a board. Source: `docs/project.md`."
+                },
+                {
+                  "id": "docs-project-open",
+                  "label": "Open the project",
+                  "kind": "step",
+                  "description": "Click the project tile or sidebar name to see its board view. Source: `docs/project.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-board",
+              "label": "Create and manage a board",
+              "kind": "journey",
+              "description": "A project manager creates a board and uses its toolbar and menu. Source: `docs/board.md`.",
+              "children": [
+                {
+                  "id": "docs-board-create",
+                  "label": "Add a board",
+                  "kind": "step",
+                  "description": "Use '+Add Board' at the top-right, the project sidebar menu, or the sidebar bottom. Source: `docs/board.md`."
+                },
+                {
+                  "id": "docs-board-template",
+                  "label": "Pick a template",
+                  "kind": "step",
+                  "description": "Choose one of the available templates (simple or kanban) in the board creation popup. Source: `docs/board.md`."
+                },
+                {
+                  "id": "docs-board-menu",
+                  "label": "Edit the board",
+                  "kind": "step",
+                  "description": "Hover the board in the sidebar; the ellipsis menu renames, reorders, deletes, or exports the board. Source: `docs/board.md`."
+                },
+                {
+                  "id": "docs-board-toolbar",
+                  "label": "Use the board toolbar",
+                  "kind": "step",
+                  "description": "The toolbar exposes GitHub integration, filtered card count, memberships, filters, and the board/list view switch. Source: `docs/board.md`."
+                },
+                {
+                  "id": "docs-board-permissions",
+                  "label": "Assign a board permission",
+                  "kind": "step",
+                  "description": "Documented roles are project manager, editor, commenter, and viewer. Source: `docs/board.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-list",
+              "label": "Create and manage a list",
+              "kind": "journey",
+              "description": "Lists are board columns that hold cards. Source: `docs/list.md`.",
+              "children": [
+                {
+                  "id": "docs-list-create",
+                  "label": "Add a list",
+                  "kind": "step",
+                  "description": "Click '+add list' on the board, name it, then confirm with 'Add List'. Source: `docs/list.md`."
+                },
+                {
+                  "id": "docs-list-edit",
+                  "label": "Edit or delete a list",
+                  "kind": "step",
+                  "description": "The list ellipsis menu can add a card, delete the list, and show list activity. Source: `docs/list.md`."
+                },
+                {
+                  "id": "docs-list-move",
+                  "label": "Reorder the list",
+                  "kind": "step",
+                  "description": "Drag and drop a list within the same board; moving across boards or projects is not supported. Source: `docs/list.md`."
+                },
+                {
+                  "id": "docs-list-hide",
+                  "label": "Hide or show a list",
+                  "kind": "step",
+                  "description": "Use the triangle next to the list name; hidden lists show how many cards they hold. Source: `docs/list.md`."
+                },
+                {
+                  "id": "docs-list-in-listview",
+                  "label": "Use lists in list view",
+                  "kind": "step",
+                  "description": "The List column identifies a card's list and can move cards between lists. Source: `docs/list.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-card",
+              "label": "Create and open a card",
+              "kind": "journey",
+              "description": "A card represents one task and opens in a side panel. Source: `docs/card.md`.",
+              "children": [
+                {
+                  "id": "docs-card-create",
+                  "label": "Add a card",
+                  "kind": "step",
+                  "description": "Use '+ Add Card' at the bottom of a list, the list menu, or the list-view bottom pane. Source: `docs/card.md`."
+                },
+                {
+                  "id": "docs-card-move",
+                  "label": "Move a card",
+                  "kind": "step",
+                  "description": "Drag a card between lists, including hidden lists; cross-board moves use the card menu. Source: `docs/card.md`."
+                },
+                {
+                  "id": "docs-card-menu",
+                  "label": "Open the card menu",
+                  "kind": "step",
+                  "description": "The ellipsis menu edits name, members, labels, due date, timer, move, duplicate, copy link, activity, and delete. Source: `docs/card.md`."
+                },
+                {
+                  "id": "docs-card-open",
+                  "label": "Open the card view",
+                  "kind": "step",
+                  "description": "Clicking a card opens it on the right side while the board remains usable. Source: `docs/card.md`."
+                },
+                {
+                  "id": "docs-card-options",
+                  "label": "Edit card details",
+                  "kind": "step",
+                  "description": "The card view exposes subscription, title, list, members, labels, due date, timer, description, tasks, attachments, and comments. Source: `docs/card.md`."
+                },
+                {
+                  "id": "docs-card-editor",
+                  "label": "Write in the markdown editor",
+                  "kind": "step",
+                  "description": "Descriptions and comments use a markdown editor with shortcuts, issue links, commit links, and mentions. Source: `docs/card.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-views",
+              "label": "Switch board and list views",
+              "kind": "journey",
+              "description": "Both views are interchangeable and stay in sync. Source: `docs/board-view.md`, `docs/list-view.md`.",
+              "children": [
+                {
+                  "id": "docs-view-board",
+                  "label": "Use board view",
+                  "kind": "step",
+                  "description": "Classic Kanban view with lists and cards. Source: `docs/board-view.md`."
+                },
+                {
+                  "id": "docs-view-list",
+                  "label": "Use list view",
+                  "kind": "step",
+                  "description": "A table row per card with columns for notifications, name, labels, members, list, description, attachments, comments, dates, timer, tasks, and actions. Source: `docs/list-view.md`."
+                },
+                {
+                  "id": "docs-view-list-sort",
+                  "label": "Sort and resize list view",
+                  "kind": "step",
+                  "description": "Sort columns ascending/descending, multi-sort, resize columns, and change visible columns. Source: `docs/list-view.md`."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "docs-collaboration",
+          "label": "Collaboration and migration",
+          "kind": "folder",
+          "description": "Notifications, activity history, sidebar navigation, and import/export. Source: `docs/notifications.md`, `docs/sidebar.md`, `docs/import-export.md`.",
+          "children": [
+            {
+              "id": "docs-notifications",
+              "label": "Read and manage notifications",
+              "kind": "journey",
+              "description": "A user opens the notification panel, reads items, filters, and acts on them. Source: `docs/notifications.md`.",
+              "children": [
+                {
+                  "id": "docs-notify-open",
+                  "label": "Open notifications",
+                  "kind": "step",
+                  "description": "Click the bell icon in the top-right corner; the panel opens on the side. Source: `docs/notifications.md`."
+                },
+                {
+                  "id": "docs-notify-entry",
+                  "label": "Read a notification entry",
+                  "kind": "step",
+                  "description": "An entry shows category, user/time, description, linked board/project, read toggle, and delete. Source: `docs/notifications.md`."
+                },
+                {
+                  "id": "docs-notify-filter",
+                  "label": "Filter notifications",
+                  "kind": "step",
+                  "description": "Use the filter box and double-arrow to switch All, Project, Board, User, Card, or Text/type. Source: `docs/notifications.md`."
+                },
+                {
+                  "id": "docs-notify-actions",
+                  "label": "Bulk notification actions",
+                  "kind": "step",
+                  "description": "The ellipsis marks all read/unread, deletes all, or deletes read notifications. Source: `docs/notifications.md`."
+                },
+                {
+                  "id": "docs-notify-center",
+                  "label": "Open full Notification Center",
+                  "kind": "step",
+                  "description": "Click the icon left of the ellipsis to open the fullscreen Notification Center. Source: `docs/notifications.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-activity",
+              "label": "Check an activity log",
+              "kind": "journey",
+              "description": "Activity is available from element menus. Source: `docs/notifications.md`.",
+              "children": [
+                {
+                  "id": "docs-activity-open",
+                  "label": "Open Check activity",
+                  "kind": "step",
+                  "description": "Use the element ellipsis menu and choose Check activity. Source: `docs/notifications.md`."
+                },
+                {
+                  "id": "docs-activity-read",
+                  "label": "Read the activity popup",
+                  "kind": "step",
+                  "description": "The popup shows creation time, last update, and every activity on the element. Source: `docs/notifications.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-sidebar",
+              "label": "Navigate with the sidebar",
+              "kind": "journey",
+              "description": "The sidebar is the persistent project/board navigator. Source: `docs/sidebar.md`.",
+              "children": [
+                {
+                  "id": "docs-sidebar-navigate",
+                  "label": "Navigate projects and boards",
+                  "kind": "step",
+                  "description": "Click a project or board name; the selected item is highlighted. Source: `docs/sidebar.md`."
+                },
+                {
+                  "id": "docs-sidebar-filter",
+                  "label": "Filter projects or boards",
+                  "kind": "step",
+                  "description": "Use the sidebar filter and switch its target between projects (P) and boards (B). Source: `docs/sidebar.md`."
+                },
+                {
+                  "id": "docs-sidebar-manage",
+                  "label": "Manage from the sidebar",
+                  "kind": "step",
+                  "description": "Show/hide boards, open the three-dot menu, or use '+ Add project' and '+ Add board'. Source: `docs/sidebar.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-import-export",
+              "label": "Import and export boards",
+              "kind": "journey",
+              "description": "Migration from Trello or 4ga Boards, plus board export. Source: `docs/import-export.md`.",
+              "children": [
+                {
+                  "id": "docs-import-trello",
+                  "label": "Import a Trello board",
+                  "kind": "step",
+                  "description": "Create a board, choose Import, select the Trello .json file, name the board, and choose its project. Source: `docs/import-export.md`."
+                },
+                {
+                  "id": "docs-import-4ga",
+                  "label": "Import a 4ga Boards board",
+                  "kind": "step",
+                  "description": "Select the 4ga Boards export file, name the board, choose the project, and optionally add project managers or create missing users. Source: `docs/import-export.md`."
+                },
+                {
+                  "id": "docs-export-board",
+                  "label": "Export a board",
+                  "kind": "step",
+                  "description": "Open the board context menu and choose Export Board; save the resulting .tgz file. Source: `docs/import-export.md`."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "docs-settings",
+          "label": "Personal settings",
+          "kind": "folder",
+          "description": "Per-user profile, preferences, account, authentication, and about pages. Source: `docs/settings.md`.",
+          "children": [
+            {
+              "id": "docs-profile",
+              "label": "Edit the profile",
+              "kind": "journey",
+              "description": "A user changes avatar and displayed information. Source: `docs/settings.md`.",
+              "children": [
+                {
+                  "id": "docs-profile-avatar",
+                  "label": "Change the avatar",
+                  "kind": "step",
+                  "description": "Add an avatar from disk. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-profile-fields",
+                  "label": "Edit displayed details",
+                  "kind": "step",
+                  "description": "Change display name and optional phone and organization. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-profile-save",
+                  "label": "Save the profile",
+                  "kind": "step",
+                  "description": "Click Save to persist profile changes. Source: `docs/settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-preferences",
+              "label": "Change preferences",
+              "kind": "journey",
+              "description": "A user customizes language, theme, layout, fonts, view, and notification subscriptions. Source: `docs/settings.md`.",
+              "children": [
+                {
+                  "id": "docs-prefs-general",
+                  "label": "Adjust general preferences",
+                  "kind": "step",
+                  "description": "Language, theme (default/GitHub Dark/custom), theme shape, details font, default view, compact sidebar, list-view style, users-settings style, hide card activity, hide closest due date. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-prefs-notifications",
+                  "label": "Adjust notification subscriptions",
+                  "kind": "step",
+                  "description": "Subscribe to own cards, new boards, new projects, users notifications (admin), and instance notifications (admin). Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-prefs-admin",
+                  "label": "Admin-only preferences",
+                  "kind": "step",
+                  "description": "Subscribe to user and instance notifications is limited to administrators. Source: `docs/settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-account-settings",
+              "label": "Change account details",
+              "kind": "journey",
+              "description": "A user changes username or email with password confirmation. Source: `docs/settings.md`.",
+              "children": [
+                {
+                  "id": "docs-settings-username",
+                  "label": "Change the username",
+                  "kind": "step",
+                  "description": "Edit the username and provide the current password. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-settings-email",
+                  "label": "Change the email",
+                  "kind": "step",
+                  "description": "Edit the email and provide the current password. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-settings-password",
+                  "label": "Confirm with current password",
+                  "kind": "step",
+                  "description": "Both username and email changes require the current password. Source: `docs/settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-authentication",
+              "label": "Change the password",
+              "kind": "journey",
+              "description": "The authentication page is documented as password management. Source: `docs/settings.md`.",
+              "children": [
+                {
+                  "id": "docs-auth-password",
+                  "label": "Change current password",
+                  "kind": "step",
+                  "description": "Use the Authentication page to change the current password. Source: `docs/settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-about",
+              "label": "Use the About page",
+              "kind": "journey",
+              "description": "Build information, links, and Getting Started import. Source: `docs/settings.md`.",
+              "children": [
+                {
+                  "id": "docs-about-version",
+                  "label": "Read version information",
+                  "kind": "step",
+                  "description": "The page shows the current build and latest available version. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-about-import",
+                  "label": "Import Getting Started project",
+                  "kind": "step",
+                  "description": "Import the interactive Getting Started project from the About page. Source: `docs/settings.md`."
+                },
+                {
+                  "id": "docs-about-links",
+                  "label": "Follow product links",
+                  "kind": "step",
+                  "description": "Links include website, docs, donation, GitHub, X, YouTube, LinkedIn, Facebook, privacy policy, and terms. Source: `docs/settings.md`."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "docs-administration",
+          "label": "Administration",
+          "kind": "folder",
+          "description": "Management tiers, project settings, instance settings, and shortcuts. Source: `docs/admin-settings.md`, `docs/project-settings.md`, `docs/instance-settings.md`, `docs/shortcuts.md`.",
+          "children": [
+            {
+              "id": "docs-roles",
+              "label": "Understand management tiers",
+              "kind": "journey",
+              "description": "Three levels unlock different settings. Source: `docs/admin-settings.md`.",
+              "children": [
+                {
+                  "id": "docs-roles-user",
+                  "label": "User/member tier",
+                  "kind": "step",
+                  "description": "Members can access only projects and boards they were added to. Source: `docs/admin-settings.md`."
+                },
+                {
+                  "id": "docs-roles-manager",
+                  "label": "Project manager tier",
+                  "kind": "step",
+                  "description": "Managers manage everything inside a project, including members and boards. Source: `docs/admin-settings.md`."
+                },
+                {
+                  "id": "docs-roles-admin",
+                  "label": "Administrator tier",
+                  "kind": "step",
+                  "description": "Administrators access every instance setting and can create projects. Source: `docs/admin-settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-project-admin",
+              "label": "Manage a project",
+              "kind": "journey",
+              "description": "Project managers edit project settings. Source: `docs/project-settings.md`.",
+              "children": [
+                {
+                  "id": "docs-padmin-open",
+                  "label": "Open project settings",
+                  "kind": "step",
+                  "description": "Use the cog icon next to '+ Add Board' or the project sidebar ellipsis menu. Source: `docs/project-settings.md`."
+                },
+                {
+                  "id": "docs-padmin-edit",
+                  "label": "Rename the project",
+                  "kind": "step",
+                  "description": "Change the title and click Save. Source: `docs/project-settings.md`."
+                },
+                {
+                  "id": "docs-padmin-managers",
+                  "label": "Add or remove managers",
+                  "kind": "step",
+                  "description": "Manage project managers from project settings. Source: `docs/project-settings.md`."
+                },
+                {
+                  "id": "docs-padmin-background",
+                  "label": "Set the background",
+                  "kind": "step",
+                  "description": "Choose a background or upload an image for the project tile. Source: `docs/project-settings.md`."
+                },
+                {
+                  "id": "docs-padmin-delete",
+                  "label": "Delete the project",
+                  "kind": "step",
+                  "description": "Use Delete Project in the Danger Zone and confirm the popup. Source: `docs/project-settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-instance-admin",
+              "label": "Manage the instance",
+              "kind": "journey",
+              "description": "Administrators manage users and instance-wide options. Source: `docs/instance-settings.md`.",
+              "children": [
+                {
+                  "id": "docs-iadmin-users",
+                  "label": "Manage users",
+                  "kind": "step",
+                  "description": "View name, username, email, and last login; toggle administrator rights; add users; edit user settings and activity. Source: `docs/instance-settings.md`."
+                },
+                {
+                  "id": "docs-iadmin-registration",
+                  "label": "Toggle registration",
+                  "kind": "step",
+                  "description": "Control user registration and local-user registration. Source: `docs/instance-settings.md`."
+                },
+                {
+                  "id": "docs-iadmin-sso",
+                  "label": "Configure SSO registration",
+                  "kind": "step",
+                  "description": "Enable SSO registration, sync SSO data, and sync admin rights from the provider. Source: `docs/instance-settings.md`."
+                },
+                {
+                  "id": "docs-iadmin-project-creation",
+                  "label": "Allow project creation",
+                  "kind": "step",
+                  "description": "Project Creation For All Users and Allowed Registration Domains are instance options. Source: `docs/instance-settings.md`."
+                }
+              ]
+            },
+            {
+              "id": "docs-shortcuts",
+              "label": "Use keyboard shortcuts",
+              "kind": "journey",
+              "description": "Documented shortcuts speed up common actions. Source: `docs/shortcuts.md`.",
+              "children": [
+                {
+                  "id": "docs-shortcut-save",
+                  "label": "Ctrl+Enter saves text",
+                  "kind": "step",
+                  "description": "Saves description/comment/task text; while creating a card it opens the card view. Source: `docs/shortcuts.md`."
+                },
+                {
+                  "id": "docs-shortcut-multi",
+                  "label": "Shift+Enter creates more",
+                  "kind": "step",
+                  "description": "Keeps creating cards while adding a new card. Source: `docs/shortcuts.md`."
+                },
+                {
+                  "id": "docs-shortcut-scroll",
+                  "label": "Shift+Scroll moves horizontally",
+                  "kind": "step",
+                  "description": "Scroll across a board with many lists. Source: `docs/shortcuts.md`."
+                },
+                {
+                  "id": "docs-shortcut-tab",
+                  "label": "Tab switches filter types",
+                  "kind": "step",
+                  "description": "Cycle between notification and sidebar filter types while typing. Source: `docs/shortcuts.md`."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": []
+}

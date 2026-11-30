@@ -1,0 +1,1092 @@
+{
+  "name": "RAG & Agent Memory — 2026 snapshot",
+  "nodes": [
+    {
+      "id": "root",
+      "label": "RAG & Agent Memory: 2022 → 2026",
+      "kind": "root",
+      "description": "**This pass** is the complete snapshot through 2026. Every 2022 node is preserved with the same ID; new branches add adaptive, graph and agentic RAG, persistent agent-memory systems, memory benchmarks, and the protocol/context-engineering layer. Diff against `1-2022` to see exactly what the field added.",
+      "children": [
+        {
+          "id": "found",
+          "label": "Foundations (2014–2019)",
+          "kind": "theme",
+          "description": "Pre-LLM work on external, differentiable and long-range memory that later retrieval and agent-memory systems build on.",
+          "children": [
+            {
+              "id": "memnet",
+              "label": "Memory Networks",
+              "kind": "paper",
+              "year": 2014,
+              "venue": "ICLR 2015",
+              "authors": "Weston, Chopra, Bordes",
+              "arxiv": "1410.3916",
+              "description": "Adds a long-term memory module that a learned controller reads and writes. The ancestor of explicit read/write memory in later agents."
+            },
+            {
+              "id": "ntm",
+              "label": "Neural Turing Machine",
+              "kind": "paper",
+              "year": 2014,
+              "venue": "arXiv",
+              "authors": "Graves, Wayne, Danihelka",
+              "arxiv": "1410.5401",
+              "description": "Couples a neural controller to a differentiable external memory tape with read and write heads."
+            },
+            {
+              "id": "dnc",
+              "label": "Differentiable Neural Computer",
+              "kind": "paper",
+              "year": 2016,
+              "venue": "Nature",
+              "authors": "Graves et al.",
+              "arxiv": "1603.04467",
+              "description": "Extends the NTM with dynamic memory allocation and content-based addressing; a landmark in neural external memory."
+            },
+            {
+              "id": "transformer-xl",
+              "label": "Transformer-XL",
+              "kind": "paper",
+              "year": 2019,
+              "venue": "ACL 2019",
+              "authors": "Dai et al.",
+              "arxiv": "1901.02860",
+              "description": "Adds segment-level recurrence and relative position encodings so a Transformer can carry state beyond a fixed context window."
+            },
+            {
+              "id": "compressive",
+              "label": "Compressive Transformer",
+              "kind": "paper",
+              "year": 2019,
+              "venue": "ICLR 2020",
+              "authors": "Rae et al.",
+              "arxiv": "1911.05507",
+              "description": "Compresses older activations into a secondary memory, trading reconstruction for much longer effective context."
+            }
+          ]
+        },
+        {
+          "id": "rag",
+          "label": "Retrieval-Augmented Generation",
+          "kind": "theme",
+          "description": "Models that retrieve external evidence at inference time and condition generation on it, from the original recipe to adaptive, graph-structured and agentic retrieval.",
+          "children": [
+            {
+              "id": "rag-retrieval",
+              "label": "Retrieval models (2020–2022)",
+              "kind": "group",
+              "description": "Dense and nearest-neighbour retrievers that turn a query into evidence; the retrieval half of RAG.",
+              "children": [
+                {
+                  "id": "dpr",
+                  "label": "Dense Passage Retrieval (DPR)",
+                  "kind": "paper",
+                  "year": 2020,
+                  "venue": "EMNLP 2020",
+                  "authors": "Karpukhin et al.",
+                  "arxiv": "2004.04906",
+                  "description": "Dual-encoder dense retrieval trained on question–passage pairs; the retriever used by the original RAG model.",
+                  "children": []
+                },
+                {
+                  "id": "realm",
+                  "label": "REALM",
+                  "kind": "paper",
+                  "year": 2020,
+                  "venue": "ICML 2020",
+                  "authors": "Guu et al.",
+                  "arxiv": "2002.08909",
+                  "description": "Retrieval-augmented language-model pre-training with a salience-masked objective; retrieval is learned jointly with the model.",
+                  "children": []
+                },
+                {
+                  "id": "knnlm",
+                  "label": "kNN-LM",
+                  "kind": "paper",
+                  "year": 2020,
+                  "venue": "ICLR 2020",
+                  "authors": "Khandelwal et al.",
+                  "arxiv": "1911.00172",
+                  "description": "Interpolates a language model with a nearest-neighbour lookup over a datastore of past contexts. Early evidence that non-parametric memory helps generation."
+                }
+              ]
+            },
+            {
+              "id": "rag-core",
+              "label": "RAG & reader models (2020–2022)",
+              "kind": "group",
+              "description": "The original retrieval-augmented generation models and the reader architectures they use.",
+              "children": [
+                {
+                  "id": "rag-lewis",
+                  "label": "RAG (Lewis et al.)",
+                  "kind": "paper",
+                  "year": 2020,
+                  "venue": "NeurIPS 2020",
+                  "authors": "Lewis et al.",
+                  "arxiv": "2005.11401",
+                  "description": "The canonical RAG recipe: a DPR retriever supplies Wikipedia passages to a BART generator, marginalising over retrieved documents. Evaluated on open-domain QA.",
+                  "children": [
+                    {
+                      "id": "rag-seq",
+                      "label": "RAG-Sequence",
+                      "kind": "method",
+                      "year": 2020,
+                      "description": "Conditions the whole output sequence on the same retrieved passage."
+                    },
+                    {
+                      "id": "rag-token",
+                      "label": "RAG-Token",
+                      "kind": "method",
+                      "year": 2020,
+                      "description": "Lets each output token attend to a different retrieved passage."
+                    }
+                  ]
+                },
+                {
+                  "id": "fid",
+                  "label": "Fusion-in-Decoder (FiD)",
+                  "kind": "paper",
+                  "year": 2021,
+                  "venue": "EACL 2021",
+                  "authors": "Izacard & Grave",
+                  "arxiv": "2007.01282",
+                  "description": "Encodes each retrieved passage independently and fuses them inside the decoder. A strong, simple reader that became a standard RAG baseline.",
+                  "children": []
+                },
+                {
+                  "id": "retro",
+                  "label": "RETRO",
+                  "kind": "paper",
+                  "year": 2022,
+                  "venue": "ICML 2022",
+                  "authors": "Borgeaud et al.",
+                  "arxiv": "2112.04426",
+                  "description": "Retrieves from a trillion-token database through chunked cross-attention, scaling retrieval-augmented language modelling to web-scale corpora.",
+                  "children": []
+                },
+                {
+                  "id": "atlas",
+                  "label": "Atlas",
+                  "kind": "paper",
+                  "year": 2022,
+                  "venue": "arXiv",
+                  "authors": "Izacard et al.",
+                  "arxiv": "2208.03299",
+                  "description": "Few-shot retrieval-augmented language model with a jointly trained retriever and FiD-style reader; evaluated on KILT and open-domain QA.",
+                  "children": []
+                },
+                {
+                  "id": "hyde",
+                  "label": "HyDE",
+                  "kind": "paper",
+                  "year": 2022,
+                  "venue": "arXiv",
+                  "authors": "Gao et al.",
+                  "arxiv": "2212.10496",
+                  "description": "Generates a hypothetical answer document and retrieves with its dense embedding, giving zero-shot dense retrieval without relevance labels.",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "rag-adaptive",
+              "label": "Adaptive & corrective RAG (2023–2024)",
+              "kind": "group",
+              "description": "Follow-ups that decide *when* and *what* to retrieve, rather than always retrieving once.",
+              "children": [
+                {
+                  "id": "self-rag",
+                  "label": "Self-RAG",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "ICLR 2024",
+                  "authors": "Asai et al.",
+                  "arxiv": "2310.11511",
+                  "description": "Trains an LM to emit reflection tokens that decide when to retrieve and critique the relevance and support of evidence.",
+                  "children": [
+                    {
+                      "id": "self-rag-reflect",
+                      "label": "Reflection tokens",
+                      "kind": "method",
+                      "year": 2023,
+                      "description": "Retrieve / ISREL / ISSUP / ISUSE tokens control retrieval and generation quality at inference time."
+                    }
+                  ]
+                },
+                {
+                  "id": "flare",
+                  "label": "FLARE",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "EMNLP 2023",
+                  "authors": "Jiang et al.",
+                  "arxiv": "2305.06983",
+                  "description": "Retrieves proactively when generation confidence drops, using forward-looking sentences as queries.",
+                  "children": []
+                },
+                {
+                  "id": "ircot",
+                  "label": "IRCoT",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "ACL 2023",
+                  "authors": "Trivedi et al.",
+                  "arxiv": "2212.10509",
+                  "description": "Alternates chain-of-thought steps with retrieval for multi-hop QA, using each reasoning step to form the next query.",
+                  "children": []
+                },
+                {
+                  "id": "crag",
+                  "label": "Corrective RAG (CRAG)",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "authors": "Yan et al.",
+                  "arxiv": "2401.15884",
+                  "description": "Grades retrieved evidence, then corrects with web search or query decomposition when the retrieval is weak.",
+                  "children": []
+                },
+                {
+                  "id": "adaptive-rag",
+                  "label": "Adaptive-RAG",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "NAACL 2024",
+                  "authors": "Jeong et al.",
+                  "arxiv": "2403.14403",
+                  "description": "A classifier routes queries to no retrieval, single-step retrieval, or multi-step retrieval based on question complexity.",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "rag-structured",
+              "label": "Structured & graph RAG (2024–2025)",
+              "kind": "group",
+              "description": "Follow-ups that impose structure — trees, graphs, communities — on the retrieval corpus.",
+              "children": [
+                {
+                  "id": "raptor",
+                  "label": "RAPTOR",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "ICLR 2024",
+                  "authors": "Sarthi et al.",
+                  "arxiv": "2401.18059",
+                  "description": "Recursively clusters and summarises chunks into a tree, enabling retrieval at multiple abstraction levels.",
+                  "children": []
+                },
+                {
+                  "id": "graphrag",
+                  "label": "GraphRAG (Microsoft)",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "authors": "Edge et al.",
+                  "arxiv": "2404.16130",
+                  "description": "Builds an entity knowledge graph and hierarchical community summaries for query-focused summarisation.",
+                  "children": [
+                    {
+                      "id": "graphrag-communities",
+                      "label": "Community summaries",
+                      "kind": "method",
+                      "year": 2024,
+                      "description": "Leiden communities are summarised bottom-up and used to answer global questions over the corpus."
+                    }
+                  ]
+                },
+                {
+                  "id": "lightrag",
+                  "label": "LightRAG",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "authors": "Guo et al.",
+                  "arxiv": "2410.05779",
+                  "description": "Dual-level graph retrieval with incremental updates; a cheaper, faster alternative to GraphRAG.",
+                  "children": []
+                },
+                {
+                  "id": "hipporag",
+                  "label": "HippoRAG",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "NeurIPS 2024",
+                  "authors": "Gutiérrez et al.",
+                  "arxiv": "2405.14831",
+                  "description": "Combines a knowledge graph with Personalized PageRank to retrieve multi-hop evidence in a single shot.",
+                  "children": [
+                    {
+                      "id": "hipporag-ppr",
+                      "label": "KG + Personalized PageRank",
+                      "kind": "method",
+                      "year": 2024,
+                      "description": "Seeds PageRank from query entities and propagates relevance to multi-hop neighbours in an open knowledge graph."
+                    }
+                  ]
+                },
+                {
+                  "id": "hipporag2",
+                  "label": "HippoRAG 2",
+                  "kind": "paper",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "authors": "Gutiérrez et al.",
+                  "arxiv": "2502.14802",
+                  "description": "Non-parametric continual learning for memory; improves associativity and sense-making over HippoRAG.",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "rag-agentic",
+              "label": "Agentic & production RAG (2023–2026)",
+              "kind": "group",
+              "description": "Surveys and empirical studies of RAG as an agentic, production system, including the long-context alternative.",
+              "children": [
+                {
+                  "id": "rag-survey",
+                  "label": "RAG survey (Gao et al.)",
+                  "kind": "survey",
+                  "year": 2023,
+                  "venue": "arXiv",
+                  "authors": "Gao et al.",
+                  "arxiv": "2312.10997",
+                  "description": "Organises the field into naive RAG, advanced RAG and modular RAG, with a taxonomy of retrieval, augmentation and generation choices.",
+                  "children": []
+                },
+                {
+                  "id": "agentic-rag",
+                  "label": "Agentic RAG survey",
+                  "kind": "survey",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "authors": "Singh et al.",
+                  "arxiv": "2501.09136",
+                  "description": "Frames RAG as planning, tool use, reflection and multi-agent retrieval rather than a fixed retrieve-then-read pipeline.",
+                  "children": []
+                },
+                {
+                  "id": "rag-longctx",
+                  "label": "RAG vs long-context LLMs",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "authors": "Li et al.",
+                  "arxiv": "2407.16833",
+                  "description": "Compares RAG with long-context prompting and proposes a hybrid that routes between them.",
+                  "children": []
+                },
+                {
+                  "id": "rag-bestpractices",
+                  "label": "RAG best practices",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "EMNLP 2024",
+                  "authors": "Wang et al.",
+                  "arxiv": "2407.01219",
+                  "description": "Ablates chunking, retrieval, reranking, repacking and generation choices to identify strong default RAG recipes.",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agentmem",
+          "label": "Agent Memory",
+          "kind": "theme",
+          "description": "How LLM agents store, retrieve and revise experience, from scratchpads and memory streams to editable, productised memory layers and test-time learning.",
+          "children": [
+            {
+              "id": "am-early",
+              "label": "Early LLM memory (2022–2023)",
+              "kind": "group",
+              "description": "The first LLM-era memory moves: retrieval over past activations, a reasoning scratchpad, and a cognitive-architecture blueprint.",
+              "children": [
+                {
+                  "id": "memorizing-tf",
+                  "label": "Memorizing Transformers",
+                  "kind": "paper",
+                  "year": 2022,
+                  "venue": "ICLR 2022",
+                  "authors": "Wu et al.",
+                  "arxiv": "2203.08913",
+                  "description": "Augments a Transformer with a non-differentiable kNN memory over past activations, retrieving relevant history at inference time.",
+                  "children": []
+                },
+                {
+                  "id": "react",
+                  "label": "ReAct",
+                  "kind": "paper",
+                  "year": 2022,
+                  "venue": "ICLR 2023",
+                  "authors": "Yao et al.",
+                  "arxiv": "2210.03629",
+                  "description": "Interleaves reasoning traces with tool and environment actions. The scratchpad acts as working memory across steps and is the template for many later agents.",
+                  "children": []
+                },
+                {
+                  "id": "coala",
+                  "label": "CoALA",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "arXiv",
+                  "authors": "Sumers et al.",
+                  "arxiv": "2309.02427",
+                  "description": "A cognitive-architecture framework with working, episodic, semantic and procedural memory plus a decision cycle.",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "am-reflect",
+              "label": "Reflective & generative agents (2023)",
+              "kind": "group",
+              "description": "Agents that turn experience into reusable memory through reflection, simulation or a skill library.",
+              "children": [
+                {
+                  "id": "gen-agents",
+                  "label": "Generative Agents",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "UIST 2023",
+                  "authors": "Park et al.",
+                  "arxiv": "2304.03442",
+                  "description": "Twenty-five simulated agents with a memory stream, reflection and recency/importance/relevance retrieval.",
+                  "children": [
+                    {
+                      "id": "genagents-stream",
+                      "label": "Memory stream + reflection",
+                      "kind": "method",
+                      "year": 2023,
+                      "description": "Observations are stored, scored and periodically synthesised into higher-level reflections."
+                    }
+                  ]
+                },
+                {
+                  "id": "reflexion",
+                  "label": "Reflexion",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "NeurIPS 2023",
+                  "authors": "Shinn et al.",
+                  "arxiv": "2303.11366",
+                  "description": "Agents store verbal self-reflections in episodic memory and reuse them across trials instead of updating weights.",
+                  "children": []
+                },
+                {
+                  "id": "voyager",
+                  "label": "Voyager",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "arXiv",
+                  "authors": "Wang et al.",
+                  "arxiv": "2305.16291",
+                  "description": "Open-ended Minecraft agent with a growing skill library and iterative prompting; skills are reusable procedural memory.",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "am-personal",
+              "label": "Personalisation & production memory (2023–2025)",
+              "kind": "group",
+              "description": "Memory layers aimed at personalisation and production: extraction, consolidation and temporal state.",
+              "children": [
+                {
+                  "id": "memorybank",
+                  "label": "MemoryBank",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "AAAI 2024",
+                  "authors": "Zhong et al.",
+                  "arxiv": "2305.10250",
+                  "description": "Long-term memory for chat with Ebbinghaus-style forgetting and a user portrait that evolves over time.",
+                  "children": []
+                },
+                {
+                  "id": "mem0",
+                  "label": "Mem0",
+                  "kind": "paper",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "authors": "Chhikara et al.",
+                  "arxiv": "2504.19413",
+                  "description": "Production memory layer that extracts, consolidates and updates user and agent memories, with a graph variant.",
+                  "children": [
+                    {
+                      "id": "mem0-pipeline",
+                      "label": "Extract → consolidate → update",
+                      "kind": "method",
+                      "year": 2025,
+                      "description": "LLM-driven memory operations over a vector store or graph, followed by retrieval at answer time."
+                    }
+                  ]
+                },
+                {
+                  "id": "zep",
+                  "label": "Zep",
+                  "kind": "paper",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "authors": "Rasmussen et al.",
+                  "arxiv": "2501.13956",
+                  "description": "Temporal knowledge-graph memory (Graphiti) with bi-temporal edges tracking agent state.",
+                  "children": [
+                    {
+                      "id": "zep-tkg",
+                      "label": "Bi-temporal knowledge graph",
+                      "kind": "method",
+                      "year": 2025,
+                      "description": "Records when a fact was true and when it was learned, so stale facts can be invalidated rather than deleted."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "am-os",
+              "label": "OS & agentic memory (2023–2025)",
+              "kind": "group",
+              "description": "Operating-system and agentic-memory designs that manage their own storage with tool calls.",
+              "children": [
+                {
+                  "id": "memgpt",
+                  "label": "MemGPT / Letta",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "arXiv",
+                  "authors": "Packer et al.",
+                  "arxiv": "2310.08560",
+                  "description": "Treats the LLM as an operating system, paging between main context, recall and archival memory via tool calls.",
+                  "children": [
+                    {
+                      "id": "memgpt-paging",
+                      "label": "Self-editing memory paging",
+                      "kind": "method",
+                      "year": 2023,
+                      "description": "The model calls functions to page, search and rewrite its own memory instead of relying on a fixed context window."
+                    }
+                  ]
+                },
+                {
+                  "id": "a-mem",
+                  "label": "A-MEM",
+                  "kind": "paper",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "authors": "Xu et al.",
+                  "arxiv": "2502.12110",
+                  "description": "Zettelkasten-inspired agentic memory; notes get links, tags and dynamic updates as new experience arrives.",
+                  "children": [
+                    {
+                      "id": "amem-links",
+                      "label": "Zettelkasten linking",
+                      "kind": "method",
+                      "year": 2025,
+                      "description": "New notes retrieve related notes and revise their context and links, producing an evolving memory graph."
+                    }
+                  ]
+                },
+                {
+                  "id": "memoryos",
+                  "label": "MemoryOS",
+                  "kind": "paper",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "authors": "Kang et al.",
+                  "arxiv": "2506.06326",
+                  "description": "OS-style memory with short-, mid- and long-term stores, heat-based promotion and persona updates.",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "am-testtime",
+              "label": "Test-time learning (2024–2026)",
+              "kind": "group",
+              "description": "Moving memory into the model itself: weights or state updated at inference time.",
+              "children": [
+                {
+                  "id": "titans",
+                  "label": "Titans",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "authors": "Behrouz et al.",
+                  "arxiv": "2501.00663",
+                  "description": "A neural long-term memory module learned at test time with a surprise-based update rule, combined with attention.",
+                  "children": []
+                },
+                {
+                  "id": "memoryllm",
+                  "label": "MemoryLLM",
+                  "kind": "paper",
+                  "year": 2024,
+                  "venue": "ICML 2024",
+                  "authors": "Wang et al.",
+                  "arxiv": "2402.04624",
+                  "description": "Self-updatable LLM with a memory pool that persists knowledge across interactions without full retraining.",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bench",
+          "label": "Benchmarks & Evaluation",
+          "kind": "theme",
+          "description": "The datasets, environments and evaluation frameworks used to measure retrieval, generation and agent memory through 2026.",
+          "children": [
+            {
+              "id": "qa-bench",
+              "label": "Open-domain QA",
+              "kind": "group",
+              "description": "Datasets that supply questions, evidence passages and answer labels for RAG.",
+              "children": [
+                {
+                  "id": "nq",
+                  "label": "Natural Questions",
+                  "kind": "benchmark",
+                  "year": 2019,
+                  "venue": "TACL 2019",
+                  "description": "Google search questions with Wikipedia evidence; the most common open-domain QA target for RAG."
+                },
+                {
+                  "id": "triviaqa",
+                  "label": "TriviaQA",
+                  "kind": "benchmark",
+                  "year": 2017,
+                  "venue": "ACL 2017",
+                  "description": "Trivia questions with evidence documents; tests retrieval plus reading comprehension."
+                },
+                {
+                  "id": "webq",
+                  "label": "WebQuestions",
+                  "kind": "benchmark",
+                  "year": 2013,
+                  "venue": "ACL 2013",
+                  "description": "Freebase-based web questions; an early open-domain QA benchmark still used by REALM and RAG."
+                },
+                {
+                  "id": "msmarco",
+                  "label": "MS MARCO",
+                  "kind": "benchmark",
+                  "year": 2016,
+                  "venue": "arXiv",
+                  "description": "Large-scale passage ranking and QA collection; standard training and evaluation data for dense retrievers such as DPR."
+                }
+              ]
+            },
+            {
+              "id": "multihop-fv",
+              "label": "Multi-hop & fact verification",
+              "kind": "group",
+              "description": "Datasets that combine retrieval with multi-step reasoning or claim verification.",
+              "children": [
+                {
+                  "id": "hotpotqa",
+                  "label": "HotpotQA",
+                  "kind": "benchmark",
+                  "year": 2018,
+                  "venue": "EMNLP 2018",
+                  "description": "Multi-hop questions over Wikipedia that require finding and combining several supporting facts."
+                },
+                {
+                  "id": "fever",
+                  "label": "FEVER",
+                  "kind": "benchmark",
+                  "year": 2018,
+                  "venue": "NAACL 2018",
+                  "description": "Fact verification against Wikipedia; used by ReAct alongside HotpotQA to test evidence gathering."
+                },
+                {
+                  "id": "multihop-rag",
+                  "label": "MultiHop-RAG",
+                  "kind": "benchmark",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "description": "Benchmark for multi-hop queries over a news corpus, targeting evidence retrieval and answer synthesis."
+                }
+              ]
+            },
+            {
+              "id": "ir-bench",
+              "label": "Retrieval & knowledge",
+              "kind": "group",
+              "description": "Retrieval and knowledge-intensive benchmarks, plus a long-context language modelling proxy.",
+              "children": [
+                {
+                  "id": "kilt",
+                  "label": "KILT",
+                  "kind": "benchmark",
+                  "year": 2021,
+                  "venue": "NAACL 2021",
+                  "description": "Unified knowledge-intensive benchmark spanning QA, fact-checking, dialogue and entity linking, all grounded in a common Wikipedia snapshot."
+                },
+                {
+                  "id": "beir",
+                  "label": "BEIR",
+                  "kind": "benchmark",
+                  "year": 2021,
+                  "venue": "NeurIPS 2021 D&B",
+                  "description": "Heterogeneous zero-shot information-retrieval benchmark that tests whether retrievers generalise beyond their training distribution."
+                },
+                {
+                  "id": "pg19",
+                  "label": "PG-19",
+                  "kind": "benchmark",
+                  "year": 2019,
+                  "venue": "ICLR 2020",
+                  "description": "Long-book language modelling benchmark; a proxy for how well a model carries information across very long contexts."
+                },
+                {
+                  "id": "rgb",
+                  "label": "RGB",
+                  "kind": "benchmark",
+                  "year": 2024,
+                  "venue": "AAAI 2024",
+                  "description": "RAG benchmark testing noise robustness, negative rejection, information integration and counterfactual robustness."
+                }
+              ]
+            },
+            {
+              "id": "rag-eval",
+              "label": "RAG evaluation",
+              "kind": "group",
+              "description": "Frameworks that score the quality of a RAG pipeline rather than a single QA answer.",
+              "children": [
+                {
+                  "id": "ragas",
+                  "label": "RAGAS",
+                  "kind": "eval",
+                  "year": 2023,
+                  "venue": "EACL 2024",
+                  "authors": "Es et al.",
+                  "arxiv": "2309.15217",
+                  "description": "Reference-free evaluation of faithfulness, answer relevance and context relevance for RAG outputs."
+                },
+                {
+                  "id": "ares",
+                  "label": "ARES",
+                  "kind": "eval",
+                  "year": 2023,
+                  "venue": "NAACL 2024",
+                  "authors": "Saad-Falcon et al.",
+                  "arxiv": "2311.09476",
+                  "description": "Automated RAG evaluation with lightweight judges and synthetic query generation, plus confidence intervals."
+                }
+              ]
+            },
+            {
+              "id": "mem-bench",
+              "label": "Agent memory benchmarks",
+              "kind": "group",
+              "description": "Benchmarks for long-horizon conversational and agent memory.",
+              "children": [
+                {
+                  "id": "locomo",
+                  "label": "LoCoMo",
+                  "kind": "benchmark",
+                  "year": 2024,
+                  "venue": "ACL 2024",
+                  "description": "Very long-term conversational memory benchmark with multi-session dialogues and QA over them."
+                },
+                {
+                  "id": "longmemeval",
+                  "label": "LongMemEval",
+                  "kind": "benchmark",
+                  "year": 2024,
+                  "venue": "ICLR 2025",
+                  "description": "Five hundred questions over long chat histories, testing extraction, multi-session reasoning, temporal reasoning, knowledge updates and abstention."
+                },
+                {
+                  "id": "memoryagentbench",
+                  "label": "MemoryAgentBench",
+                  "kind": "benchmark",
+                  "year": 2025,
+                  "venue": "arXiv",
+                  "description": "Incremental multi-turn benchmark for agent memory, covering accurate retrieval, test-time learning, long-range understanding and conflict resolution."
+                }
+              ]
+            },
+            {
+              "id": "agent-bench",
+              "label": "Agent environments",
+              "kind": "group",
+              "description": "Text and simulated environments used to evaluate memory and action over many steps.",
+              "children": [
+                {
+                  "id": "alfworld",
+                  "label": "ALFWorld",
+                  "kind": "environment",
+                  "year": 2021,
+                  "venue": "ICLR 2021",
+                  "description": "Text-based embodied household tasks; used to test planning and reflective memory in agents."
+                },
+                {
+                  "id": "webshop",
+                  "label": "WebShop",
+                  "kind": "environment",
+                  "year": 2022,
+                  "venue": "NeurIPS 2022",
+                  "description": "Simulated e-commerce environment for web navigation, product search and decision-making."
+                },
+                {
+                  "id": "minecraft",
+                  "label": "Minecraft",
+                  "kind": "environment",
+                  "year": 2023,
+                  "venue": "open world",
+                  "description": "Open-ended voxel world used by Voyager for long-horizon exploration, crafting and skill acquisition."
+                },
+                {
+                  "id": "webarena",
+                  "label": "WebArena",
+                  "kind": "environment",
+                  "year": 2023,
+                  "venue": "ICLR 2024",
+                  "description": "Realistic self-hosted web environment for evaluating autonomous agents across common web tasks."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frontier",
+          "label": "2026 Frontiers",
+          "kind": "theme",
+          "description": "The layer that crystallised after the model-and-paper race: shared protocols, context engineering, cross-cutting analysis and the open problems entering 2026.",
+          "children": [
+            {
+              "id": "frontier-protocols",
+              "label": "Protocols & context",
+              "kind": "group",
+              "description": "Standards and practices that shape how memory and retrieved context reach the model.",
+              "children": [
+                {
+                  "id": "mcp",
+                  "label": "Model Context Protocol",
+                  "kind": "protocol",
+                  "year": 2024,
+                  "venue": "Anthropic",
+                  "description": "Open protocol for exposing tools, resources and memory to models; increasingly the plumbing under agent runtimes."
+                },
+                {
+                  "id": "a2a",
+                  "label": "Agent2Agent (A2A)",
+                  "kind": "protocol",
+                  "year": 2025,
+                  "venue": "Google",
+                  "description": "Protocol for agent-to-agent discovery, task delegation and shared context across runtimes."
+                },
+                {
+                  "id": "context-eng",
+                  "label": "Context engineering",
+                  "kind": "concept",
+                  "year": 2025,
+                  "description": "The discipline of curating the model's context window — instructions, retrieved evidence, memory and tool state — instead of relying on prompt wording alone."
+                }
+              ]
+            },
+            {
+              "id": "frontier-synthesis",
+              "label": "Syntheses & open problems",
+              "kind": "group",
+              "description": "Cross-cutting analyses and the questions that remain open entering 2026.",
+              "children": [
+                {
+                  "id": "memory-survey",
+                  "label": "LLM-agent memory survey",
+                  "kind": "survey",
+                  "year": 2024,
+                  "venue": "arXiv",
+                  "authors": "Zhang et al.",
+                  "arxiv": "2404.13501",
+                  "description": "Taxonomy of memory sources, forms, operations and evaluation for LLM-based agents."
+                },
+                {
+                  "id": "lost-middle",
+                  "label": "Lost in the Middle",
+                  "kind": "paper",
+                  "year": 2023,
+                  "venue": "TACL 2024",
+                  "authors": "Liu et al.",
+                  "arxiv": "2307.03172",
+                  "description": "Shows that long-context models underuse information in the middle of the window; a key motivation for retrieval and memory curation."
+                },
+                {
+                  "id": "open-problems",
+                  "label": "Open problems (2026)",
+                  "kind": "concept",
+                  "year": 2026,
+                  "description": "Consolidation versus forgetting, privacy and governance of persistent memory, standardised long-horizon evaluation, shared multi-agent memory, and the cost/latency of retrieval-plus-memory stacks."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "source": "dnc", "target": "ntm", "kind": "extends" },
+    { "source": "compressive", "target": "transformer-xl", "kind": "extends" },
+    { "source": "memorizing-tf", "target": "transformer-xl", "kind": "builds-on" },
+    { "source": "memnet", "target": "react", "kind": "informs" },
+    { "source": "knnlm", "target": "rag-lewis", "kind": "informs" },
+    { "source": "realm", "target": "rag-lewis", "kind": "informs" },
+    { "source": "rag-lewis", "target": "dpr", "kind": "uses" },
+    { "source": "rag-lewis", "target": "rag-seq", "kind": "introduces" },
+    { "source": "rag-lewis", "target": "rag-token", "kind": "introduces" },
+    { "source": "rag-lewis", "target": "nq", "kind": "evaluated-on" },
+    { "source": "rag-lewis", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "rag-lewis", "target": "webq", "kind": "evaluated-on" },
+    { "source": "dpr", "target": "nq", "kind": "evaluated-on" },
+    { "source": "dpr", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "dpr", "target": "webq", "kind": "evaluated-on" },
+    { "source": "dpr", "target": "msmarco", "kind": "evaluated-on" },
+    { "source": "realm", "target": "nq", "kind": "evaluated-on" },
+    { "source": "realm", "target": "webq", "kind": "evaluated-on" },
+    { "source": "fid", "target": "dpr", "kind": "uses" },
+    { "source": "fid", "target": "nq", "kind": "evaluated-on" },
+    { "source": "fid", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "retro", "target": "rag-lewis", "kind": "builds-on" },
+    { "source": "retro", "target": "nq", "kind": "evaluated-on" },
+    { "source": "atlas", "target": "fid", "kind": "extends" },
+    { "source": "atlas", "target": "kilt", "kind": "evaluated-on" },
+    { "source": "atlas", "target": "nq", "kind": "evaluated-on" },
+    { "source": "atlas", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "hyde", "target": "dpr", "kind": "uses" },
+    { "source": "hyde", "target": "nq", "kind": "evaluated-on" },
+    { "source": "hyde", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "hyde", "target": "webq", "kind": "evaluated-on" },
+    { "source": "memorizing-tf", "target": "pg19", "kind": "evaluated-on" },
+    { "source": "react", "target": "hotpotqa", "kind": "evaluated-on" },
+    { "source": "react", "target": "fever", "kind": "evaluated-on" },
+    { "source": "react", "target": "alfworld", "kind": "evaluated-on" },
+    { "source": "react", "target": "webshop", "kind": "evaluated-on" },
+    { "source": "nq", "target": "rag", "kind": "benchmark-for" },
+    { "source": "triviaqa", "target": "rag", "kind": "benchmark-for" },
+    { "source": "webq", "target": "rag", "kind": "benchmark-for" },
+    { "source": "msmarco", "target": "rag", "kind": "benchmark-for" },
+    { "source": "hotpotqa", "target": "rag", "kind": "benchmark-for" },
+    { "source": "fever", "target": "rag", "kind": "benchmark-for" },
+    { "source": "kilt", "target": "rag", "kind": "benchmark-for" },
+    { "source": "beir", "target": "rag", "kind": "benchmark-for" },
+    { "source": "pg19", "target": "found", "kind": "benchmark-for" },
+    { "source": "alfworld", "target": "agentmem", "kind": "benchmark-for" },
+    { "source": "webshop", "target": "agentmem", "kind": "benchmark-for" },
+
+    { "source": "self-rag", "target": "rag-lewis", "kind": "extends" },
+    { "source": "self-rag", "target": "self-rag-reflect", "kind": "introduces" },
+    { "source": "self-rag", "target": "nq", "kind": "evaluated-on" },
+    { "source": "self-rag", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "self-rag", "target": "hotpotqa", "kind": "evaluated-on" },
+    { "source": "flare", "target": "rag-lewis", "kind": "extends" },
+    { "source": "flare", "target": "nq", "kind": "evaluated-on" },
+    { "source": "flare", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "ircot", "target": "react", "kind": "builds-on" },
+    { "source": "ircot", "target": "hotpotqa", "kind": "evaluated-on" },
+    { "source": "ircot", "target": "flare", "kind": "compares-with" },
+    { "source": "crag", "target": "rag-lewis", "kind": "extends" },
+    { "source": "crag", "target": "self-rag", "kind": "builds-on" },
+    { "source": "crag", "target": "nq", "kind": "evaluated-on" },
+    { "source": "crag", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "crag", "target": "webq", "kind": "evaluated-on" },
+    { "source": "adaptive-rag", "target": "crag", "kind": "builds-on" },
+    { "source": "adaptive-rag", "target": "self-rag", "kind": "builds-on" },
+    { "source": "adaptive-rag", "target": "nq", "kind": "evaluated-on" },
+    { "source": "adaptive-rag", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "adaptive-rag", "target": "hotpotqa", "kind": "evaluated-on" },
+
+    { "source": "raptor", "target": "rag-lewis", "kind": "extends" },
+    { "source": "raptor", "target": "nq", "kind": "evaluated-on" },
+    { "source": "raptor", "target": "triviaqa", "kind": "evaluated-on" },
+    { "source": "graphrag", "target": "rag-lewis", "kind": "extends" },
+    { "source": "graphrag", "target": "graphrag-communities", "kind": "introduces" },
+    { "source": "graphrag", "target": "raptor", "kind": "builds-on" },
+    { "source": "lightrag", "target": "graphrag", "kind": "extends" },
+    { "source": "lightrag", "target": "rag-lewis", "kind": "builds-on" },
+    { "source": "hipporag", "target": "graphrag", "kind": "builds-on" },
+    { "source": "hipporag", "target": "hipporag-ppr", "kind": "introduces" },
+    { "source": "hipporag", "target": "hotpotqa", "kind": "evaluated-on" },
+    { "source": "hipporag2", "target": "hipporag", "kind": "supersedes" },
+    { "source": "hipporag2", "target": "hotpotqa", "kind": "evaluated-on" },
+
+    { "source": "rag-survey", "target": "rag-lewis", "kind": "surveys" },
+    { "source": "rag-survey", "target": "fid", "kind": "surveys" },
+    { "source": "rag-survey", "target": "retro", "kind": "surveys" },
+    { "source": "rag-survey", "target": "atlas", "kind": "surveys" },
+    { "source": "agentic-rag", "target": "rag-lewis", "kind": "surveys" },
+    { "source": "agentic-rag", "target": "self-rag", "kind": "surveys" },
+    { "source": "agentic-rag", "target": "crag", "kind": "surveys" },
+    { "source": "agentic-rag", "target": "graphrag", "kind": "surveys" },
+    { "source": "agentic-rag", "target": "react", "kind": "builds-on" },
+    { "source": "rag-longctx", "target": "rag-lewis", "kind": "extends" },
+    { "source": "rag-longctx", "target": "lost-middle", "kind": "builds-on" },
+    { "source": "rag-bestpractices", "target": "rag-lewis", "kind": "extends" },
+    { "source": "rag-bestpractices", "target": "nq", "kind": "evaluated-on" },
+    { "source": "rag-bestpractices", "target": "triviaqa", "kind": "evaluated-on" },
+
+    { "source": "coala", "target": "react", "kind": "builds-on" },
+    { "source": "coala", "target": "memnet", "kind": "builds-on" },
+    { "source": "gen-agents", "target": "memnet", "kind": "builds-on" },
+    { "source": "gen-agents", "target": "genagents-stream", "kind": "introduces" },
+    { "source": "reflexion", "target": "react", "kind": "builds-on" },
+    { "source": "reflexion", "target": "alfworld", "kind": "evaluated-on" },
+    { "source": "reflexion", "target": "hotpotqa", "kind": "evaluated-on" },
+    { "source": "voyager", "target": "reflexion", "kind": "builds-on" },
+    { "source": "voyager", "target": "gen-agents", "kind": "builds-on" },
+    { "source": "voyager", "target": "minecraft", "kind": "evaluated-on" },
+    { "source": "memorybank", "target": "gen-agents", "kind": "builds-on" },
+    { "source": "mem0", "target": "memgpt", "kind": "builds-on" },
+    { "source": "mem0", "target": "mem0-pipeline", "kind": "introduces" },
+    { "source": "mem0", "target": "locomo", "kind": "evaluated-on" },
+    { "source": "mem0", "target": "longmemeval", "kind": "evaluated-on" },
+    { "source": "zep", "target": "memgpt", "kind": "builds-on" },
+    { "source": "zep", "target": "zep-tkg", "kind": "introduces" },
+    { "source": "zep", "target": "longmemeval", "kind": "evaluated-on" },
+    { "source": "memgpt", "target": "gen-agents", "kind": "builds-on" },
+    { "source": "memgpt", "target": "memgpt-paging", "kind": "introduces" },
+    { "source": "a-mem", "target": "memgpt", "kind": "builds-on" },
+    { "source": "a-mem", "target": "memorybank", "kind": "builds-on" },
+    { "source": "a-mem", "target": "amem-links", "kind": "introduces" },
+    { "source": "a-mem", "target": "locomo", "kind": "evaluated-on" },
+    { "source": "memoryos", "target": "memgpt", "kind": "builds-on" },
+    { "source": "memoryos", "target": "locomo", "kind": "evaluated-on" },
+    { "source": "titans", "target": "transformer-xl", "kind": "builds-on" },
+    { "source": "titans", "target": "memorizing-tf", "kind": "builds-on" },
+    { "source": "memoryllm", "target": "transformer-xl", "kind": "builds-on" },
+    { "source": "memory-survey", "target": "memgpt", "kind": "surveys" },
+    { "source": "memory-survey", "target": "gen-agents", "kind": "surveys" },
+    { "source": "memory-survey", "target": "reflexion", "kind": "surveys" },
+    { "source": "memory-survey", "target": "memorybank", "kind": "surveys" },
+    { "source": "memory-survey", "target": "coala", "kind": "surveys" },
+
+    { "source": "multihop-rag", "target": "rag", "kind": "benchmark-for" },
+    { "source": "rgb", "target": "rag", "kind": "benchmark-for" },
+    { "source": "ragas", "target": "rag", "kind": "benchmark-for" },
+    { "source": "ares", "target": "rag", "kind": "benchmark-for" },
+    { "source": "locomo", "target": "agentmem", "kind": "benchmark-for" },
+    { "source": "longmemeval", "target": "agentmem", "kind": "benchmark-for" },
+    { "source": "memoryagentbench", "target": "agentmem", "kind": "benchmark-for" },
+    { "source": "minecraft", "target": "agentmem", "kind": "benchmark-for" },
+    { "source": "webarena", "target": "agentmem", "kind": "benchmark-for" },
+
+    { "source": "mcp", "target": "agentmem", "kind": "enables" },
+    { "source": "a2a", "target": "mcp", "kind": "complements" },
+    { "source": "context-eng", "target": "rag-lewis", "kind": "builds-on" },
+    { "source": "context-eng", "target": "memgpt", "kind": "builds-on" },
+    { "source": "context-eng", "target": "agentic-rag", "kind": "builds-on" },
+    { "source": "lost-middle", "target": "rag-lewis", "kind": "informs" },
+    { "source": "open-problems", "target": "locomo", "kind": "motivates" },
+    { "source": "open-problems", "target": "longmemeval", "kind": "motivates" },
+    { "source": "open-problems", "target": "memoryagentbench", "kind": "motivates" },
+    { "source": "memory-survey", "target": "open-problems", "kind": "informs" },
+    { "source": "rag-survey", "target": "open-problems", "kind": "informs" }
+  ]
+}

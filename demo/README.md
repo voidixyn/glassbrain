@@ -5,10 +5,12 @@ npm run demo          # → demo/dist/index.html    everything under data/demo/
 npm run demo:public   # → demo/dist/public.html   only the allow-listed datasets (the live demo)
 ```
 
-The result is **one self-contained html file**: double-click it, no server, no network. Data is
-inlined into the page (browsers refuse `fetch` of neighboring files on `file://`), and layout runs
-on the main thread there (browsers refuse `Worker` on `file://`); over http the page uses the
-worker pool.
+Each build also writes a companion reading demo (`compare.html`, or `public-compare.html` in the public build). The public pair is mirrored to `site/index.html` and `site/compare.html` for Pages. Link to a version with `?snapshot=project/version` and add `lang=zh` for Chinese.
+
+The reader shares the explorer’s dataset picker, language and theme. Its three cases pair the CLI’s standalone HTML viewer with a separately authored Markdown file. The file tile downloads the artifact. Prompts, final replies and the word-count convention are in [the recordings](../data/reading-demo/README.md).
+
+Each page is **one self-contained HTML file**: double-click it, no server, no network. Data is
+inlined into the page (browsers refuse `fetch` of neighboring files on `file://`), and the canvas uses the built-in main-thread layout runner.
 
 The public build **trusts its allow-list, not `.gitignore`**: anything else you keep in
 `data/demo/` locally is never inlined into the published page. A new public dataset has to be
@@ -20,6 +22,15 @@ A host application, with "what the host passes" in plain sight. The canvas, lege
 inspector are the library; the page owns only its sidebar, laid out like a settings page: every
 row is a `<GraphCanvas>` prop with its current value. `</>` shows the code for the current
 settings, and the line that just changed lights up.
+
+Data holds the displayed model, comparison, declarative profile and diagnostics. Layout holds
+saved coordinates and their source. Interaction holds the editable state, current view and
+canvas controls. Appearance holds the theme, labels and rendering. Advanced holds transition
+and diff-layout parameters. In Sector and Layers views, Advanced also exposes `layoutMode`.
+When a version needs a new layout, `fresh` starts from the graph structure and `continue`
+starts from existing node positions where available. Both solve the full layout.
+Loading a profile uses the same reader as opening a dataset. The opening view comes from
+`appearance.defaultView`; the Interaction group's `view` shows the current state.
 
 - **Datasets and versions.** Pick a dataset, then a version; browsing another version plays the
   transition. **Compare** puts a reference version next to it, sharing one set of coordinates:

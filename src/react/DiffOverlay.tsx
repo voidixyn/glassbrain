@@ -55,6 +55,7 @@ export interface DiffOverlayProps {
    * filtered nodes leave "a ring of light with no owner" floating in empty space. Omitted = all visible.
    */
   visible?: Set<string> | null;
+  renderedOnly?: boolean;
   /** Mark limit. Beyond it nothing is drawn: thousands of marks carry no information and nobody can count them. */
   max?: number;
 }
@@ -89,7 +90,7 @@ const levelOf = (amount?: number) =>
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 /** A rounded rectangle path. **A string rather than a `<rect>`**: only then can hundreds of boxes merge into one path. */
-function roundRect(x: number, y: number, w: number, h: number, r: number): string {
+export function roundRect(x: number, y: number, w: number, h: number, r: number): string {
   const k = Math.max(0, Math.min(r, w / 2, h / 2));
   const [X, Y, W, H, K] = [r1(x), r1(y), r1(w), r1(h), r1(k)];
   return `M${X + K},${Y}h${r1(W - 2 * K)}a${K},${K} 0 0 1 ${K},${K}`
@@ -146,7 +147,7 @@ export default function DiffOverlay(p: DiffOverlayProps) {
     // Structural changes (merged / moved) come first: with a limited quota, the most informative ones go first.
     const rank: Record<NodeChange['kind'], number> = { merged: 0, moved: 1, removed: 2, added: 3, changed: 4 };
     const list = [...delta.changes]
-      .filter((c) => table[c.kind] && shown(c.id))
+      .filter((c) => table[c.kind] && shown(c.id) && (!p.renderedOnly || geom.nodes[c.id]))
       .sort((a, b) => rank[a.kind] - rank[b.kind]);
     const truncated = Math.max(0, list.length - max);
 
@@ -184,7 +185,7 @@ export default function DiffOverlay(p: DiffOverlayProps) {
       wireD: wire.join(''),
       truncated,
     };
-  }, [delta, geom, only, visible, side, max]);
+  }, [delta, geom, only, visible, side, max, p.renderedOnly]);
 
   const anyGlow = INKS.some((k) => edgeGlow[k] || nodeGlow.some((lv) => lv[k]));
   if (!anyGlow && !wireD) return null;
@@ -211,7 +212,7 @@ export default function DiffOverlay(p: DiffOverlayProps) {
           {wireD && <path className="gb-pastwire" d={wireD} strokeWidth={2 * inv} style={dash} />}
         </g>
       </svg>
-      {truncated > 0 && <div className="gb-diff-trunc">{str.diffTruncated(truncated)}</div>}
+      {truncated > 0 && <div className="gb-diff-trunc gb-glass gb-raised gb-round">{str.diffTruncated(truncated)}</div>}
     </>
   );
 }

@@ -214,7 +214,7 @@ test('**time is wall-clock time**, no longer squashed to the start by speed', ()
 });
 
 test('empty beats leave no gap: a reskin-only switch should not make "present" wait until 62%', () => {
-  const a = buildModel([n('x', { flags: ['unfilled'] })], []);
+  const a = buildModel([n('x', { kind: 'draft' })], []);
   const b = buildModel([n('x')], []);
   const d = diffModels(a, b);
   const skins = planSkins(d, a, b, defineProfile({ id: 't' }));
@@ -266,18 +266,16 @@ test('unchanged data with new coordinates only (recompute) must still play', () 
 
 const P0 = defineProfile({ id: 't' });
 
-test('reskin: a changed flag is a reskin, even when data has not changed a character', () => {
-  // That is how it really happens: `unfilled` depends on whether **other** nodes filled it; its own data stays.
-  const a = buildModel([{ id: 'x', label: 'x', kind: 'feature', flags: ['unfilled'] }], []);
-  const b = buildModel([{ id: 'x', label: 'x', kind: 'feature' }], []);
+test('gaining a child changes the parent skin even when its data stays the same', () => {
+  const a = buildModel([n('p')], []);
+  const b = buildModel([n('p'), n('child', { parent: 'p' })], []);
   const d = diffModels(a, b);
-  assert.equal(d.changes.length, 0, 'data did not change, so diff should report no change');
-  const skins = planSkins(d, a, b, P0);
-  assert.deepEqual(skins, [{ id: 'x', past: 'gb-node feature unfilled', now: 'gb-node feature' }]);
+  assert.ok(!d.byId.has('p'));
+  assert.deepEqual(planSkins(d, a, b, P0), [{ id: 'p', past: 'gb-node', now: 'gb-node container' }]);
 });
 
 test('reskins are worth playing too, or the one thing this step wants to say is skipped', () => {
-  const a = buildModel([{ id: 'x', label: 'x', flags: ['unfilled'] }], []);
+  const a = buildModel([{ id: 'x', label: 'x', kind: 'draft' }], []);
   const b = buildModel([{ id: 'x', label: 'x' }], []);
   const d = diffModels(a, b);
   const t = planTransition(d, { x: P(0, 0) }, { x: P(0, 0) }, { skins: planSkins(d, a, b, P0) });
@@ -287,7 +285,7 @@ test('reskins are worth playing too, or the one thing this step wants to say is 
 });
 
 test('reskins are recorded under **the identity in the union**, not the old id, so they connect after matching renames', () => {
-  const a = buildModel([{ id: 'ns~x', label: 'x', flags: ['unfilled'] }], []);
+  const a = buildModel([{ id: 'ns~x', label: 'x', kind: 'draft' }], []);
   const b = buildModel([{ id: 'x', label: 'x' }], []);
   const key = (n: GraphNode) => n.id.replace(/^[^~]+~/, '');
   const d = diffModels(a, b, { key });
@@ -613,12 +611,12 @@ test('**how long a beat plays does not depend on how many beats the step has**: 
 test('recoloring is the same scalar as "present": as far as it has appeared, the old skin has become the new', () => {
   // Rule ③: no second timeline, so they cannot drift apart. Growth (sprout) is the **position** leg of the same beat, its window
   // deliberately slightly offset: opacity may not take the bounce curve (bounce belongs to position only).
-  const a = buildModel([{ id: 'x', label: 'x', flags: ['unfilled'] }, n('p')], []);
+  const a = buildModel([{ id: 'x', label: 'x', kind: 'draft' }, n('p')], []);
   const b = buildModel([{ id: 'x', label: 'x' }, n('p'), n('fresh', { parent: 'p' })], []);
   const d = diffModels(a, b);
   const t = planTransition(d, { x: P(0, 0), p: P(50, 0) },
     { x: P(0, 0), p: P(50, 0), fresh: P(90, 0) }, { skins: planSkins(d, a, b, P0) });
-  // 2 reskins: x lost unfilled, p gained a child and became a container; the latter is exactly the kind where "skin is not
+  // 2 reskins: x changed kind, p gained a child and became a container; the latter is exactly the kind where "skin is not
   // changed": p's data did not change a character, **other** nodes changed how it looks.
   assert.equal(t.report.restyled, 2);
   assert.equal(t.report.entering, 1);

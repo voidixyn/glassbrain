@@ -12,7 +12,7 @@
  * This is also where the profile's domain judgments are **burned into data** (`_struct` / `_force`), so downstream divide-and-conquer,
  * layout workers and plane projection are pure geometry and know nothing of the profile.
  */
-import { DIFF_FLAG, STEP_FLAG, STEP_KEPT } from './diff';
+import { DIFF_FLAG, KEPT_FLAG, STEP_FLAG, STEP_KEPT } from './diff';
 import { indexModel, type GraphEdge, type GraphModel, type GraphNode } from './model';
 import type { GraphProfile } from './profile';
 
@@ -21,19 +21,28 @@ export interface CyElement {
   classes?: string;
 }
 
+/** A structural share drives the same skeleton style for containment and reading order. */
+export function skeletonEdge(id: string, source: string, target: string, share: number, force: boolean, tag = ''): CyElement {
+  return { data: { id, source, target, kind: 'contains', label: '', weight: null, share, _force: force },
+    classes: tag ? 'contains ' + tag : 'contains' };
+}
+
 /** Id of the synthetic virtual root. Reserved by the core; profiles must not use it. */
 export const VIRTUAL_ROOT = '__gk_root__';
 
 /** cytoscape classes reserved by the core; profile kinds must not reuse these names. */
 export const RESERVED_CLASSES = ['container', 'crosslayer', 'contains', 'root', 'gb-node'] as const;
 
-/** kind/flag string → valid cytoscape class name. The palette (paletteStyle in style.ts)
- *  must build selectors with the same rule, or input like "a kind with a space" would compute two different
- *  names in two places, and neither would select the other. */
-export const cls = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, '_');
+/** Escape each unsafe UTF-16 code unit, including the start of a literal escape. */
+export const cls = (s: string) => s.replace(/[^a-zA-Z0-9_-]|_(?=u[0-9a-f]{4})/g,
+  ch => '_u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+
+/** Legacy semantic contains must never acquire the structural skeleton class. */
+export const edgeKindClass = (kind: string) => kind === 'contains' ? 'gb-relation-contains'
+  : kind === 'gb-relation-contains' ? '_u0067b-relation-contains' : cls(kind);
 
 /**
- * A node's **skin**: what it looks like is decided entirely by this class string (kind / flags / container or not /
+ * A node's **skin**: what it looks like is decided entirely by this class string (kind / container or not /
  * the profile's own part).
  *
  * It is factored out not to save lines but **to ask about the same node twice**: "what does it look like now" and
@@ -45,11 +54,12 @@ export function nodeClasses(
   return [
     'gb-node',
     n.kind ? cls(n.kind) : '',
-    ...(n.flags ?? []).map(cls),
     o.container ? 'container' : '',
     profile.nodeClass(n),
   ].filter(Boolean).join(' ');
 }
+
+const runtimeMarks = new Set<string>([...Object.values(DIFF_FLAG), KEPT_FLAG, ...Object.values(STEP_FLAG), STEP_KEPT]);
 
 export interface BuildOptions {
   /**
@@ -152,7 +162,7 @@ export function buildElements(model: GraphModel, profile: GraphProfile, opts: Bu
     return (side !== 'now' && pastRoot) || (side !== 'past' && nowRoot);
   };
   const topSet = new Set(rootActive ? tops.filter(underRoot).map((n) => n.id) : []);
-  const stepVocab = model.nodes.some((n) => n.flags?.some((f) => f.startsWith('gb-step-')));
+  const stepVocab = model.nodes.some((n) => n.flags?.some((f) => f === STEP_FLAG.added || f === STEP_FLAG.removed || f === STEP_KEPT));
   const rootFlag = pastRoot && !nowRoot ? (stepVocab ? STEP_FLAG.removed : DIFF_FLAG.removed)
     : nowRoot && !pastRoot ? (stepVocab ? STEP_FLAG.added : DIFF_FLAG.added)
       : stepVocab ? STEP_KEPT : '';
@@ -185,13 +195,16 @@ export function buildElements(model: GraphModel, profile: GraphProfile, opts: Bu
     const layer = n.layer ?? profile.layers[0].id;
     layerOf.set(n.id, layer);
     const container = (idx.childrenOf.get(n.id)?.length ?? 0) > 0;
-    const classes = nodeClasses(n, profile, { container });
+    const classes = [nodeClasses(n, profile, { container }), ...(n.flags ?? []).filter(f => runtimeMarks.has(f))].join(' ');
     // No compound parents: "containment" is expressed as an explicit edge, so the graph is an ordinary node-link forest.
     const effParent = n.parent ?? (topSet.has(n.id) ? VIRTUAL_ROOT : undefined);
     if (effParent) parentOf.set(n.id, effParent);
     nodes.push({
       data: {
         id: n.id, label: n.label, kind: n.kind ?? '', layer, origin: n.origin ?? null,
+        order: n.parent && model.index.get(n.parent)?.data?.unordered === true ? null : n.order ?? null,
+        // Parentage for the layout's order pass. A separate key, not `parent`: cytoscape treats `data.parent` as a compound.
+        parentId: effParent ?? null,
         share: shareOf(n.id), leaves: leavesOf(n.id),
         detail: n.data ?? null, _struct: isStructural(n),
       },
@@ -232,32 +245,27 @@ export function buildElements(model: GraphModel, profile: GraphProfile, opts: Bu
   const edges: CyElement[] = [];
   for (const [parent, child, flag, force] of containPairs) {
     if (!nodeIds.has(parent)) continue;
-    edges.push({
-      data: {
-        id: `contains:${parent}->${child}`, source: parent, target: child, kind: 'contains',
-        label: '', weight: null, share: shareOf(child),
-        _force: force,
-      },
-      classes: flag ? `contains ${flag}` : 'contains',
-    });
+    edges.push(skeletonEdge(`contains:${parent}->${child}`, parent, child, shareOf(child), force, flag));
   }
   const seen = new Set<string>();
   for (const e of model.edges) {
     const { source, target } = e;
     if (source === target) continue;
     if (!nodeIds.has(source) || !nodeIds.has(target)) continue;
-    const id = e.id ?? `${e.kind ?? 'e'}:${source}->${target}`;
+    const id = e.id ?? `${e.kind === 'contains' ? 'relation:contains' : e.kind ?? 'e'}:${source}->${target}`;
     if (seen.has(id)) continue;
     seen.add(id);
     const cross = layerOf.get(source) !== layerOf.get(target);
+    const edgeClass = profile.edgeClass(e) || 'plain';
+    const classes = edgeClass === e.kind ? [edgeClass] : edgeClass.split(/\s+/);
     edges.push({
       data: {
         id, source, target, kind: e.kind ?? '', label: e.label ?? '', weight: e.weight ?? null,
         origin: e.origin ?? null, share: 0, _force: profile.layoutEdge(e),
       },
       classes: [
-        profile.edgeClass(e) || 'plain',
-        ...(e.flags ?? []).map(cls),
+        ...classes.map(edgeKindClass),
+        ...(e.flags ?? []).filter(f => runtimeMarks.has(f)),
         cross ? 'crosslayer' : '',
       ].filter(Boolean).join(' '),
     });

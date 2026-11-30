@@ -73,6 +73,7 @@ export const PROFILE = {
     domain: '#e63b7a', flow: '#6366f1', step: '#f59e0b',
     article: '#0891b2', entity: '#6366f1', topic: '#e63b7a', claim: '#f59e0b', source: '#64748b',
     screen: '#0891b2', component: '#6366f1', token: '#f59e0b',
+    layer: '#a855f7', folder: '#94a3b8', file: '#64748b',
   },
   edgePalette: {
     imports: '#94a3b8', exports: '#94a3b8', calls: '#6366f1', depends_on: '#f59e0b', tested_by: '#16a34a',

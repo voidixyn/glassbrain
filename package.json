@@ -1,6 +1,6 @@
 {
   "name": "glassbrain",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Know what your agent knows: open, diff and review the knowledge graphs agents write. Plain JSON in, one html file out.",
   "keywords": [
     "knowledge-graph",
@@ -37,6 +37,7 @@
   "files": [
     "dist",
     "schema",
+    "docs/guides",
     "README.md",
     "LICENSE"
   ],
@@ -88,12 +89,12 @@
     "demo:public": "node demo/build.mjs --public",
     "bench": "node demo/build.mjs && node scripts/bench.mjs",
     "pretest": "npm run build",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "release:alpha": "node scripts/release-alpha.mjs"
   },
   "peerDependencies": {
     "cytoscape": "^3.30.0",
     "cytoscape-cose-bilkent": "^4.1.0",
-    "cytoscape-fcose": "^2.2.0",
     "react": ">=18",
     "react-dom": ">=18"
   },
@@ -104,8 +105,8 @@
     "@types/react-dom": "^19.2.7",
     "cytoscape": "^3.33.4",
     "cytoscape-cose-bilkent": "^4.1.0",
-    "cytoscape-fcose": "^2.2.0",
     "esbuild": "^0.28.1",
+    "markdown-it": "^14.3.3",
     "react": "^19.0.0",
     "react-dom": "^19.3.0",
     "typescript": "^5.7.0"

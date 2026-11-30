@@ -20,7 +20,7 @@ What we need is a kind of "mind reading" for agents. Something the agent can plu
 
 This design is powerful across many scenarios, for example:
 
-- **Manage what the model *knows*:** Use it for knowledge graph generation and management. Unlike domain-specific KG pipelines, glassbrain lets you bring your own knowledge-organizing ideas to adjust the scale and quality of the model's output. You can suggest the model build an outline around certain anchors and fill it in piece by piece, or dispatch subagents in parallel based on document volume to ensure detail coverage — the whole process is transparent. If you don't want to customize, `glassbrain` ships with built-in skills for documents and code. These skills are surprisingly short because they only need to point out the essential ideas rather than teach the model an entire language.
+- **Manage what the model *knows*:** Use it for knowledge graph generation and management. Unlike domain-specific KG pipelines, glassbrain lets you bring your own knowledge-organizing ideas to adjust the scale and quality of the model's output. You can suggest the model build an outline around certain anchors and fill it in piece by piece, or dispatch subagents in parallel based on document volume to ensure detail coverage — the whole process is transparent. The [Advanced Guides](guides/README.md) describe how to organize those readings and review their results.
 - **Manage what the model has *designed*:** Use it as a high-bandwidth view of agent documents — plans, READMEs, memories, or structural changes across versions. Before you say "go," you can spend far less time while having much greater confidence in the details of what the agent is about to do.
 - **Manage what the model has *delivered*:** If you're tired of reading endless documents, just ask your agent to do the research as usual but tell it to include a `glassbrain` graph with the results.
 
@@ -30,7 +30,7 @@ Or you can just try it out. Usage is simple: in any context, just add *"... usin
 
 Developers can also easily integrate it into their own apps as a React graph component.
 
-**GitHub:** https://voidixyn.github.io/glassbrain/
+**GitHub:** https://github.com/voidixyn/glassbrain
 
 ---
 
@@ -298,12 +298,9 @@ duration never changed, so a step that only filled in content played the arrival
 **2.78× slower** and still took the whole 1800ms. What the viewer waits through is not the
 empty beat — it is the stretched one.
 
-Appearance is a third kind of change, on par with "is it there" and "where is it", and
-it is **not** the same as `changed`: `changed` compares data, a skin comes from
-kind/flags, and either can happen alone (that flag often depends on *other* nodes). In
-real data one whole step can be nothing but "167 placeholders got filled in", with zero
-movement, zero additions and zero edges — without this channel that step has no
-animation at all.
+A change in kind, container status or an explicit profile class can trigger a
+visual transition. For example, gaining a first child changes the parent's
+appearance even when its own content stays the same.
 
 How the color actually eases: **the core knows no specific color.** At the start of a
 transition it asks the renderer what the element computes to under its past skin and

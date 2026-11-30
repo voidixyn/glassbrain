@@ -1,0 +1,7 @@
+{
+  "model": "deepseek/deepseek-flash",
+  "session": "ses_dd3b49f29ffeRO6U9cNbjeinF7",
+  "prompt": "\"Using `npx glassbrain`, trace RAG and agent memory research through 2022 and again through 2026, linking the original papers to their methods, benchmarks and follow-ups.\"",
+  "reply": "Built a two-pass glassbrain map in `kg/`:\n\n- **2022**: 40 nodes / 47 edges — RAG (Lewis) → DPR, RAG-Sequence/Token, FiD, RETRO, Atlas, HyDE; memory: MemNets/NTM/DNC → ReAct, Memorizing Transformers.\n- **2026**: 101 nodes / 149 edges — diff shows **+61 nodes, +102 edges, 0 moved**; adds Self-RAG/CRAG/Adaptive-RAG, RAPTOR/GraphRAG/HippoRAG 2, Generative Agents/Reflexion/Voyager → MemGPT/Mem0/Zep/A-MEM/MemoryOS, plus RGB/LoCoMo/LongMemEval and MCP/A2A/context engineering/open problems.\n\nOpen `kg/index.html` to replay both passes. Lint: **0 errors**, 2 warnings (the flat `bench` branch); the 2026 frontier is framed as synthesis/open problems rather than invented 2026 citations.",
+  "file": "index.html"
+}

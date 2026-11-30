@@ -24,9 +24,11 @@ export {
   type LabelInput, type LabelPlan, type LabelSide, type ReadabilityOptions,
 } from './layout/readability';
 export {
-  shapeOf, arrowOf, type Shape as PaintShape, type Arrow as PaintArrow,
+  edgeKindHidden, shapeOf, arrowOf, type Shape as PaintShape, type Arrow as PaintArrow,
   dotOf, gapOf, skeletonLineOf, semanticAlphaOf, clippedLength, hazeOf, detailed, reachOf, hittable, focusAlphaOf,
   MIN_DOT, MIN_LINE, SKEL_FLOOR, SEM_W, SEM_INK, SEM_BOOST, DETAIL_LEAF, GAP, HOVER_DIM, HOLD_LEAF, NODE_SLACK, EDGE_REACH, FOCUS_INK,
 } from './paint';
 export { touchGestures } from './react/touch';
 export { placePanel } from './react/placement';
+export { layoutFlow, flowTree, flowElements, flowFrames, includeFlowAt } from './layout/flow';
+export { frameTranslation } from './react/camera';

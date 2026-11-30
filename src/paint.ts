@@ -30,7 +30,7 @@
  * Hover is here too: the whole graph times an opacity, the focused hop drawn again on top. One hover changes no
  * element's style.
  */
-import { EDGE_W, NODE_BASE, nodeWeight, shareT, type GraphTheme } from './style';
+import { EDGE_W, HOVER_FADE_MS, NODE_BASE, nodeWeight, shareT, type GraphTheme } from './style';
 
 /* ── Rules ─────────────────────────────────────────────────────────────── */
 
@@ -53,6 +53,7 @@ const SKEL_CURVE = 1.2;
  *  SEM_INK you get the given strength; denser fades by √(SEM_INK / cover) (the square root keeps dense graphs looking dense
  *  without smearing into a sheet), sparser gets at most SEM_BOOST times more solid. */
 export const SEM_W = 1;
+const semanticWidth = (width: number, selected = false) => SEM_W * width / EDGE_W + (selected ? 1.5 : 0);
 export const SEM_INK = 0.05;
 export const SEM_BOOST = 2;
 /** Semantic edges of the hovered hop: up to FOCUS_INK of them are solid, beyond that each fades by √(FOCUS_INK / count):
@@ -69,7 +70,6 @@ const HAZE_R = 1.4;
 const HAZE_MAX = 0.32;
 /** Hover: how dark the rest gets, how long the fade takes. */
 export const HOVER_DIM = 0.4;
-const HOVER_FADE_MS = 160;
 /** Toggling a kind: a whole class fades in or out together, more than the hovered hop, so it gets a bit longer. */
 const MUTE_FADE_MS = 240;
 
@@ -116,6 +116,10 @@ export const hittable = (reach: number) => reach * 2 >= 1;
 /** Up close or not (dashes, semantic edge arrows). */
 export const detailed = (leafPx: number) => leafPx >= DETAIL_LEAF;
 
+/** Relationship filters never hide the parent skeleton, even in legacy graphs with a contains kind. */
+export const edgeKindHidden = (skeleton: boolean, kind: string, hidden: ReadonlySet<string>) =>
+  !skeleton && hidden.has(kind);
+
 /* ── Scene: the values read from cytoscape that drawing needs ────────────────── */
 
 /** Shapes and arrow heads the painter can draw. Hosts drawing marks "like on the graph" (a legend, say) follow these two mappings. */
@@ -146,7 +150,17 @@ export const shapeOf = (name: string): Shape =>
 /** cytoscape `*-arrow-shape` → painter arrow head. */
 export const arrowOf = (name: string): Arrow => (name === 'none' ? 'none' : name === 'tee' ? 'tee' : 'triangle');
 
+/** Insert structural backgrounds between ordinary element batches. */
+export interface PaintLayers {
+  compose<T>(ctx: CanvasRenderingContext2D, items: T[], element: (item: T) => any,
+    paint: (batch: T[]) => void, modelSpace: boolean): void;
+  /** Optional color gradient for the native shaft; arrowheads keep their own ink. */
+  stroke?(ctx: CanvasRenderingContext2D, edge: any): CanvasGradient | undefined;
+  hitTest(x: number, y: number): (element: any) => boolean;
+}
+
 export interface PaintOptions {
+  layers?: PaintLayers;
   /** Whether the picture belongs here right now (if not, everything is cytoscape as is). Can change any time, asked every frame. */
   active: () => boolean;
   theme: () => GraphTheme;
@@ -216,8 +230,7 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
     rec.head = arrowOf(e.pstyle('target-arrow-shape').value);
     rec.tail = arrowOf(e.pstyle('source-arrow-shape').value);
     rec.z = e.pstyle('z-index').value;
-    const curve = e.pstyle('curve-style').value;
-    rec.bend = curve === 'unbundled-bezier' ? (e.pstyle('control-point-distances').pfValue?.[0] ?? 0) : 0;
+    rec.bend = edgeBend(e);
     rec.events = e.pstyle('events').value !== 'no';
   };
   const rebuild = () => {
@@ -303,7 +316,7 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
     if (!muteKinds.nodes.size && !muteKinds.edges.size) return out;
     for (const n of [...nodes, ...parents]) if (muteKinds.nodes.has(n.ele.data('kind'))) out.add(n.id);
     for (const e of edges) {
-      if (muteKinds.edges.has(e.ele.data('kind')) || out.has(e.src.id) || out.has(e.tgt.id)) out.add(e.id);
+      if ((edgeKindHidden(e.skeleton, e.ele.data('kind'), muteKinds.edges)) || out.has(e.src.id) || out.has(e.tgt.id)) out.add(e.id);
     }
     return out;
   };
@@ -311,7 +324,7 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
   const remute = () => { mutedIds = mutedFrom = mutedNow(); muteT = 1; };
   const repin = () => {
     const sel = cy.$(':selected');
-    pinned = new Set(sel.nonempty() ? sel.closedNeighborhood().map((x: any) => x.id()) : []);
+    pinned = new Set(sel.closedNeighborhood().union(sel.edges().connectedNodes()).map((x: any) => x.id()));
   };
   /** How much this hidden one shows right now: fully if brought out by selection, following the hover fade if by hover, else 0. */
   const shownIn = (set: Set<string>, id: string) => (!set.has(id) || pinned.has(id) ? 1
@@ -439,14 +452,20 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
     let ink = 0;
     for (const e of edges) {
       if (e.skeleton || !e.vis || !e.src.vis || !e.tgt.vis) continue;
-      ink += clippedLength(e.src.x, e.src.y, e.tgt.x, e.tgt.y, W, H) * (SEM_W * e.w / EDGE_W) * e.op;
+      ink += clippedLength(e.src.x, e.src.y, e.tgt.x, e.tgt.y, W, H) * semanticWidth(e.w) * e.op;
     }
     semCover = ink / (W * H);
-    drawEdges(ctx, edges, z, leafPx, mulOf, W, H, false);
+    const paintEdges = (batch: EdgeRec[]) => drawEdges(ctx, batch, z, leafPx, mulOf, W, H, false);
+    const focused = (batch: EdgeRec[]) => drawEdges(ctx, batch.filter(e => focusIds.has(e.id)), z, leafPx, () => 1, W, H, true);
+    if (opts.layers) opts.layers.compose(ctx, edges, e => e.ele, batch => {
+      paintEdges(batch);
+      if (hoverT > 0 && focusIds.size) focused(batch);
+    }, false);
+    else paintEdges(edges);
     drawNodes(ctx, nodes, mulOf, onScreen);
     if (hoverT > 0 && focusIds.size) {
       // The focused hop: drawn again as is, on top of the dimmed rest.
-      drawEdges(ctx, edges.filter((e) => focusIds.has(e.id)), z, leafPx, () => 1, W, H, true);
+      if (!opts.layers) focused(edges);
       drawNodes(ctx, nodes.filter((n) => focusIds.has(n.id)), () => 1, onScreen);
       const h = hovered ? byId.get(hovered) : null;
       if (h && !('src' in h) && !h.parent && h.vis) {
@@ -506,7 +525,7 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
     const semA = semanticAlphaOf(opts.semanticOpacity(), semCover);
     const focusA = focus ? focusAlphaOf(list.reduce((k, e) => k + (e.skeleton ? 0 : 1), 0)) : 0;
     let layer: number | null = null;
-    let groups = new Map<number, EdgeGroup>();
+    let groups = new Map<number | CanvasGradient, EdgeGroup>();
     const flush = () => { for (const g of groups.values()) strokeGroup(ctx, g, z, near); groups = new Map(); };
     for (const e of list) {
       if (!e.vis || !e.src.vis || !e.tgt.vis) continue;
@@ -515,14 +534,19 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
       if (e.z !== layer) { flush(); layer = e.z; }
       let w: number, al: number;
       if (e.skeleton) [w, al] = skeletonLineOf(e.w, z, e.t);
-      else [w, al] = [SEM_W * e.w / EDGE_W, focus ? focusA : semA];
+      else {
+        const selected = e.ele.selected();
+        w = semanticWidth(e.w, selected);
+        al = selected ? 1 : focus ? focusA : semA;
+      }
       al *= e.op * mulOf(e.id);
       if (al < 0.01) continue;
       const wq = q(w, 0.25) || 0.25, aq = q(al, 0.05) || 0.05;
       const dash = e.dash === 'solid' || !near ? 0 : e.dash === 'dashed' ? 1 : 2;
-      const key = ((lineId(e.color) * 4096 + Math.round(wq * 4)) * 32 + Math.round(aq * 20)) * 3 + dash;
+      const stroke = opts.layers?.stroke?.(ctx, e.ele);
+      const key = stroke ?? ((lineId(e.color) * 4096 + Math.round(wq * 4)) * 32 + Math.round(aq * 20)) * 3 + dash;
       let g = groups.get(key);
-      if (!g) groups.set(key, g = { c: e.color, w: wq, a: aq, dash, list: [] });
+      if (!g) groups.set(key, g = { c: e.color, stroke, w: wq, a: aq, dash, list: [] });
       g.list.push(e);
     }
     flush();
@@ -588,16 +612,17 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
       if (d <= rad && d - rad < bestD) { best = n.ele; bestD = d - rad; }
     }
     if (best) return [best];
-    // An edge's range follows how solid it is drawn right now (the same number used to draw it): nearly invisible far-away lines need the mouse
-    // right on them and do not catch the mouse sweeping everywhere.
-    const semReach = reachOf(semanticAlphaOf(1, semCover), SEM_W, isTouch);
+    // Nodes win first. Within the visible strokes' hit bands the nearest centerline wins; paint order breaks ties.
+    const semAlpha = semanticAlphaOf(opts.semanticOpacity(), semCover);
+    const visibleHere = opts.layers?.hitTest(mx, my);
     for (const e of edges) {
       if (!usable(e) || !e.src.vis || !e.tgt.vis) continue;
-      let reach = semReach * Math.max(1, e.w / EDGE_W);
-      if (e.skeleton) { const [lw, la] = skeletonLineOf(e.w, z, e.t); reach = reachOf(la, lw, isTouch); }
+      const [width, alpha] = e.skeleton ? skeletonLineOf(e.w, z, e.t) : [semanticWidth(e.w), semAlpha];
+      const reach = reachOf(alpha, width, isTouch, e.skeleton ? EDGE_REACH : 4);
+      if (!hittable(reach)) continue;
       const a = e.src.ele.position(), b = e.tgt.ele.position();
       const d = distToEdge(sx, sy, a.x * z + pan.x, a.y * z + pan.y, b.x * z + pan.x, b.y * z + pan.y, e.bend * z);
-      if (hittable(reach) && d <= reach && d - reach < bestD) { best = e.ele; bestD = d - reach; }
+      if (d <= reach && d <= bestD && (!visibleHere || visibleHere(e.ele))) { best = e.ele; bestD = d; }
     }
     if (best) return [best];
     for (let i = parents.length - 1; i >= 0; i--) {
@@ -656,7 +681,7 @@ export function installPainter(cy: any, opts: PaintOptions): Painter {
 
 /* ── Drawing helpers ───────────────────────────────────────────────────────── */
 
-interface EdgeGroup { c: string; w: number; a: number; dash: number; list: EdgeRec[] }
+interface EdgeGroup { c: string; stroke?: CanvasGradient; w: number; a: number; dash: number; list: EdgeRec[] }
 interface NodeGroup { c: string; border: string; a: number; gap: number; shape: Shape; list: NodeRec[] }
 
 const q = (v: number, step: number) => Math.round(v / step) * step;
@@ -671,22 +696,51 @@ const controlOf = (ax: number, ay: number, bx: number, by: number, bend: number)
   return [(ax + bx) / 2 - (dy / L) * bend, (ay + by) / 2 + (dx / L) * bend];
 };
 
+const edgeBend = (e: any): number => e.pstyle('curve-style').value === 'unbundled-bezier'
+  ? (e.pstyle('control-point-distances').pfValue?.[0] ?? 0) : 0;
+
+/** The same screen-space stroke used by the batched painter, for its selection underlay. */
+export function paintedEdgeStroke(edge: any) {
+  const a = edge.source().renderedPosition(), b = edge.target().renderedPosition();
+  const bend = edgeBend(edge) * edge.cy().zoom();
+  const curve = bend ? 'Q' + controlOf(a.x, a.y, b.x, b.y, bend).join(' ') + ' ' : 'L';
+  return { path: 'M' + a.x + ' ' + a.y + curve + b.x + ' ' + b.y, width: semanticWidth(edge.numericStyle('width'), true) };
+}
+
+const arrowInset = (n: NodeRec) => n.parent ? 0 : n.s / 2 + gapOf(n.s);
+const arrowLength = (skeleton: boolean, width: number) => skeleton ? width * 2.6 : 3 + width * 2.5;
+
 function strokeGroup(ctx: CanvasRenderingContext2D, g: EdgeGroup, z: number, near: boolean) {
-  ctx.globalAlpha = Math.min(1, g.a); ctx.strokeStyle = g.c; ctx.lineWidth = g.w; ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, g.a); ctx.strokeStyle = g.stroke ?? g.c; ctx.lineWidth = g.w; ctx.lineCap = 'round';
   ctx.setLineDash(g.dash === 1 ? [4, 3] : g.dash === 2 ? [1, 3] : []);
   ctx.beginPath();
   const heads: [EdgeRec, number, number, number, number, boolean][] = [];
   for (const e of g.list) {
     const ax = e.src.x, ay = e.src.y, bx = e.tgt.x, by = e.tgt.y;
-    ctx.moveTo(ax, ay);
-    let hx = bx - ax, hy = by - ay, tx = ax - bx, ty = ay - by;
+    const dx = bx - ax, dy = by - ay;
+    let show = e.skeleton ? g.w >= 1.5 : near && dx * dx + dy * dy > 40 * 40;
+    let hx = dx, hy = dy, tx = -dx, ty = -dy;
     if (e.bend) {
+      ctx.moveTo(ax, ay);
       const [cx, cy] = controlOf(ax, ay, bx, by, e.bend * z);
       ctx.quadraticCurveTo(cx, cy, bx, by);
       hx = bx - cx; hy = by - cy; tx = ax - cx; ty = ay - cy;
-    } else ctx.lineTo(bx, by);
-    // Arrows: skeleton lines only when thick enough to show direction; semantic edges only up close and long enough on screen.
-    const show = e.skeleton ? g.w >= 1.5 : near && Math.hypot(bx - ax, by - ay) > 40;
+    } else if (show && (e.head === 'triangle' || e.tail === 'triangle')) {
+      // Stop a straight shaft at the base of its triangle. Extending the
+      // rounded stroke to the node center blunts the tip on thick lines.
+      const distance = Math.hypot(dx, dy), length = arrowLength(e.skeleton, g.w);
+      const start = e.tail === 'triangle' ? arrowInset(e.src) + length : 0;
+      const end = e.head === 'triangle' ? arrowInset(e.tgt) + length : 0;
+      show = distance > start + end;
+      if (show) {
+        ctx.moveTo(ax + dx * (start / distance), ay + dy * (start / distance));
+        ctx.lineTo(bx - dx * (end / distance), by - dy * (end / distance));
+      } else {
+        ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+      }
+    } else {
+      ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+    }
     if (!show) continue;
     if (e.head !== 'none') heads.push([e, bx, by, hx, hy, true]);
     if (e.tail !== 'none') heads.push([e, ax, ay, tx, ty, false]);
@@ -698,9 +752,9 @@ function strokeGroup(ctx: CanvasRenderingContext2D, g: EdgeGroup, z: number, nea
   for (const [e, px, py, ux0, uy0, atHead] of heads) {
     const L = Math.hypot(ux0, uy0) || 1, ux = ux0 / L, uy = uy0 / L;
     const n = atHead ? e.tgt : e.src;
-    const rad = n.parent ? 0 : n.s / 2 + gapOf(n.s);
+    const rad = arrowInset(n);
     const tipX = px - ux * rad, tipY = py - uy * rad;
-    const len = e.skeleton ? g.w * 2.6 : 3 + g.w * 2.5, half = len * 0.55;
+    const len = arrowLength(e.skeleton, g.w), half = len * 0.55;
     if ((atHead ? e.head : e.tail) === 'tee') { tees.push([tipX, tipY, ux, uy, half]); continue; }
     ctx.moveTo(tipX, tipY);
     ctx.lineTo(tipX - ux * len - uy * half, tipY - uy * len + ux * half);

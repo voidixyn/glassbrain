@@ -33,11 +33,12 @@ export function partitionElements(elements: CyElement[]): Partition {
   // Parent pointers: data.parent in box mode, contains edges in connected mode. The virtual root does not count as a parent.
   const parentOf = new Map<string, string>();
   for (const n of nodes) {
-    const p = n.data.parent as string | undefined;
+    const p = (n.data.parentId ?? n.data.parent) as string | undefined;
     if (p && p !== VIRTUAL_ROOT) parentOf.set(n.data.id as string, p);
   }
   for (const e of edges) {
-    if (e.data.kind === 'contains' && e.data.source !== VIRTUAL_ROOT) {
+    if (e.classes?.split(/\s+/).includes('contains') && e.data.source !== VIRTUAL_ROOT
+      && !parentOf.has(e.data.target as string)) {
       parentOf.set(e.data.target as string, e.data.source as string);
     }
   }

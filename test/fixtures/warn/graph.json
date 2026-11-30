@@ -1,0 +1,30 @@
+{
+ "nodes": [
+  {
+   "id": "r1",
+   "label": "R1",
+   "children": [
+    {
+     "id": "r2",
+     "label": "R2"
+    },
+    {
+     "id": "c",
+     "label": "C"
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "source": "r1",
+   "target": "r2",
+   "kind": "uses"
+  },
+  {
+   "source": "r1",
+   "target": "r2",
+   "kind": "uses"
+  }
+ ]
+}

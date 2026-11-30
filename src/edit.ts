@@ -18,9 +18,12 @@ import type { GraphProfile } from './profile';
 
 /** What can be changed on a node. `parent: null` = move to the top level. */
 export interface NodeFields {
+  /** Insert before this sibling; null appends. Native UI uses this instead of numeric order. */
+  before?: string | null;
   label?: string;
   kind?: string;
   parent?: string | null;
+  order?: number | null;
   data?: Record<string, unknown>;
 }
 export interface EdgeRef { source: string; target: string; kind?: string }
@@ -31,16 +34,17 @@ export type EditOp =
   | { op: 'addNode'; id: string; set: NodeFields; origin?: string }
   | { op: 'updateNode'; id: string; set: NodeFields }
   | { op: 'removeNode'; id: string }
-  | { op: 'addEdge'; edge: EdgeFields }
+  | { op: 'addEdge'; edge: EdgeFields; origin?: string }
+  | { op: 'updateEdge'; edge: EdgeRef; set: Partial<EdgeRef & { label: string }> }
   | { op: 'removeEdge'; edge: EdgeRef };
 
 export type EditError =
-  | 'id-empty' | 'id-taken' | 'no-node' | 'no-parent' | 'cycle' | 'has-children'
+  | 'multiple-roots' | 'invalid-position' | 'order-invalid' | 'id-empty' | 'id-taken' | 'no-node' | 'no-parent' | 'cycle' | 'has-children'
   | 'no-endpoint' | 'self-loop' | 'edge-exists' | 'no-edge';
 
 /** An edge is defined by its two ends + kind (as in compare; `id` takes no part). Several with the same ends and kind are one edge written several times,
  *  deleted together; validation reports such duplicates (see `validateStructure`). */
-const sameEdge = (e: GraphEdge, r: EdgeRef) =>
+export const sameEdge = (e: GraphEdge, r: EdgeRef) =>
   e.source === r.source && e.target === r.target && (e.kind ?? '') === (r.kind ?? '');
 
 /** Whether this op can be applied. null = yes; otherwise the reason (the UI looks it up in `strings.error`). */
@@ -58,6 +62,18 @@ export function checkEdit(model: GraphModel, op: EditOp): EditError | null {
     }
     return null;
   };
+  if (op.op === 'addNode' || op.op === 'updateNode') {
+    const order = op.set.order;
+    if (order != null && (!Number.isFinite(order) || order <= 0)) return 'order-invalid';
+    const current = model.index.get(op.id);
+    const parent = op.set.parent !== undefined ? op.set.parent : current?.parent;
+    if (op.set.before != null) {
+      const sibling = model.index.get(op.set.before);
+      if (!sibling || sibling.id === op.id || (sibling.parent ?? null) !== (parent ?? null)) return 'invalid-position';
+    }
+    const value = order === null ? undefined : order ?? current?.order;
+    if (op.set.before === undefined && (op.set.parent === undefined || order !== undefined) && parent && value !== undefined && model.nodes.some(n => n.id !== op.id && n.parent === parent && n.order === value)) return 'order-invalid';
+  }
   switch (op.op) {
     case 'addNode':
       if (!op.id.trim()) return 'id-empty';
@@ -69,11 +85,15 @@ export function checkEdit(model: GraphModel, op: EditOp): EditError | null {
     case 'removeNode':
       if (!has(op.id)) return 'no-node';
       return model.nodes.some((n) => n.parent === op.id) ? 'has-children' : null;
-    case 'addEdge': {
-      const { source, target } = op.edge;
-      if (!source || !target || !has(source) || !has(target)) return 'no-endpoint';
-      if (source === target) return 'self-loop';
-      return model.edges.some((e) => sameEdge(e, op.edge)) ? 'edge-exists' : null;
+    case 'addEdge':
+    case 'updateEdge': {
+      const updating = op.op === 'updateEdge';
+      if (updating && !model.edges.some(e => sameEdge(e, op.edge))) return 'no-edge';
+      const next = updating ? { ...op.edge, ...op.set } : op.edge;
+      if (!has(next.source) || !has(next.target) || !next.source || !next.target) return 'no-endpoint';
+      if (next.source === next.target) return 'self-loop';
+      if (updating && sameEdge(next, op.edge)) return null;
+      return model.edges.some(e => sameEdge(e, next)) ? 'edge-exists' : null;
     }
     case 'removeEdge':
       return model.edges.some((e) => sameEdge(e, op.edge)) ? null : 'no-edge';
@@ -98,14 +118,29 @@ export function applyEdit(model: GraphModel, op: EditOp, profile?: GraphProfile)
 function apply(model: GraphModel, op: EditOp, profile?: GraphProfile): GraphModel {
   const layerOf = (n: GraphNode) => (profile ? profile.layerOf(n) : n.layer);
   const fields = (n: GraphNode, set: NodeFields): GraphNode => {
-    const { parent, ...rest } = set;
+    const { parent, order, before: _before, ...rest } = set;
     const next: GraphNode = { ...n, ...rest };
     if (parent !== undefined) {
       // Moved under someone, it takes their layer (as on creation); if the profile computes layers from fields, the next line changes it back.
       if (parent) { next.parent = parent; next.layer = model.index.get(parent)?.layer ?? next.layer; } else delete next.parent;
     }
+    if (order === null || parent === null) delete next.order;
+    else if (order !== undefined) next.order = order;
     next.layer = layerOf(next);
     return next;
+  };
+  const place = (nodes: GraphNode[]): GraphNode[] => {
+    if (op.op !== 'addNode' && op.op !== 'updateNode') return nodes;
+    const old = model.index.get(op.id);
+    const changedParent = op.op === 'addNode' || ('parent' in op.set && (old?.parent ?? null) !== op.set.parent);
+    if (!('before' in op.set) && (!changedParent || typeof op.set.order === 'number')) return nodes;
+    const moved = nodes.find(n => n.id === op.id)!;
+    const siblings = nodes.filter(n => n.id !== moved.id && n.parent === moved.parent)
+      .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
+    const at = op.set.before ? siblings.findIndex(n => n.id === op.set.before) : siblings.length;
+    siblings.splice(at < 0 ? siblings.length : at, 0, moved);
+    const ranks = new Map(siblings.map((n, i) => [n.id, i + 1]));
+    return nodes.map(n => ranks.has(n.id) ? { ...n, order: ranks.get(n.id) } : n);
   };
   switch (op.op) {
     case 'addNode': {
@@ -116,11 +151,11 @@ function apply(model: GraphModel, op: EditOp, profile?: GraphProfile): GraphMode
         id: op.id, label: op.id, layer: dad?.layer,
         ...(origin ? { origin, origins: [origin] } : {}),
       };
-      return buildModel([...model.nodes, fields(seed, op.set)], model.edges, model.errors);
+      return buildModel(place([...model.nodes, fields(seed, op.set)]), model.edges, model.errors);
     }
     case 'updateNode':
       return buildModel(
-        model.nodes.map((n) => (n.id === op.id ? fields(n, op.set) : n)), model.edges, model.errors,
+        place(model.nodes.map((n) => (n.id === op.id ? fields(n, op.set) : n))), model.edges, model.errors,
       );
     case 'removeNode':
       return buildModel(
@@ -130,7 +165,7 @@ function apply(model: GraphModel, op: EditOp, profile?: GraphProfile): GraphMode
       );
     case 'addEdge': {
       const { kind, label, weight, source, target } = op.edge;
-      const origin = model.index.get(source)?.origin;
+      const origin = op.origin ?? model.index.get(source)?.origin;
       const edge: GraphEdge = {
         source, target,
         ...(kind ? { kind } : {}), ...(label ? { label } : {}), ...(weight != null ? { weight } : {}),
@@ -138,6 +173,23 @@ function apply(model: GraphModel, op: EditOp, profile?: GraphProfile): GraphMode
       };
       return buildModel(model.nodes, [...model.edges, edge], model.errors);
     }
+    case 'updateEdge':
+      return buildModel(model.nodes, model.edges.map(e => {
+        if (!sameEdge(e, op.edge)) return e;
+        const next = { ...e, ...op.set };
+        if (!next.kind) delete next.kind;
+        if (!next.label) delete next.label;
+        if (e.data) {
+          next.data = { ...e.data, source: next.source, target: next.target };
+          if ('from' in next.data) next.data.from = next.source;
+          if ('to' in next.data) next.data.to = next.target;
+          for (const key of ['kind', 'label'] as const) {
+            if (next[key] !== undefined) next.data[key] = next[key];
+            else delete next.data[key];
+          }
+        }
+        return next;
+      }), model.errors);
     case 'removeEdge':
       return buildModel(model.nodes, model.edges.filter((e) => !sameEdge(e, op.edge)), model.errors);
   }
@@ -156,4 +208,12 @@ export function applyEdits(
     else m = apply(m, op, profile);
   }
   return { model: m, skipped };
+}
+
+/** A native pass can create its first root or keep its existing root. */
+export function checkNativeEdit(model: GraphModel, op: EditOp): EditError | null {
+  const error = checkEdit(model, op);
+  if (error || (op.op !== 'addNode' && op.op !== 'updateNode')) return error;
+  const parent = op.set.parent === undefined ? model.index.get(op.id)?.parent : op.set.parent;
+  return !parent && model.nodes.some(n => n.id !== op.id && !n.parent) ? 'multiple-roots' : null;
 }

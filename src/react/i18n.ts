@@ -4,5 +4,5 @@
 import { createContext, useContext } from 'react';
 import { EN, type GraphStrings } from '../strings';
 
-export const StringsContext = createContext<GraphStrings>(EN);
+export const StringsContext = createContext<Required<GraphStrings>>(EN);
 export const useStrings = () => useContext(StringsContext);

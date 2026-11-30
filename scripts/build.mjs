@@ -22,7 +22,7 @@ fs.rmSync(dist, { recursive: true, force: true });
 /** Peer dependencies are always external: the library does not bundle what the host already installed. */
 const external = [
   'react', 'react/jsx-runtime', 'react-dom',
-  'cytoscape', 'cytoscape-fcose', 'cytoscape-cose-bilkent',
+  'cytoscape', 'cytoscape-cose-bilkent',
 ];
 const common = {
   bundle: true, format: 'esm', platform: 'browser', target: ['es2020'],

@@ -1,3 +1,4 @@
+import { composeTrees } from './tree';
 /* glassbrain · model contract (Layer 0)
  *
  * This is the library's only "data contract", and it **contains no domain knowledge**: no "feature points", no "business models",
@@ -18,6 +19,11 @@ export interface GraphNode {
   kind?: string;
   /** Compound parent node id: expresses "nested inside", the only source of structural hierarchy. */
   parent?: string;
+  /** Position among its siblings: every child of a parent carries one, or none does. **The file format writes it as the
+   *  position in `children`** (1-based; retained only in the runtime model). The layout
+   *  reads it clockwise, unless the parent has data.unordered === true. Unordered groups retain
+   *  these positions for navigation, floor order and export. Sector layout shuffles them and diff ignores positional changes. */
+  order?: number;
   /** **Where it hung in the previous version** (filled by `diffModels`, only `moved` nodes in a union have it).
    *
    *  An edge is defined by its two ends; **change one and it is another edge**. So "moved to another branch" is not a node attribute
@@ -28,7 +34,8 @@ export interface GraphNode {
    *  `null` means "it was a top level in the previous version" (not the same as `undefined`, "no such information": in connected mode
    *  top levels hang on the virtual root, which is also a real edge). Ordinary parse results never carry this field. */
   prevParent?: string | null;
-  /** Layer id. Inferred by profile.layerOf by default. Multi-layer views / 2.5D planes group by it. */
+  /** Layer id. **Derived, never written in a file**: profile.layerOf (or the CLI's derived layers) assigns it
+   *  from the ordered level a node hangs under. Multi-layer views / 2.5D planes group by it. */
   layer?: string;
   /** The **primary** source: who owns the content (what a future write-back writes to). Stamped automatically by parseSources. */
   origin?: string;
@@ -36,7 +43,7 @@ export interface GraphNode {
    *  declares it exists, a content file fills it in), and filtering a subgraph by source should show it on any hit; recording only one
    *  would make "select the skeleton file and see nothing" happen. Default = [origin]. */
   origins?: string[];
-  /** Boolean marks, each becoming a cytoscape class (e.g. 'unfilled'). */
+  /** Runtime marks generated for version comparisons and transitions. */
   flags?: string[];
   /** The raw object, handed to the detail panel as is (and the payload of a future write-back). */
   data?: Record<string, unknown>;
@@ -52,13 +59,23 @@ export interface GraphEdge {
   /** 0–1, meaning decided by the profile (confidence / weight / strength); can drive line style. */
   weight?: number;
   origin?: string;
-  /** Boolean marks, each becoming a cytoscape class (same as nodes; diff uses them to mark additions and removals). */
+  /** Runtime marks generated for version comparisons and transitions. */
   flags?: string[];
   data?: Record<string, unknown>;
 }
 
 /** A fragment parsed from one piece of raw data. One file = one slice. */
+export interface NodeDeclaration {
+  id: string;
+  fields: Record<string, unknown>;
+  children?: string[];
+  path: string;
+}
+
 export interface GraphSlice {
+  /** Native tree declarations, before defaults and field composition. */
+  declarations?: NodeDeclaration[];
+  rootIds?: string[];
   origin: string;
   title: string;
   nodes: GraphNode[];
@@ -74,7 +91,7 @@ export interface GraphModel {
   nodes: GraphNode[];
   edges: GraphEdge[];
   /** Data sources that broke during parsing. */
-  errors: { origin: string; message: string }[];
+  errors: { origin: string; message: string; code?: 'schema' | 'field-conflict' | 'children-conflict' | 'parent-error'; node?: string }[];
   /** id → node (built at construction; do not build your own). */
   index: Map<string, GraphNode>;
   /** Ids defined more than once in the sources (the merge kept the first). Validation reports them. */
@@ -94,8 +111,17 @@ export function buildModel(
   return { nodes, edges, errors, index };
 }
 
-/** Default merge: same id, first seen wins; all edges kept; errors collected. Used when the profile writes no merge. */
+/** Native trees compose explicit fields by id; custom profile parsers can supply runtime slices. */
 export function mergeSlices(slices: GraphSlice[]): GraphModel {
+  if (slices.some(s => s.declarations?.length) || slices.every(s => !s.nodes.length)) {
+    const { nodes, edges, errors } = composeTrees(slices);
+    return buildModel(nodes, edges, errors);
+  }
+  return mergeRuntimeSlices(slices);
+}
+
+/** Merge runtime slices supplied by custom profile parsers. */
+function mergeRuntimeSlices(slices: GraphSlice[]): GraphModel {
   const byId = new Map<string, GraphNode>();
   const edges: GraphEdge[] = [];
   const errors: GraphModel['errors'] = [];
@@ -197,5 +223,6 @@ export function indexModel(model: GraphModel): GraphIndex {
 export function originsOf(model: GraphModel): string[] {
   const seen = new Set<string>();
   for (const n of model.nodes) for (const o of originsOfNode(n)) seen.add(o);
+  for (const e of model.edges) if (e.origin) seen.add(e.origin);
   return [...seen].sort();
 }

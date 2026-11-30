@@ -6,11 +6,12 @@
  * Why a real browser: jank is about frames. Synchronous timing can measure "how expensive one hover is" but not "what each frame of
  * the 200 ms tween after the hover costs"; and in a hidden browser pane rAF is throttled, so frame rates cannot be measured at all. So this
  * starts headless Chrome (dpr 2, the same pixel count as a retina screen) and runs one script in the page over CDP,
- * reporting four things per project:
+ * reporting the following interactions per project:
  *
  *   hover   synchronous cost of one hover (median), and the frames in the time after hovering / leaving (p90 / longest)
  *   pan     frame cost of panning frame by frame for 60 frames after zooming in 4×
  *   zoom    frame cost of zooming frame by frame for 60 frames
+ *   resize  renderer resize events during a continuous host resize and its final redraw
  *   step    switch to each version in turn: from the click to the end of the scene, frame p90 / longest / frames over 50 ms
  *
  * Data is what is inlined in demo/dist (build with `npm run demo` first); all projects run by default.
@@ -130,6 +131,22 @@ async function inPage(project) {
   cy.viewport({ zoom: z0, pan: p0 });
   await sleep(400);
 
+  const host = el.closest('.gb-root'), originalWidth = host.style.width, width = host.clientWidth;
+  let resizes = 0;
+  const countResize = () => { resizes++; };
+  cy.on('resize', countResize);
+  try {
+    const timings = await frames(500, i => { host.style.width = (width - 1 - i % 30) + 'px'; });
+    await sleep(300);
+    if (cy.width() !== el.clientWidth) throw new Error('Canvas did not settle to its container width');
+    if (timings.length > 8 && resizes >= timings.length - 1) throw new Error('Canvas resized on every drag frame');
+    out.resize = { frames: timings.length, resizes };
+  } finally {
+    cy.off('resize', countResize);
+    host.style.width = originalWidth;
+  }
+  await sleep(300);
+
   // Switching versions: from the click to the end of the scene.
   if (versions.length > 1) {
     const all = [], perStep = [];
@@ -161,6 +178,7 @@ try {
     console.log(`  hover  sync median ${r.hover.syncMed}ms longest ${r.hover.syncMax}ms · frames p90 ${r.hover.frames.p90} longest ${r.hover.frames.max} >50ms ${r.hover.frames.over50}`);
     console.log(`  pan    frames median ${r.pan.med} p90 ${r.pan.p90} longest ${r.pan.max}`);
     console.log(`  zoom   frames median ${r.zoom.med} p90 ${r.zoom.p90} longest ${r.zoom.max}`);
+    console.log(`  resize ${r.resize.resizes} renderer resizes over ${r.resize.frames} drag frames and settle`);
     if (r.step) console.log(`  step   frames p90 ${r.step.p90} longest ${r.step.max} >50ms ${r.step.over50} · longest per step ${r.step.maxPerStep.join(' / ')}`);
   }
   if (process.env.BENCH_JSON) fs.writeFileSync(process.env.BENCH_JSON, JSON.stringify(results, null, 2));

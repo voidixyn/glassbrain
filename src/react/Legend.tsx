@@ -13,16 +13,19 @@
  * Kind names come from the data (`profile.kindLabels`, else the kind itself); the two entries without a kind (nodes with no color
  * configured, containment edges) and the change categories in compare mode use the library's own strings (`strings`); longer explanations are in tooltips.
  */
+import { kindTable } from '../profile';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GraphDelta, ChangeKind } from '../diff';
 import { cls } from '../elements';
 import type { GraphModel } from '../model';
-import { arrowOf, shapeOf, type Arrow, type Shape } from '../paint';
+import { shapeOf, type Shape } from '../paint';
 import type { GraphProfile } from '../profile';
 import { DIFF_COLORS, PAST_KINDS, defaultNodeColor, skeletonColor, themeColor, untheme, type GraphTheme } from '../style';
+import { ScrollArea } from './ScrollArea';
 import { useStrings } from './i18n';
 import { I, Icon } from './icons';
+import { EdgeMark } from './EdgeMark';
 import { usePanelPlacement } from './placement';
 
 /**
@@ -42,49 +45,27 @@ export function applyLook(profile: GraphProfile, look: GraphLook | null | undefi
   if (!look || !(look.nodePalette || look.edgePalette || look.nodeSize || look.edgeWidth)) return profile;
   return {
     ...profile,
-    nodePalette: { ...profile.nodePalette, ...look.nodePalette },
-    edgePalette: { ...profile.edgePalette, ...look.edgePalette },
-    nodeSize: { ...profile.nodeSize, ...look.nodeSize },
-    edgeWidth: { ...profile.edgeWidth, ...look.edgeWidth },
+    nodePalette: kindTable(profile.nodePalette, look.nodePalette),
+    edgePalette: kindTable(profile.edgePalette, look.edgePalette),
+    nodeSize: kindTable(profile.nodeSize, look.nodeSize),
+    edgeWidth: kindTable(profile.edgeWidth, look.edgeWidth),
   };
 }
 
 const isEmptyLook = (l: GraphLook) =>
   !l.skeleton && ![l.nodePalette, l.edgePalette, l.nodeSize, l.edgeWidth].some((m) => m && Object.keys(m).length);
 
-interface Stroke { dash: string; head: Arrow; tail: Arrow }
-/** Marks are read from the graph: take any element of this class and ask what shape, dash and arrow it is drawn with right now. Whatever the profile's `style`
- *  says, the legend shows. Results are remembered (void when the instance or style rules change); defaults are drawn until read. */
-interface MarkCache { cy: unknown; style: unknown; shapes: Map<string, Shape>; strokes: Map<string, Stroke> }
-function readMarks(c: MarkCache, cy: any, style: unknown, nodeKinds: string[], edgeKinds: string[]) {
-  if (c.cy !== cy || c.style !== style) { c.cy = cy; c.style = style; c.shapes.clear(); c.strokes.clear(); }
-  const live = cy && !cy.destroyed();
-  for (const k of nodeKinds) {
-    if (c.shapes.has(k) || !live) continue;
-    const n = cy.nodes(`.${cls(k)}`)[0];
-    if (n) c.shapes.set(k, shapeOf(n.pstyle('shape').value));
-  }
-  for (const k of edgeKinds) {
-    if (c.strokes.has(k) || !live) continue;
-    const e = cy.edges(`.${cls(k)}`)[0];
-    if (e) c.strokes.set(k, { dash: e.pstyle('line-style').value, head: arrowOf(e.pstyle('target-arrow-shape').value), tail: arrowOf(e.pstyle('source-arrow-shape').value) });
-  }
-  return {
-    shape: (k: string): Shape => c.shapes.get(k) ?? 'circle',
-    stroke: (k: string): Stroke => c.strokes.get(k) ?? { dash: 'solid', head: 'none', tail: 'none' },
-  };
-}
-
 function tally(model: GraphModel, profile: GraphProfile) {
-  const nodes: Record<string, number> = {};
-  const edges: Record<string, number> = {};
+  const nodes: Record<string, number> = Object.create(null);
+  const edges: Record<string, number> = Object.create(null);
   let plain = 0;
   for (const n of model.nodes) {
-    const hollow = !!n.flags?.some((f) => profile.placeholderFlags.includes(f));
-    if (!hollow && n.kind && n.kind in profile.nodePalette) nodes[n.kind] = (nodes[n.kind] ?? 0) + 1;
+    // Every kind is listed, palette or not: a kind without a colour is still a kind the data distinguishes.
+    // Hiding it made a 46-kind graph look like a one-kind graph.
+    if (n.kind) nodes[n.kind] = (nodes[n.kind] ?? 0) + 1;
     else plain++;
   }
-  for (const e of model.edges) if (e.kind && e.kind in profile.edgePalette) edges[e.kind] = (edges[e.kind] ?? 0) + 1;
+  for (const e of model.edges) if (e.kind && Object.hasOwn(profile.edgePalette, e.kind)) edges[e.kind] = (edges[e.kind] ?? 0) + 1;
   return { nodes, edges, plain };
 }
 
@@ -151,7 +132,7 @@ function Item(p: {
       </button>
       {open && portalRoot && createPortal((
         <div
-          ref={panel} className="gb-lg-pop" role="dialog" aria-label={p.title} data-side={placement?.side}
+          ref={panel} className="gb-lg-pop gb-glass gb-raised gb-round" role="dialog" aria-label={p.title} data-side={placement?.side}
           style={placement
             ? { position: 'absolute', left: placement.left, top: placement.top, right: 'auto', bottom: 'auto' }
             : { position: 'absolute', visibility: 'hidden' }}
@@ -219,23 +200,6 @@ function NodeMark({ color, shape = 'circle', ring, off, scale = 1 }: {
   );
 }
 
-const DASH: Record<string, string | undefined> = { dashed: '4 2.5', dotted: '0.1 3' };
-
-function EdgeMark({ color, stroke, off, scale = 1 }: { color: string; stroke: Stroke; off?: boolean; scale?: number }) {
-  const sw = 1.8 * (1 + 0.3 * Math.log2(scale));
-  const x1 = stroke.tail === 'triangle' ? 6 : 2, x2 = stroke.head === 'triangle' ? 18 : 22;
-  return (
-    <svg className="gb-lg-mark" viewBox="0 0 24 12" width={24} height={12} opacity={off ? 0.35 : 1}>
-      <line x1={x1} y1={6} x2={x2} y2={6} stroke={color} strokeWidth={sw}
-        strokeLinecap={stroke.dash === 'dotted' ? 'round' : undefined} strokeDasharray={DASH[stroke.dash]} />
-      {stroke.head === 'triangle' && <polygon points="17,2.5 23,6 17,9.5" fill={color} />}
-      {stroke.tail === 'triangle' && <polygon points="7,2.5 1,6 7,9.5" fill={color} />}
-      {stroke.head === 'tee' && <path d="M22,2.5 V9.5" stroke={color} strokeWidth={1.8} />}
-      {stroke.tail === 'tee' && <path d="M2,2.5 V9.5" stroke={color} strokeWidth={1.8} />}
-    </svg>
-  );
-}
-
 /** Containment edges: a wedge from thin to thick, light to dark: the skeleton ramp on the graph itself. */
 function SkeletonEdge({ theme }: { theme: GraphTheme }) {
   const id = useMemo(() => `gb-lg-contain-${Math.random().toString(36).slice(2)}`, []);
@@ -253,6 +217,7 @@ function SkeletonEdge({ theme }: { theme: GraphTheme }) {
 }
 
 export interface LegendProps {
+  flow?: boolean;
   /** The host's model (counts follow it). */
   model: GraphModel;
   /** The effective profile (look applied) and the one **without the look**: "Reset" resets to the latter. */
@@ -288,7 +253,7 @@ function LegendFrame({ collapsed, children }: { collapsed: boolean; children: Re
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const body = el.firstElementChild as HTMLElement;
     body.style.width = `${body.getBoundingClientRect().width}px`;
-    const timing = { duration: 220, easing: 'cubic-bezier(.3,.7,.2,1)' };
+    const timing = { duration: 220, easing: getComputedStyle(el).getPropertyValue('--gb-ease').trim() };
     const motion = el.animate([
       { width: `${before.width}px`, height: `${before.height}px`, overflow: 'clip' },
       { width: `${after.width}px`, height: `${after.height}px`, overflow: 'clip' },
@@ -309,7 +274,7 @@ function LegendFrame({ collapsed, children }: { collapsed: boolean; children: Re
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return <div className="gb-legend" ref={root}>{children}</div>;
+  return <div className="gb-legend gb-glass gb-raised gb-round" ref={root}>{children}</div>;
 }
 
 export default function Legend(p: LegendProps) {
@@ -381,10 +346,17 @@ export default function Legend(p: LegendProps) {
     picking: (on) => setPicking(on),
   }), [close]);
   const slot = (key: string) => ({ k: key, open: open === key, ctl });
-  const nodeKinds = Object.keys(profile.nodePalette).filter((k) => count.nodes[k]);
+  const nodeKinds = Object.keys(count.nodes).sort((a, b) => count.nodes[b] - count.nodes[a] || a.localeCompare(b));
   const edgeKinds = Object.keys(profile.edgePalette).filter((k) => count.edges[k]);
-  const markCache = useRef<MarkCache>({ cy: null, style: null, shapes: new Map(), strokes: new Map() });
-  const marks = readMarks(markCache.current, p.cy, profile.style, nodeKinds, edgeKinds);
+  const shapes = useMemo(() => new Map<string, Shape>(), [p.cy, profile.style]);
+  const shape = (k: string) => {
+    const cy = p.cy as any;
+    if (!shapes.has(k) && cy && !cy.destroyed()) {
+      const node = cy.nodes(`.${cls(k)}`)[0];
+      if (node) shapes.set(k, shapeOf(node.pstyle('shape').value));
+    }
+    return shapes.get(k);
+  };
 
   const spot = picking || p.collapsed ? null : open ?? focused;
   const onEmphasis = p.onEmphasis;
@@ -398,6 +370,8 @@ export default function Legend(p: LegendProps) {
     onLook({ ...look, [key]: { ...(look[key] as Record<string, unknown> | undefined), [kind]: v } });
   const setSkeleton = (c: string) => onLook({ ...look, skeleton: c });
   const name = (k: string) => profile.kindLabels[k] ?? k;
+  /** Kinds without a palette entry are drawn as skeleton; the legend still shows them, with that colour. */
+  const colorOfKind = (k: string) => profile.nodePalette[k] ?? theme.skeleton;
   /* The swatch and the color picker both show **the color on the graph under this theme**; what is stored is the light version. */
   const shown = (c: string) => themeColor(theme, c);
 
@@ -408,27 +382,30 @@ export default function Legend(p: LegendProps) {
     </button>
   ) : (
     <div className="gb-lg" ref={rootRef}>
-      <div className="gb-lg-body">
+      <ScrollArea className="gb-lg-body">
       {p.caption && <div className="gb-lg-cap">{p.caption}</div>}
       <div className="gb-lg-row">
-        <Item {...slot('n:')} color={theme.skeleton} onPick={setSkeleton} title={t.legendPlain}
-          mark={<NodeMark color={defaultNodeColor(theme, 0.3)} ring={theme.canvas} />} label={t.legendPlainName} count={count.plain} />
+        {count.plain > 0 && (
+          <Item {...slot('n:')} color={theme.skeleton} onPick={setSkeleton} title={t.legendPlain}
+            mark={<NodeMark color={defaultNodeColor(theme, 0.3)} ring={theme.canvas} />} label={t.legendPlainName} count={count.plain} />
+        )}
         {nodeKinds.map((k) => {
           const off = p.hidden.nodes.includes(k);
           const scale = profile.nodeSize[k] ?? 1;
           return (
-            <Item key={k} {...slot(`n:${k}`)} color={shown(profile.nodePalette[k])} title={name(k)} off={off}
+            <Item key={k} {...slot(`n:${k}`)} color={shown(colorOfKind(k))}
+              title={profile.nodePalette[k] ? name(k) : `${name(k)} — ${t.noColor}`} off={off}
               onToggle={() => p.onToggle('nodes', k)}
               onPick={(c) => set('nodePalette', k, untheme(theme, c))}
               scale={scale} glyph="dot" onScale={(s) => set('nodeSize', k, s)}
-              mark={<NodeMark color={shown(profile.nodePalette[k])} shape={marks.shape(k)} ring={theme.canvas} off={off} scale={scale} />}
+              mark={<NodeMark color={shown(colorOfKind(k))} shape={shape(k)} ring={theme.canvas} off={off} scale={scale} />}
               label={name(k)} count={count.nodes[k]} />
           );
         })}
       </div>
       <div className="gb-lg-row">
-        <Item {...slot('e:')} color={theme.skeleton} onPick={setSkeleton} title={t.legendContains}
-          mark={<SkeletonEdge theme={theme} />} label={t.legendContainsName} />
+        <Item {...slot('e:')} color={theme.skeleton} onPick={setSkeleton} title={p.flow ? t.flowKey ?? t.legendContains : t.legendContains}
+          mark={<SkeletonEdge theme={theme} />} label={p.flow ? t.flowOrder ?? 'Reading order' : t.legendContainsName} />
         {edgeKinds.map((k) => {
           const off = p.hidden.edges.includes(k);
           const scale = profile.edgeWidth[k] ?? 1;
@@ -437,7 +414,7 @@ export default function Legend(p: LegendProps) {
               onToggle={() => p.onToggle('edges', k)}
               onPick={(c) => set('edgePalette', k, untheme(theme, c))}
               scale={scale} glyph="line" onScale={(s) => set('edgeWidth', k, s)}
-              mark={<EdgeMark color={shown(profile.edgePalette[k])} stroke={marks.stroke(k)} off={off} scale={scale} />}
+              mark={<EdgeMark kind={k} off={off} />}
               label={name(k)} count={count.edges[k]} />
           );
         })}
@@ -461,7 +438,7 @@ export default function Legend(p: LegendProps) {
           ? <span>{t.legendHint}</span>
           : <button type="button" onClick={() => { onLook({}); p.onShowAll(); }}>{t.legendReset}</button>}
       </div>
-      </div>
+      </ScrollArea>
       <span className="gb-lg-act">
         <button type="button" className="gb-lg-btn" onClick={() => p.onCollapsed(true)} aria-expanded aria-label={t.legend} title={t.legend}>
           <Icon d={I.collapse} size={13} />

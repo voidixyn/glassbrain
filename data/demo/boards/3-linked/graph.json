@@ -1,0 +1,798 @@
+{
+  "nodes": [
+    {
+      "id": "journey-map",
+      "label": "Linked documentation ↔ client journey map",
+      "kind": "folder",
+      "description": "Merge of the independent docs pass (`kg/1-docs`) and client pass (`kg/2-client`). Node IDs are kept stable; edges connect matching journeys and attach discrepancy flags. Detailed source evidence lives in the two prior passes and in each discrepancy description.",
+      "children": [
+        {
+          "id": "docs-journeys",
+          "label": "Documentation user journeys",
+          "kind": "folder",
+          "description": "Journeys read from `RARgames/4gaBoardsDocs@56c04fa/docs`. Steps are ordered; exact source citations are in pass 1.",
+          "children": [
+            {
+              "id": "docs-onboarding",
+              "label": "Onboarding",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "docs-account",
+                  "label": "Create an account",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-account-open", "label": "Open the instance", "kind": "step" },
+                    { "id": "docs-account-register", "label": "Choose Create an account", "kind": "step" },
+                    { "id": "docs-account-password", "label": "Enter email and strong password", "kind": "step" },
+                    { "id": "docs-account-policy", "label": "Accept terms and privacy policy", "kind": "step" },
+                    { "id": "docs-account-sso", "label": "Or register with SSO", "kind": "step" },
+                    { "id": "docs-account-admin-disabled", "label": "Fallback: admin adds user", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-login",
+                  "label": "Sign in",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-login-open", "label": "Open the login screen", "kind": "step" },
+                    { "id": "docs-login-credentials", "label": "Submit credentials", "kind": "step" },
+                    { "id": "docs-login-sso", "label": "Sign in with SSO", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-getting-started",
+                  "label": "Learn the structure",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-start-main", "label": "See the main board view", "kind": "step" },
+                    { "id": "docs-start-structure", "label": "Read the four-level model", "kind": "step" },
+                    { "id": "docs-start-navigate", "label": "Follow section links", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "docs-work-structure",
+              "label": "Work structure",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "docs-project",
+                  "label": "Create and open a project",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-project-dashboard", "label": "Open the dashboard", "kind": "step" },
+                    { "id": "docs-project-create", "label": "Add a project", "kind": "step" },
+                    { "id": "docs-project-menu", "label": "Open the project menu", "kind": "step" },
+                    { "id": "docs-project-open", "label": "Open the project", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-board",
+                  "label": "Create and manage a board",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-board-create", "label": "Add a board", "kind": "step" },
+                    { "id": "docs-board-template", "label": "Pick a template", "kind": "step" },
+                    { "id": "docs-board-menu", "label": "Edit the board", "kind": "step" },
+                    { "id": "docs-board-toolbar", "label": "Use the board toolbar", "kind": "step" },
+                    { "id": "docs-board-permissions", "label": "Assign a board permission", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-list",
+                  "label": "Create and manage a list",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-list-create", "label": "Add a list", "kind": "step" },
+                    { "id": "docs-list-edit", "label": "Edit or delete a list", "kind": "step" },
+                    { "id": "docs-list-move", "label": "Reorder the list", "kind": "step" },
+                    { "id": "docs-list-hide", "label": "Hide or show a list", "kind": "step" },
+                    { "id": "docs-list-in-listview", "label": "Use lists in list view", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-card",
+                  "label": "Create and open a card",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-card-create", "label": "Add a card", "kind": "step" },
+                    { "id": "docs-card-move", "label": "Move a card", "kind": "step" },
+                    { "id": "docs-card-menu", "label": "Open the card menu", "kind": "step" },
+                    { "id": "docs-card-open", "label": "Open the card view", "kind": "step" },
+                    { "id": "docs-card-options", "label": "Edit card details", "kind": "step" },
+                    { "id": "docs-card-editor", "label": "Write in the markdown editor", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-views",
+                  "label": "Switch board and list views",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-view-board", "label": "Use board view", "kind": "step" },
+                    { "id": "docs-view-list", "label": "Use list view", "kind": "step" },
+                    { "id": "docs-view-list-sort", "label": "Sort and resize list view", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "docs-collaboration",
+              "label": "Collaboration and migration",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "docs-notifications",
+                  "label": "Read and manage notifications",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-notify-open", "label": "Open notifications", "kind": "step" },
+                    { "id": "docs-notify-entry", "label": "Read a notification entry", "kind": "step" },
+                    { "id": "docs-notify-filter", "label": "Filter notifications", "kind": "step" },
+                    { "id": "docs-notify-actions", "label": "Bulk notification actions", "kind": "step" },
+                    { "id": "docs-notify-center", "label": "Open full Notification Center", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-activity",
+                  "label": "Check an activity log",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-activity-open", "label": "Open Check activity", "kind": "step" },
+                    { "id": "docs-activity-read", "label": "Read the activity popup", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-sidebar",
+                  "label": "Navigate with the sidebar",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-sidebar-navigate", "label": "Navigate projects and boards", "kind": "step" },
+                    { "id": "docs-sidebar-filter", "label": "Filter projects or boards", "kind": "step" },
+                    { "id": "docs-sidebar-manage", "label": "Manage from the sidebar", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-import-export",
+                  "label": "Import and export boards",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-import-trello", "label": "Import a Trello board", "kind": "step" },
+                    { "id": "docs-import-4ga", "label": "Import a 4ga Boards board", "kind": "step" },
+                    { "id": "docs-export-board", "label": "Export a board", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "docs-settings",
+              "label": "Personal settings",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "docs-profile",
+                  "label": "Edit the profile",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-profile-avatar", "label": "Change the avatar", "kind": "step" },
+                    { "id": "docs-profile-fields", "label": "Edit displayed details", "kind": "step" },
+                    { "id": "docs-profile-save", "label": "Save the profile", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-preferences",
+                  "label": "Change preferences",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-prefs-general", "label": "Adjust general preferences", "kind": "step" },
+                    { "id": "docs-prefs-notifications", "label": "Adjust notification subscriptions", "kind": "step" },
+                    { "id": "docs-prefs-admin", "label": "Admin-only preferences", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-account-settings",
+                  "label": "Change account details",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-settings-username", "label": "Change the username", "kind": "step" },
+                    { "id": "docs-settings-email", "label": "Change the email", "kind": "step" },
+                    { "id": "docs-settings-password", "label": "Confirm with current password", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-authentication",
+                  "label": "Change the password",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-auth-password", "label": "Change current password", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-about",
+                  "label": "Use the About page",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-about-version", "label": "Read version information", "kind": "step" },
+                    { "id": "docs-about-import", "label": "Import Getting Started project", "kind": "step" },
+                    { "id": "docs-about-links", "label": "Follow product links", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "docs-administration",
+              "label": "Administration",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "docs-roles",
+                  "label": "Understand management tiers",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-roles-user", "label": "User/member tier", "kind": "step" },
+                    { "id": "docs-roles-manager", "label": "Project manager tier", "kind": "step" },
+                    { "id": "docs-roles-admin", "label": "Administrator tier", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-project-admin",
+                  "label": "Manage a project",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-padmin-open", "label": "Open project settings", "kind": "step" },
+                    { "id": "docs-padmin-edit", "label": "Rename the project", "kind": "step" },
+                    { "id": "docs-padmin-managers", "label": "Add or remove managers", "kind": "step" },
+                    { "id": "docs-padmin-background", "label": "Set the background", "kind": "step" },
+                    { "id": "docs-padmin-delete", "label": "Delete the project", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-instance-admin",
+                  "label": "Manage the instance",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-iadmin-users", "label": "Manage users", "kind": "step" },
+                    { "id": "docs-iadmin-registration", "label": "Toggle registration", "kind": "step" },
+                    { "id": "docs-iadmin-sso", "label": "Configure SSO registration", "kind": "step" },
+                    { "id": "docs-iadmin-project-creation", "label": "Allow project creation", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "docs-shortcuts",
+                  "label": "Use keyboard shortcuts",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "docs-shortcut-save", "label": "Ctrl+Enter saves text", "kind": "step" },
+                    { "id": "docs-shortcut-multi", "label": "Shift+Enter creates more", "kind": "step" },
+                    { "id": "docs-shortcut-scroll", "label": "Shift+Scroll moves horizontally", "kind": "step" },
+                    { "id": "docs-shortcut-tab", "label": "Tab switches filter types", "kind": "step" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "client-journeys",
+          "label": "Client source user journeys",
+          "kind": "folder",
+          "description": "Journeys read from `RARgames/4gaBoards@01b7b16/client/src`. Steps are ordered; exact file/symbol citations are in pass 2.",
+          "children": [
+            {
+              "id": "client-auth",
+              "label": "Authentication",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "client-login",
+                  "label": "Sign in",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-login-form", "label": "Submit email/username and password", "kind": "step" },
+                    { "id": "client-login-sso", "label": "Continue with an SSO provider", "kind": "step" },
+                    { "id": "client-login-errors", "label": "See a mapped login error", "kind": "step" },
+                    { "id": "client-login-register", "label": "Open registration", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-register",
+                  "label": "Create an account",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-register-form", "label": "Submit email and password", "kind": "step" },
+                    { "id": "client-register-policy", "label": "Accept terms and privacy policy", "kind": "step" },
+                    { "id": "client-register-sso", "label": "Register with SSO", "kind": "step" },
+                    { "id": "client-register-disabled", "label": "See disabled registration", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-sso-callback",
+                  "label": "Complete an SSO callback",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-sso-provider", "label": "Redirect to the provider", "kind": "step" },
+                    { "id": "client-sso-token", "label": "Store the returned access token", "kind": "step" },
+                    { "id": "client-sso-error", "label": "Handle a callback error", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "client-workspace",
+              "label": "Workspace",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "client-dashboard",
+                  "label": "Use the dashboard",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-dashboard-list", "label": "Browse project tiles", "kind": "step" },
+                    { "id": "client-dashboard-create", "label": "Add a project", "kind": "step" },
+                    { "id": "client-dashboard-filter", "label": "Filter projects", "kind": "step" },
+                    { "id": "client-dashboard-notify", "label": "See project notification counts", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-project",
+                  "label": "Open a project",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-project-open", "label": "See the project's boards", "kind": "step" },
+                    { "id": "client-project-add-board", "label": "Add a board", "kind": "step" },
+                    { "id": "client-project-menu", "label": "Open the project menu", "kind": "step" },
+                    { "id": "client-project-settings-link", "label": "Open project settings", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-board",
+                  "label": "Use a board",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-board-open", "label": "Open board view", "kind": "step" },
+                    { "id": "client-board-actions", "label": "Read board toolbar counts", "kind": "step" },
+                    { "id": "client-board-members", "label": "Manage board members", "kind": "step" },
+                    { "id": "client-board-filters", "label": "Search and filter cards", "kind": "step" },
+                    { "id": "client-board-menu", "label": "Open the board menu", "kind": "step" },
+                    { "id": "client-board-export", "label": "Export the board", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-board-create",
+                  "label": "Create or import a board",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-board-add-popup", "label": "Name the board and choose a project", "kind": "step" },
+                    { "id": "client-board-template", "label": "Choose a template", "kind": "step" },
+                    { "id": "client-board-import", "label": "Select an import file", "kind": "step" },
+                    { "id": "client-board-import-options", "label": "Choose import options", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "client-work-items",
+              "label": "Lists and cards",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "client-list",
+                  "label": "Create and manage lists",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-list-add", "label": "Add a list inline", "kind": "step" },
+                    { "id": "client-list-menu", "label": "Use the list menu", "kind": "step" },
+                    { "id": "client-list-drag", "label": "Drag a list", "kind": "step" },
+                    { "id": "client-list-view-add", "label": "Add a list from list view", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-card",
+                  "label": "Create and move cards",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-card-add", "label": "Add a card", "kind": "step" },
+                    { "id": "client-card-drag", "label": "Drag a card", "kind": "step" },
+                    { "id": "client-card-open", "label": "Open the card modal", "kind": "step" },
+                    { "id": "client-card-actions", "label": "Open the card actions menu", "kind": "step" },
+                    { "id": "client-card-move", "label": "Move a card across board or project", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-card-detail",
+                  "label": "Edit card details",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-card-name", "label": "Rename the card", "kind": "step" },
+                    { "id": "client-card-list", "label": "Move the card to another list", "kind": "step" },
+                    { "id": "client-card-members", "label": "Assign card members", "kind": "step" },
+                    { "id": "client-card-labels", "label": "Assign card labels", "kind": "step" },
+                    { "id": "client-card-due-timer", "label": "Set due date and timer", "kind": "step" },
+                    { "id": "client-card-completed", "label": "Mark the card done", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-card-content",
+                  "label": "Edit card content",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-card-description", "label": "Write the description", "kind": "step" },
+                    { "id": "client-card-tasks", "label": "Manage tasks", "kind": "step" },
+                    { "id": "client-card-attachments", "label": "Manage attachments and cover", "kind": "step" },
+                    { "id": "client-card-comments", "label": "Add and edit comments", "kind": "step" },
+                    { "id": "client-card-activity", "label": "Check card activity", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "client-collaboration",
+              "label": "Notifications and filtering",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "client-notifications",
+                  "label": "Use notifications",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-notify-bell", "label": "Open the bell popup", "kind": "step" },
+                    { "id": "client-notify-filter", "label": "Filter notifications by target", "kind": "step" },
+                    { "id": "client-notify-actions", "label": "Bulk notification actions", "kind": "step" },
+                    { "id": "client-notify-center", "label": "Open the full Notification Center", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-search-filter",
+                  "label": "Search and filter a board",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-search", "label": "Search card text", "kind": "step" },
+                    { "id": "client-filter-members", "label": "Filter by members", "kind": "step" },
+                    { "id": "client-filter-labels", "label": "Filter by labels", "kind": "step" },
+                    { "id": "client-filter-due", "label": "Filter by due date", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "client-personal-settings",
+              "label": "Personal settings",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "client-profile-settings",
+                  "label": "Edit the profile",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-profile-avatar", "label": "Change the avatar", "kind": "step" },
+                    { "id": "client-profile-info", "label": "Edit name, phone, organization", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-preferences",
+                  "label": "Change preferences",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-prefs-general", "label": "Adjust general preferences", "kind": "step" },
+                    { "id": "client-prefs-due", "label": "Show full due dates", "kind": "step" },
+                    { "id": "client-prefs-spacebar", "label": "Self-assign by spacebar", "kind": "step" },
+                    { "id": "client-prefs-right-click", "label": "Enable right-click context menus", "kind": "step" },
+                    { "id": "client-prefs-notifications", "label": "Choose notification scopes", "kind": "step" },
+                    { "id": "client-prefs-email", "label": "Configure email notifications", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-account-settings",
+                  "label": "Change account details",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-account-username", "label": "Change the username", "kind": "step" },
+                    { "id": "client-account-email", "label": "Change the email", "kind": "step" },
+                    { "id": "client-account-verify", "label": "Resend email verification", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-auth-settings",
+                  "label": "Manage authentication",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-auth-password", "label": "Set or change the password", "kind": "step" },
+                    { "id": "client-auth-apiclients", "label": "Generate and manage API clients", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-about",
+                  "label": "Use the About page",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-about-version", "label": "Read current and latest version", "kind": "step" },
+                    { "id": "client-about-import", "label": "Import the Getting Started project", "kind": "step" },
+                    { "id": "client-about-links", "label": "Follow product links", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "client-admin-settings",
+              "label": "Administration settings",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "client-project-settings",
+                  "label": "Manage a project",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-psettings-edit", "label": "Rename the project", "kind": "step" },
+                    { "id": "client-psettings-managers", "label": "Add or remove managers", "kind": "step" },
+                    { "id": "client-psettings-background", "label": "Set the background", "kind": "step" },
+                    { "id": "client-psettings-delete", "label": "Delete the project", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-instance-settings",
+                  "label": "Manage instance options",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-instance-registration", "label": "Toggle registration and local registration", "kind": "step" },
+                    { "id": "client-instance-project-creation", "label": "Allow project creation for all users", "kind": "step" },
+                    { "id": "client-instance-sso-sync", "label": "Configure SSO registration and sync", "kind": "step" },
+                    { "id": "client-instance-domains", "label": "Set allowed registration domains", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "client-users-settings",
+                  "label": "Administer users",
+                  "kind": "journey",
+                  "children": [
+                    { "id": "client-users-table", "label": "Browse users", "kind": "step" },
+                    { "id": "client-users-admin", "label": "Toggle administrator rights", "kind": "step" },
+                    { "id": "client-users-add", "label": "Add a user", "kind": "step" },
+                    { "id": "client-users-edit", "label": "Edit a user", "kind": "step" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "discrepancies",
+          "label": "Flagged discrepancies",
+          "kind": "folder",
+          "description": "Only conflicts where the documentation predicts a different outcome, format, role, or available action than the client source for the same task. Single-source additions are marked as such instead of being called conflicts.",
+          "children": [
+            {
+              "id": "disc-format-group",
+              "label": "Format conflicts",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "disc-import-format",
+                  "label": "4ga Boards import format: .csv vs .tgz",
+                  "kind": "journey",
+                  "severity": "high",
+                  "description": "**Docs conflict.** `docs/board.md` says a board can import 4ga Boards data 'in .csv file format'. `docs/import-export.md` says the 4ga Boards export is `.tgz`, and the client `ImportStep` accepts only `.tgz` for 4ga Boards (`accept=\".tgz\"`). A user following `board.md` would prepare the wrong file. Source: `docs/board.md`, `docs/import-export.md`, `client/src/components/BoardAddPopup/ImportStep.jsx`.",
+                  "children": [
+                    { "id": "disc-import-format-docs", "label": "Docs: board.md says .csv", "kind": "step" },
+                    { "id": "disc-import-format-client", "label": "Client: ImportStep accepts .tgz", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-export-format",
+                  "label": "Board export format: .csv vs .tgz",
+                  "kind": "journey",
+                  "severity": "high",
+                  "description": "**Docs conflict.** `docs/board.md` says the sidebar board menu can export the board 'in .csv format'. `docs/import-export.md` says Export Board saves a `.tgz` file, and the matching import path accepts `.tgz` only. The client export action calls `GET /boards/:id/export`; the UI does not describe CSV. Source: `docs/board.md`, `docs/import-export.md`, `client/src/api/boards.js`, `client/src/components/BoardActions/BoardActions.jsx`.",
+                  "children": [
+                    { "id": "disc-export-format-docs", "label": "Docs: board.md says .csv", "kind": "step" },
+                    { "id": "disc-export-format-client", "label": "Client: export endpoint, .tgz import", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "disc-role-group",
+              "label": "Role and permission conflicts",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "disc-board-roles",
+                  "label": "Board roles: four documented roles vs two roles plus canComment",
+                  "kind": "journey",
+                  "severity": "high",
+                  "description": "**Model conflict.** `docs/board.md` lists four board permissions: project manager, editor, commenter, viewer. The client enum `BoardMembershipRoles` contains only `editor` and `viewer`; a viewer has a separate `canComment` flag, and project manager is a project membership rather than a board role. The permission step offers Editor and Viewer, then a 'can comment' radio for Viewer. Source: `docs/board.md`, `client/src/constants/Enums.js`, `client/src/components/MembershipPermissionsSelectStep/MembershipPermissionsSelectStep.jsx`.",
+                  "children": [
+                    { "id": "disc-board-roles-docs", "label": "Docs: four board roles", "kind": "step" },
+                    { "id": "disc-board-roles-client", "label": "Client: editor/viewer + canComment", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "disc-surface-group",
+              "label": "Undocumented or differently documented surface",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "disc-listview-columns",
+                  "label": "List view omits completed column and conflates the tick with description",
+                  "kind": "journey",
+                  "severity": "medium",
+                  "description": "**Column conflict.** `docs/list-view.md` lists the columns as Bell, name, labels, members, list, 'Tick indicating whether a description is present', attachments, comments, due date, earliest due, timer, tasks, ellipsis. The client `ListView` default visibility includes a separate `isCompleted` (done) column before `name` and a separate `hasDescription` tick column. The docs neither show the done column nor distinguish it from the description tick. Source: `docs/list-view.md`, `client/src/components/Board/ListView/ListView.jsx`.",
+                  "children": [
+                    { "id": "disc-listview-columns-docs", "label": "Docs: no done column", "kind": "step" },
+                    { "id": "disc-listview-columns-client", "label": "Client: isCompleted + hasDescription", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-card-completed",
+                  "label": "Card done state is not documented",
+                  "kind": "journey",
+                  "severity": "medium",
+                  "description": "**Undocumented action.** `docs/card.md` documents the card menu items and card view controls without a completed/done action. The client `CardActionsPopup` starts with Mark as done/not done, and `CardModal` renders a check/reset button that calls `onMarkCompleted(!isCompleted)`. The list view also exposes an `isCompleted` column. Source: `docs/card.md`, `client/src/components/Card/CardActionsPopup.jsx`, `client/src/components/CardModal/CardModal.jsx`.",
+                  "children": [
+                    { "id": "disc-card-completed-docs", "label": "Docs: no mark-done action", "kind": "step" },
+                    { "id": "disc-card-completed-client", "label": "Client: mark done/not done", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-auth-apiclients",
+                  "label": "Authentication page also manages API clients",
+                  "kind": "journey",
+                  "severity": "medium",
+                  "description": "**Undocumented surface.** `docs/settings.md` describes the Authentication page only as the place to change the current password. The client `AuthenticationSettings` also creates, edits, resets, and deletes API clients with client ID, secret, and permissions. Source: `docs/settings.md`, `client/src/components/Settings/AuthenticationSettings/AuthenticationSettings.jsx`.",
+                  "children": [
+                    { "id": "disc-auth-apiclients-docs", "label": "Docs: password only", "kind": "step" },
+                    { "id": "disc-auth-apiclients-client", "label": "Client: API clients", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-email-verification",
+                  "label": "Account page supports email verification resend",
+                  "kind": "journey",
+                  "severity": "low",
+                  "description": "**Undocumented action.** `docs/settings.md` documents username/email edits but not email verification. The client Account page shows verification status, handles `emailVerification` callback parameters, and offers a resend button with a 60-second cooldown when mail service is available. Source: `docs/settings.md`, `client/src/components/Settings/AccountSettings/AccountSettings.jsx`.",
+                  "children": [
+                    { "id": "disc-email-verification-docs", "label": "Docs: no verification step", "kind": "step" },
+                    { "id": "disc-email-verification-client", "label": "Client: resend verification", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-prefs-extra",
+                  "label": "Preferences include undocumented options and a Light theme",
+                  "kind": "journey",
+                  "severity": "low",
+                  "description": "**Inventory conflict.** `docs/settings.md` enumerates 15 preferences. The client adds `showFullDueDates`, `selfAssignBySpacebar`, `rightClickContextMenu`, `notificationTypes`, `suppressedSystemNotificationTags`, and an Email Notifications group (enabled, types, delivery mode, mark read as delivered). The theme list also includes `light`, which the docs prose does not list even though a light-theme screenshot is used. Source: `docs/settings.md`, `client/src/components/Settings/PreferencesSettings/PreferencesSettings.jsx`, `client/src/constants/Enums.js`.",
+                  "children": [
+                    { "id": "disc-prefs-extra-docs", "label": "Docs: 15 numbered preferences", "kind": "step" },
+                    { "id": "disc-prefs-extra-client", "label": "Client: extra prefs + Light theme", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-notification-scopes",
+                  "label": "Notification scopes include instance, user, attachment, and system",
+                  "kind": "journey",
+                  "severity": "medium",
+                  "description": "**Category conflict.** `docs/notifications.md` lists six notification categories: project, board, list, card, task, comment. The client `ActivityScopes` used by preferences adds `instance`, `user`, and `attachment`, and `Notifications.jsx` renders system notifications with poll answers. Source: `docs/notifications.md`, `client/src/components/Settings/PreferencesSettings/PreferencesSettings.jsx`, `client/src/components/Notifications/Notifications.jsx`.",
+                  "children": [
+                    { "id": "disc-notification-scopes-docs", "label": "Docs: six categories", "kind": "step" },
+                    { "id": "disc-notification-scopes-client", "label": "Client: instance/user/attachment/system", "kind": "step" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "disc-conditional-group",
+              "label": "Conditional behavior conflicts",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "disc-account-password",
+                  "label": "Password confirmation for username/email is conditional",
+                  "kind": "journey",
+                  "severity": "low",
+                  "description": "**Conditional conflict.** `docs/settings.md` says both username and email changes require the current password. The client passes `usePasswordConfirmation={isPasswordAuthenticated}`, so SSO-only accounts without a local password skip that confirmation. Source: `docs/settings.md`, `client/src/components/Settings/AccountSettings/AccountSettings.jsx`.",
+                  "children": [
+                    { "id": "disc-account-password-docs", "label": "Docs: always require password", "kind": "step" },
+                    { "id": "disc-account-password-client", "label": "Client: only if password-authenticated", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-project-create-role",
+                  "label": "Project creation is not admin-only when the instance flag is on",
+                  "kind": "journey",
+                  "severity": "low",
+                  "description": "**Conditional conflict.** `docs/project.md` says if the Add project option is missing the user lacks administrator rights. The client computes `canAddProject = projectCreationAllEnabled || isAdmin`, and `docs/instance-settings.md` documents Project Creation For All Users. A non-admin can therefore create projects when that flag is enabled. Source: `docs/project.md`, `docs/instance-settings.md`, `client/src/containers/SidebarContainer.js`, `client/src/components/Settings/InstanceSettings/InstanceSettings.jsx`.",
+                  "children": [
+                    { "id": "disc-project-create-role-docs", "label": "Docs: missing option means no admin", "kind": "step" },
+                    { "id": "disc-project-create-role-client", "label": "Client: flag OR admin", "kind": "step" }
+                  ]
+                },
+                {
+                  "id": "disc-import-users-admin",
+                  "label": "Creating missing users on import requires admin",
+                  "kind": "journey",
+                  "severity": "medium",
+                  "description": "**Missing condition.** `docs/import-export.md` offers 'Create accounts for non-existing users' as a normal import option. The client disables that checkbox unless `isAdmin` and appends the 'requires admin rights' label. Source: `docs/import-export.md`, `client/src/components/BoardAddPopup/BoardAddPopup.jsx`.",
+                  "children": [
+                    { "id": "disc-import-users-admin-docs", "label": "Docs: normal import option", "kind": "step" },
+                    { "id": "disc-import-users-admin-client", "label": "Client: admin-only checkbox", "kind": "step" }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "source": "docs-account", "target": "client-register", "kind": "implements" },
+    { "source": "docs-login", "target": "client-login", "kind": "implements" },
+    { "source": "docs-account-sso", "target": "client-sso-callback", "kind": "implements" },
+    { "source": "docs-getting-started", "target": "client-dashboard", "kind": "related" },
+    { "source": "docs-project", "target": "client-dashboard", "kind": "implements" },
+    { "source": "docs-project", "target": "client-project", "kind": "implements" },
+    { "source": "docs-board", "target": "client-board", "kind": "implements" },
+    { "source": "docs-board-create", "target": "client-board-create", "kind": "implements" },
+    { "source": "docs-list", "target": "client-list", "kind": "implements" },
+    { "source": "docs-card", "target": "client-card", "kind": "implements" },
+    { "source": "docs-card-options", "target": "client-card-detail", "kind": "implements" },
+    { "source": "docs-card-editor", "target": "client-card-description", "kind": "related" },
+    { "source": "docs-views", "target": "client-board-open", "kind": "implements" },
+    { "source": "docs-notifications", "target": "client-notifications", "kind": "implements" },
+    { "source": "docs-activity", "target": "client-card-activity", "kind": "implements" },
+    { "source": "docs-sidebar", "target": "client-dashboard", "kind": "related" },
+    { "source": "docs-import-export", "target": "client-board-create", "kind": "implements" },
+    { "source": "docs-import-trello", "target": "client-board-import", "kind": "implements" },
+    { "source": "docs-import-4ga", "target": "client-board-import", "kind": "implements" },
+    { "source": "docs-export-board", "target": "client-board-export", "kind": "implements" },
+    { "source": "docs-profile", "target": "client-profile-settings", "kind": "implements" },
+    { "source": "docs-preferences", "target": "client-preferences", "kind": "implements" },
+    { "source": "docs-account-settings", "target": "client-account-settings", "kind": "implements" },
+    { "source": "docs-authentication", "target": "client-auth-settings", "kind": "implements" },
+    { "source": "docs-about", "target": "client-about", "kind": "implements" },
+    { "source": "docs-roles", "target": "client-board-members", "kind": "related" },
+    { "source": "docs-project-admin", "target": "client-project-settings", "kind": "implements" },
+    { "source": "docs-instance-admin", "target": "client-instance-settings", "kind": "implements" },
+    { "source": "docs-iadmin-users", "target": "client-users-settings", "kind": "implements" },
+    { "source": "docs-shortcuts", "target": "client-card-add", "kind": "related" },
+    { "source": "docs-prefs-notifications", "target": "client-prefs-notifications", "kind": "matches" },
+    { "source": "disc-import-format", "target": "docs-board-create", "kind": "conflicts" },
+    { "source": "disc-import-format", "target": "client-board-import", "kind": "conflicts" },
+    { "source": "disc-import-format", "target": "docs-import-4ga", "kind": "source" },
+    { "source": "disc-export-format", "target": "docs-board-menu", "kind": "conflicts" },
+    { "source": "disc-export-format", "target": "client-board-export", "kind": "conflicts" },
+    { "source": "disc-export-format", "target": "docs-export-board", "kind": "source" },
+    { "source": "disc-board-roles", "target": "docs-board-permissions", "kind": "conflicts" },
+    { "source": "disc-board-roles", "target": "client-board-members", "kind": "conflicts" },
+    { "source": "disc-listview-columns", "target": "docs-view-list", "kind": "conflicts" },
+    { "source": "disc-listview-columns", "target": "client-list-view-add", "kind": "conflicts" },
+    { "source": "disc-card-completed", "target": "docs-card-menu", "kind": "conflicts" },
+    { "source": "disc-card-completed", "target": "docs-card-options", "kind": "conflicts" },
+    { "source": "disc-card-completed", "target": "client-card-completed", "kind": "conflicts" },
+    { "source": "disc-card-completed", "target": "client-card-actions", "kind": "conflicts" },
+    { "source": "disc-auth-apiclients", "target": "docs-auth-password", "kind": "conflicts" },
+    { "source": "disc-auth-apiclients", "target": "client-auth-apiclients", "kind": "conflicts" },
+    { "source": "disc-account-password", "target": "docs-settings-password", "kind": "conflicts" },
+    { "source": "disc-account-password", "target": "client-account-username", "kind": "conflicts" },
+    { "source": "disc-account-password", "target": "client-account-email", "kind": "conflicts" },
+    { "source": "disc-email-verification", "target": "docs-settings-email", "kind": "conflicts" },
+    { "source": "disc-email-verification", "target": "client-account-verify", "kind": "conflicts" },
+    { "source": "disc-prefs-extra", "target": "docs-prefs-general", "kind": "conflicts" },
+    { "source": "disc-prefs-extra", "target": "client-prefs-general", "kind": "conflicts" },
+    { "source": "disc-prefs-extra", "target": "client-prefs-due", "kind": "conflicts" },
+    { "source": "disc-prefs-extra", "target": "client-prefs-spacebar", "kind": "conflicts" },
+    { "source": "disc-prefs-extra", "target": "client-prefs-right-click", "kind": "conflicts" },
+    { "source": "disc-prefs-extra", "target": "client-prefs-email", "kind": "conflicts" },
+    { "source": "disc-notification-scopes", "target": "docs-notify-entry", "kind": "conflicts" },
+    { "source": "disc-notification-scopes", "target": "client-prefs-notifications", "kind": "conflicts" },
+    { "source": "disc-notification-scopes", "target": "client-notify-filter", "kind": "conflicts" },
+    { "source": "disc-project-create-role", "target": "docs-project-create", "kind": "conflicts" },
+    { "source": "disc-project-create-role", "target": "docs-roles-admin", "kind": "conflicts" },
+    { "source": "disc-project-create-role", "target": "client-dashboard-create", "kind": "conflicts" },
+    { "source": "disc-project-create-role", "target": "client-instance-project-creation", "kind": "conflicts" },
+    { "source": "disc-import-users-admin", "target": "docs-import-4ga", "kind": "conflicts" },
+    { "source": "disc-import-users-admin", "target": "client-board-import-options", "kind": "conflicts" }
+  ]
+}

@@ -1,0 +1,458 @@
+{
+  "name": "Agent stack — pass 2 filled and linked",
+  "nodes": [
+    {
+      "id": "root",
+      "label": "Agent stack",
+      "kind": "root",
+      "description": "Two-pass map of an AI agent stack. The stack separates the **model** (reasoning and tool-call proposals), the **harness** (owns state and executes actions), **tools** (typed callables), and two protocols: **MCP** for agent-to-tool/data integration and **A2A** for agent-to-agent delegation. See [Spec check](node:spec-check) for corrections against MCP 2026-07-28 and A2A v1.0.0.",
+      "children": [
+        {
+          "id": "harness",
+          "label": "Harness / runtime",
+          "kind": "component",
+          "description": "The LLM application or runtime. It owns conversation state, assembles model context, executes or routes tool calls, brokers MCP connections, and acts as an A2A client when delegating to another agent. The model proposes; the harness executes.",
+          "children": [
+            {
+              "id": "loop",
+              "label": "Agent loop",
+              "kind": "component",
+              "description": "Plan → act → observe loop. The harness sends context to the model, receives text or tool-call intents, executes the selected tools, appends results, and repeats until the task is done."
+            },
+            {
+              "id": "context",
+              "label": "Context assembly",
+              "kind": "component",
+              "description": "Builds the model request from system prompt, user messages, retrieved resources, and prior tool results. Context ownership stays in the harness; MCP can supply resources but does not own the conversation."
+            },
+            {
+              "id": "tool-router",
+              "label": "Tool router",
+              "kind": "component",
+              "description": "Tool registry and dispatcher. Maps a model's proposed tool name to a local function or an MCP server's `tools/call`, enforces allow-lists and consent, validates arguments against the tool schema, and returns the result to the model."
+            },
+            {
+              "id": "a2a-client",
+              "label": "A2A client",
+              "kind": "component",
+              "description": "A2A client role. Fetches a remote agent's Agent Card, selects a compatible interface and protocol binding, then sends Messages and manages Tasks with that remote, opaque agent."
+            }
+          ]
+        },
+        {
+          "id": "models",
+          "label": "Models",
+          "kind": "layer",
+          "description": "Inference layer. Models reason over the assembled context and produce text or structured tool-call proposals. They do not call tools, hold durable memory, or talk to other agents directly.",
+          "children": [
+            {
+              "id": "llm",
+              "label": "LLM inference",
+              "kind": "model",
+              "description": "The language model itself. It is a stateless inference endpoint from the stack's point of view: the harness resends the conversation each turn. Tool use is a model output (a proposal), not an execution."
+            },
+            {
+              "id": "model-api",
+              "label": "Provider model API",
+              "kind": "model",
+              "description": "Provider API exposing chat/completions and native function calling. It returns tool-call blocks such as a name plus JSON arguments; the harness must execute them."
+            }
+          ]
+        },
+        {
+          "id": "tools",
+          "label": "Tools",
+          "kind": "layer",
+          "description": "Typed capabilities the agent can invoke. A tool has a name, description, and JSON Schema for input (and optionally output). Local tools and MCP-exposed tools share this contract.",
+          "children": [
+            {
+              "id": "tool-schema",
+              "label": "Tool schema",
+              "kind": "tool",
+              "description": "Machine-readable contract: `inputSchema` and optional `outputSchema` define arguments and structured results. In MCP 2026-07-28 these follow JSON Schema 2020-12 by default; MCP tool names are 1–128 characters and unique per server."
+            },
+            {
+              "id": "local-tools",
+              "label": "Local tools",
+              "kind": "tool",
+              "description": "Functions implemented in the harness process (file I/O, shell, internal APIs). They are offered to the model through the same tool-call interface as remote tools and need no protocol."
+            },
+            {
+              "id": "mcp-tools",
+              "label": "MCP tools",
+              "kind": "tool",
+              "description": "Tools discovered from MCP servers through `tools/list` and invoked through `tools/call`. They are still executed by the server, brokered by the host, not by the model."
+            }
+          ]
+        },
+        {
+          "id": "protocols",
+          "label": "Protocols",
+          "kind": "layer",
+          "description": "Two complementary integration protocols. MCP is vertical: it connects an agent to its tools, resources, and prompts. A2A is horizontal: it connects independent agents across an organizational boundary. They are not alternatives.",
+          "children": [
+            {
+              "id": "mcp",
+              "label": "MCP",
+              "kind": "protocol",
+              "spec": "MCP 2026-07-28",
+              "source": "https://modelcontextprotocol.io/specification/2026-07-28",
+              "description": "Model Context Protocol, current spec **2026-07-28**. A JSON-RPC 2.0 protocol between a host (LLM application), one client per server, and servers that expose tools, resources, and prompts. Stateless: every request carries protocol version and capabilities in `_meta`; `server/discover` is mandatory.",
+              "children": [
+                {
+                  "id": "mcp-participants",
+                  "label": "Host / client / server",
+                  "kind": "component",
+                  "description": "Host = the AI application. Client = one connector per server, created by the host. Server = the program providing context and capabilities; it may be local (stdio) or remote (Streamable HTTP)."
+                },
+                {
+                  "id": "mcp-primitives",
+                  "label": "Server primitives",
+                  "kind": "component",
+                  "description": "Server-side primitives: **tools** (model-controlled actions), **resources** (context/data addressed by URI), and **prompts** (user-controlled templates). A server may expose any subset and must declare the capabilities it supports.",
+                  "children": [
+                    {
+                      "id": "mcp-prim-tools",
+                      "label": "Tools",
+                      "kind": "primitive",
+                      "description": "Model-controlled executable functions. `tools/list` discovers them; `tools/call` invokes them. Tool annotations are untrusted unless the server is trusted, and hosts should obtain user consent before invocation."
+                    },
+                    {
+                      "id": "mcp-prim-resources",
+                      "label": "Resources",
+                      "kind": "primitive",
+                      "description": "Context and data for the user or model, addressed by URI. `resources/list` and `resources/read`; templates are advertised separately. Resources are data, not actions."
+                    },
+                    {
+                      "id": "mcp-prim-prompts",
+                      "label": "Prompts",
+                      "kind": "primitive",
+                      "description": "Reusable prompt templates and workflows, typically user-controlled. `prompts/list` and `prompts/get`. Distinct from tools: selecting a prompt is not executing code."
+                    }
+                  ]
+                },
+                {
+                  "id": "mcp-client-features",
+                  "label": "Client features",
+                  "kind": "component",
+                  "description": "Features the client offers to servers. In 2026-07-28 the live client primitive is **elicitation** (ask the user for input via MRTR); roots, sampling, and logging are deprecated.",
+                  "children": [
+                    {
+                      "id": "mcp-elicitation",
+                      "label": "Elicitation",
+                      "kind": "primitive",
+                      "description": "Server requests additional user input through `elicitation/create`, delivered via Multi Round-Trip Requests: the server returns `resultType: input_required` with `inputRequests`, and the client retries with `inputResponses`."
+                    },
+                    {
+                      "id": "mcp-deprecated",
+                      "label": "Deprecated features",
+                      "kind": "primitive",
+                      "description": "Deprecated as of 2026-07-28: **roots**, **sampling**, and protocol **logging**. New implementations should pass paths through tool arguments/resources, call LLM providers directly, and log to stderr or OpenTelemetry."
+                    }
+                  ]
+                },
+                {
+                  "id": "mcp-transports",
+                  "label": "Transports",
+                  "kind": "component",
+                  "description": "Transport layer. Two current transports: stdio for local processes and Streamable HTTP for remote servers. The old HTTP+SSE transport is deprecated.",
+                  "children": [
+                    {
+                      "id": "mcp-stdio",
+                      "label": "stdio",
+                      "kind": "transport",
+                      "description": "Standard input/output framing for a local server launched by the host. Typically one client per server process, with no network overhead."
+                    },
+                    {
+                      "id": "mcp-streamable-http",
+                      "label": "Streamable HTTP",
+                      "kind": "transport",
+                      "description": "HTTP POST for client-to-server messages with optional SSE streaming. 2026-07-28 removes protocol sessions and `Mcp-Session-Id`; state must use explicit server-minted handles."
+                    }
+                  ]
+                },
+                {
+                  "id": "mcp-discovery",
+                  "label": "Discovery",
+                  "kind": "component",
+                  "description": "MCP discovery is the mandatory `server/discover` RPC: it returns `supportedVersions`, `capabilities`, server info, and optional instructions. This is not an A2A Agent Card; MCP Server Cards are an extension, not core."
+                }
+              ]
+            },
+            {
+              "id": "a2a",
+              "label": "A2A",
+              "kind": "protocol",
+              "spec": "A2A v1.0.0",
+              "source": "https://a2a-protocol.org/latest/specification",
+              "description": "Agent2Agent Protocol, current spec **v1.0.0** (Linux Foundation / Agentic AI Foundation). A protocol for independent, potentially opaque agents to discover each other, exchange Messages, and manage Tasks. Current bindings: JSON-RPC 2.0, gRPC, and HTTP+JSON/REST.",
+              "children": [
+                {
+                  "id": "a2a-participants",
+                  "label": "Client / remote agent",
+                  "kind": "component",
+                  "description": "A2A client (initiates requests) and A2A server or remote agent (exposes an A2A endpoint). They collaborate without sharing internal memory, plans, or tools."
+                },
+                {
+                  "id": "a2a-card",
+                  "label": "Agent Card",
+                  "kind": "component",
+                  "description": "Agent Card: JSON metadata published by an A2A server. v1.0 serves it at `/.well-known/agent-card.json` (RFC 8615) and lists identity, `supportedInterfaces[]`, capabilities, skills, and security schemes. Extended cards can require authentication."
+                },
+                {
+                  "id": "a2a-objects",
+                  "label": "Data model",
+                  "kind": "component",
+                  "description": "Core data model: **Task** (unit of work with lifecycle), **Message** (one turn with role), **Part** (text, raw, url, or data content), and **Artifact** (task output). v1.0 uses member-based discrimination, not `kind` fields.",
+                  "children": [
+                    {
+                      "id": "a2a-task",
+                      "label": "Task",
+                      "kind": "object",
+                      "description": "Stateful unit of work with a unique id and lifecycle states such as TASK_STATE_SUBMITTED, WORKING, INPUT_REQUIRED, COMPLETED, FAILED, CANCELED, REJECTED, and AUTH_REQUIRED. Context ids group related tasks."
+                    },
+                    {
+                      "id": "a2a-message",
+                      "label": "Message",
+                      "kind": "object",
+                      "description": "One communication turn between client and remote agent, with role ROLE_USER or ROLE_AGENT and one or more Parts. A Message can continue an existing task or start a new one."
+                    },
+                    {
+                      "id": "a2a-part",
+                      "label": "Part",
+                      "kind": "object",
+                      "description": "Smallest content unit. v1.0 unified Part: exactly one of `text`, `raw` (base64), `url`, or `data`, plus optional `mediaType` and `filename`. The old `kind: text|file|data` discriminator is gone."
+                    },
+                    {
+                      "id": "a2a-artifact",
+                      "label": "Artifact",
+                      "kind": "object",
+                      "description": "An output produced by a task (document, image, structured data), composed of Parts. Artifacts can be streamed incrementally via TaskArtifactUpdateEvent."
+                    }
+                  ]
+                },
+                {
+                  "id": "a2a-ops",
+                  "label": "Operations",
+                  "kind": "component",
+                  "description": "Binding-independent operations: SendMessage, SendStreamingMessage, GetTask, ListTasks, CancelTask, SubscribeToTask, push-notification config CRUD, and GetExtendedAgentCard.",
+                  "children": [
+                    {
+                      "id": "a2a-send",
+                      "label": "SendMessage",
+                      "kind": "component",
+                      "description": "`SendMessage` (formerly `message/send`). Returns either a Task for tracked work or a direct Message for a simple exchange; processing may continue asynchronously after the response."
+                    },
+                    {
+                      "id": "a2a-stream",
+                      "label": "SendStreamingMessage",
+                      "kind": "component",
+                      "description": "`SendStreamingMessage` streams a Task or Message, then TaskStatusUpdateEvent and TaskArtifactUpdateEvent objects, closing when the task reaches a terminal state. v1.0 wraps events as `statusUpdate` or `artifactUpdate` and removed the `final` flag."
+                    },
+                    {
+                      "id": "a2a-task-ops",
+                      "label": "Task operations",
+                      "kind": "component",
+                      "description": "Task lifecycle operations: GetTask, ListTasks (cursor pagination), CancelTask, and SubscribeToTask (formerly `tasks/resubscribe`). Reads are scoped to the authenticated caller."
+                    },
+                    {
+                      "id": "a2a-push",
+                      "label": "Push notifications",
+                      "kind": "component",
+                      "description": "Push-notification config operations (create, get, list, delete) let a server POST task updates to a client webhook for long-running or disconnected work."
+                    },
+                    {
+                      "id": "a2a-extended-card",
+                      "label": "Extended Agent Card",
+                      "kind": "component",
+                      "description": "`GetExtendedAgentCard` returns an authenticated, more detailed Agent Card. v1.0 moved `supportsAuthenticatedExtendedCard` to `capabilities.extendedAgentCard`."
+                    }
+                  ]
+                },
+                {
+                  "id": "a2a-bindings",
+                  "label": "Protocol bindings",
+                  "kind": "component",
+                  "description": "v1.0 formalizes three protocol bindings over one canonical data model (normative `a2a.proto`): JSON-RPC, gRPC, and HTTP+JSON/REST. Custom bindings are allowed under stated requirements.",
+                  "children": [
+                    {
+                      "id": "a2a-jsonrpc",
+                      "label": "JSON-RPC",
+                      "kind": "transport",
+                      "description": "JSON-RPC 2.0 binding. Uses RPC method names such as SendMessage and GetTask; errors carry google.rpc.Status / ErrorInfo data."
+                    },
+                    {
+                      "id": "a2a-grpc",
+                      "label": "gRPC",
+                      "kind": "transport",
+                      "description": "gRPC binding generated from `a2a.proto`, with native tenant scoping and server-streaming for task updates."
+                    },
+                    {
+                      "id": "a2a-httpjson",
+                      "label": "HTTP+JSON/REST",
+                      "kind": "transport",
+                      "description": "HTTP+JSON/REST binding. v1.0 removed the `/v1` URL prefix; examples are `POST /message:send` and `GET /tasks/{id}`. Errors use google.rpc.Status JSON."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "spec-check",
+          "label": "Spec check",
+          "kind": "layer",
+          "description": "Cross-check of the mapped relationships against the official specs. Each finding is evidence-backed and proposes the correction; `corrects` edges point at the nodes whose description must not repeat the misconception.",
+          "children": [
+            {
+              "id": "corr-role",
+              "label": "Role separation",
+              "kind": "correction",
+              "description": "Role-separation findings: what MCP is for versus what A2A is for.",
+              "children": [
+                {
+                  "id": "corr-mcp-a2a",
+                  "label": "MCP is not A2A",
+                  "kind": "correction",
+                  "severity": "high",
+                  "source": "https://a2a-protocol.org/latest/topics/a2a-and-mcp/",
+                  "description": "**Correction:** MCP is not an agent-to-agent protocol. It is a host/client/server protocol for tools, resources, and prompts (vertical). A2A is the agent-to-agent protocol (horizontal)."
+                },
+                {
+                  "id": "corr-a2a-replaces",
+                  "label": "A2A does not replace MCP",
+                  "kind": "correction",
+                  "severity": "high",
+                  "source": "https://a2a-protocol.org/latest/specification/#appendix-b-relationship-to-mcp-model-context-protocol",
+                  "description": "**Correction:** A2A does not replace MCP. The specs present them as complementary: use MCP inside an agent for tools/data and A2A between agents. A2A can expose stateless skills as MCP resources or tools, but that is not its core role."
+                }
+              ]
+            },
+            {
+              "id": "corr-exec",
+              "label": "Execution and control",
+              "kind": "correction",
+              "description": "Findings about who executes actions and which client features are current.",
+              "children": [
+                {
+                  "id": "corr-tool-exec",
+                  "label": "Model does not execute tools",
+                  "kind": "correction",
+                  "severity": "high",
+                  "source": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
+                  "description": "**Correction:** the model never executes a tool. It emits a tool-call proposal (name plus JSON arguments); the harness validates it, obtains consent, and either runs a local function or sends MCP `tools/call`. MCP is model-agnostic."
+                },
+                {
+                  "id": "corr-client-features",
+                  "label": "Roots, sampling, logging deprecated",
+                  "kind": "correction",
+                  "severity": "high",
+                  "source": "https://modelcontextprotocol.io/specification/2026-07-28/changelog.md",
+                  "description": "**Correction:** roots, sampling, and logging are deprecated in MCP 2026-07-28, not core features to build on. Elicitation (via MRTR) is the live client primitive."
+                }
+              ]
+            },
+            {
+              "id": "corr-version",
+              "label": "Version and discovery drift",
+              "kind": "correction",
+              "description": "Version and discovery drift: common advice describes older MCP or A2A releases.",
+              "children": [
+                {
+                  "id": "corr-mcp-state",
+                  "label": "MCP is stateless now",
+                  "kind": "correction",
+                  "severity": "high",
+                  "source": "https://modelcontextprotocol.io/specification/2026-07-28/changelog.md",
+                  "description": "**Correction:** MCP is no longer session-based. 2026-07-28 removes the initialize handshake and `Mcp-Session-Id`, makes requests self-contained with per-request `_meta`, and requires `server/discover`. Older 'stateful connection' guidance is outdated."
+                },
+                {
+                  "id": "corr-a2a-card",
+                  "label": "Agent Card path and shape",
+                  "kind": "correction",
+                  "severity": "high",
+                  "source": "https://a2a-protocol.org/latest/whats-new-v1/",
+                  "description": "**Correction:** for A2A v1.0 the Agent Card path is `/.well-known/agent-card.json`, and `protocolVersion` is per `AgentInterface` in `supportedInterfaces[]`. Top-level `url`, `preferredTransport`, and `supportsAuthenticatedExtendedCard` were removed or relocated."
+                },
+                {
+                  "id": "corr-mcp-transport",
+                  "label": "Streamable HTTP, not HTTP+SSE",
+                  "kind": "correction",
+                  "severity": "medium",
+                  "source": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports",
+                  "description": "**Correction:** the MCP remote transport to use is Streamable HTTP, not the old HTTP+SSE transport (deprecated). stdio remains the local transport."
+                },
+                {
+                  "id": "corr-a2a-bindings",
+                  "label": "A2A has three bindings",
+                  "kind": "correction",
+                  "severity": "medium",
+                  "source": "https://a2a-protocol.org/latest/specification/",
+                  "description": "**Correction:** A2A v1.0 is not JSON-RPC-only. It defines JSON-RPC, gRPC, and HTTP+JSON/REST bindings over a normative proto data model."
+                }
+              ]
+            },
+            {
+              "id": "corr-scope",
+              "label": "Primitive and scope drift",
+              "kind": "correction",
+              "description": "Primitive and scope drift: what each protocol actually exposes.",
+              "children": [
+                {
+                  "id": "corr-mcp-primitives",
+                  "label": "MCP is not tools-only",
+                  "kind": "correction",
+                  "severity": "medium",
+                  "source": "https://modelcontextprotocol.io/specification/2026-07-28/architecture/",
+                  "description": "**Correction:** MCP servers expose three primitives, not just tools: tools (actions), resources (context/data by URI), and prompts (templates). Tools are model-controlled; prompts are typically user-controlled."
+                },
+                {
+                  "id": "corr-model-context",
+                  "label": "Model is not the context store",
+                  "kind": "correction",
+                  "severity": "medium",
+                  "source": "https://modelcontextprotocol.io/specification/2026-07-28/architecture/",
+                  "description": "**Correction:** the model is not the context store. The harness owns conversation state and resends context; MCP resources contribute context but do not own it. Sampling (a server asking the client to run an LLM) is deprecated."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "source": "harness", "target": "models", "kind": "uses", "label": "sends context and receives proposals" },
+    { "source": "harness", "target": "tools", "kind": "uses", "label": "executes selected tools" },
+    { "source": "harness", "target": "mcp", "kind": "uses", "label": "host owns MCP clients" },
+    { "source": "harness", "target": "a2a", "kind": "uses", "label": "delegates work to remote agents" },
+    { "source": "loop", "target": "llm", "kind": "invokes" },
+    { "source": "loop", "target": "tool-router", "kind": "invokes" },
+    { "source": "model-api", "target": "tool-router", "kind": "proposes", "label": "returns tool-call blocks" },
+    { "source": "tool-router", "target": "local-tools", "kind": "invokes" },
+    { "source": "tool-router", "target": "mcp-tools", "kind": "uses" },
+    { "source": "mcp-tools", "target": "mcp-prim-tools", "kind": "uses", "label": "tools/list then tools/call" },
+    { "source": "mcp-tools", "target": "tool-schema", "kind": "conforms" },
+    { "source": "local-tools", "target": "tool-schema", "kind": "conforms" },
+    { "source": "mcp-prim-tools", "target": "tool-schema", "kind": "conforms", "label": "inputSchema / outputSchema" },
+    { "source": "a2a-client", "target": "a2a-card", "kind": "discovers", "label": "well-known JSON" },
+    { "source": "a2a-client", "target": "a2a-send", "kind": "invokes" },
+    { "source": "a2a", "target": "a2a-task", "kind": "uses" },
+    { "source": "mcp", "target": "a2a", "kind": "complements", "label": "vertical vs horizontal" },
+    { "source": "corr-mcp-a2a", "target": "mcp", "kind": "corrects" },
+    { "source": "corr-mcp-a2a", "target": "a2a", "kind": "corrects" },
+    { "source": "corr-a2a-replaces", "target": "a2a", "kind": "corrects" },
+    { "source": "corr-tool-exec", "target": "llm", "kind": "corrects" },
+    { "source": "corr-tool-exec", "target": "tool-router", "kind": "corrects" },
+    { "source": "corr-client-features", "target": "mcp-client-features", "kind": "corrects" },
+    { "source": "corr-mcp-state", "target": "mcp", "kind": "corrects" },
+    { "source": "corr-mcp-state", "target": "mcp-discovery", "kind": "corrects" },
+    { "source": "corr-a2a-card", "target": "a2a-card", "kind": "corrects" },
+    { "source": "corr-mcp-transport", "target": "mcp-transports", "kind": "corrects" },
+    { "source": "corr-a2a-bindings", "target": "a2a-bindings", "kind": "corrects" },
+    { "source": "corr-mcp-primitives", "target": "mcp-primitives", "kind": "corrects" },
+    { "source": "corr-model-context", "target": "context", "kind": "corrects" },
+    { "source": "corr-model-context", "target": "models", "kind": "corrects" }
+  ]
+}

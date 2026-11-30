@@ -1,1 +1,25 @@
-{"nodes":[{"id":"a","label":"A"},{"id":"b","label":"B","parent":"a"},{"id":"c","label":"C","parent":"a"}],"edges":[{"source":"b","target":"c","kind":"uses"}]}
+{
+ "nodes": [
+  {
+   "id": "a",
+   "label": "A",
+   "children": [
+    {
+     "id": "b",
+     "label": "B"
+    },
+    {
+     "id": "c",
+     "label": "C"
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "source": "b",
+   "target": "c",
+   "kind": "uses"
+  }
+ ]
+}

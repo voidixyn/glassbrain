@@ -53,14 +53,14 @@ const DEFAULT_SIZE = { w: 120, h: 34 };
 /**
  * Push overlaps apart. `pos` is not modified; a new copy is returned.
  *
+ * `tolerance` permits early exit once penetration and centroid drift are both within that many graph units.
  * `iterations` is a real knob: 0 = returned as is; the larger, the further apart and the closer to "no overlap".
  */
-export function relaxOverlaps(pos: Positions, nodes: RelaxNode[], iterations: number): Positions {
+export function relaxOverlaps(pos: Positions, nodes: RelaxNode[], iterations: number, tolerance = 0): Positions {
   /* **Deep copy per point**, not `{...pos}`. What follows pushes in place (`pa.x += …`), and a shallow copy
    * shares the same point objects with the argument: it modifies the caller's copy. The result is not "computing once more" but **every
    * recompute continues pushing from the last result**: the same input spreads wider every time, and nothing is reproducible. */
-  const out: Positions = {};
-  for (const id of Object.keys(pos)) out[id] = { x: pos[id].x, y: pos[id].y };
+  const out: Positions = Object.fromEntries(Object.entries(pos).map(([id, p]) => [id, { ...p }]));
   if (iterations <= 0 || nodes.length < 2) return out;
 
   const live = nodes.filter((n) => out[n.id]);
@@ -72,6 +72,7 @@ export function relaxOverlaps(pos: Positions, nodes: RelaxNode[], iterations: nu
 
   for (let it = 0; it < iterations; it++) {
     // Rebuild the grid every round: positions changed after the last round's pushes.
+    let maxOverlap = 0;
     const grid = new Map<string, RelaxNode[]>();
     for (const n of live) {
       const p = out[n.id];
@@ -92,6 +93,7 @@ export function relaxOverlaps(pos: Positions, nodes: RelaxNode[], iterations: nu
           const ox = needX - Math.abs(pa.x - pb.x);
           const oy = needY - Math.abs(pa.y - pb.y);
           if (ox <= 0 || oy <= 0) continue;         // no overlap
+          maxOverlap = Math.max(maxOverlap, Math.min(ox, oy));
           /* Push apart along the **minimum translation vector**: along whichever axis overlaps less, so boxes are not pushed
            * the long way round. When fully coincident (both at one point), pick a direction by id to stay deterministic. */
           let vx = 0, vy = 0;
@@ -119,6 +121,7 @@ export function relaxOverlaps(pos: Positions, nodes: RelaxNode[], iterations: nu
         out[n.id].x -= dx; out[n.id].y -= dy;
       }
     }
+    if (maxOverlap <= tolerance && Math.abs(dx) <= tolerance && Math.abs(dy) <= tolerance) break;
   }
   return out;
 }

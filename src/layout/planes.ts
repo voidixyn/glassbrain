@@ -1,38 +1,28 @@
-/* glassbrain · 2.5D layer plane projection
+/* glassbrain · 2.5D layer projection
  *
- * cytoscape is strictly 2D, but **coordinates are computed by us and poured in** (preset layout),
- * so "multiple layers" need no other renderer: one affine map per layer's coordinates (shear + squash + per-layer offset),
- * and edges between layers naturally become nearly vertical links that read as "floors".
- *
- *     x' = x + y·shear + z·dx
- *     y' = y·squash    − z·gap
- *
- * One layout solves the whole graph, so each layer usually sits in its own part of the plane (the layers are siblings in
- * the tree). Raised, each layer is first shifted so its center is the center of all layers: every floor is then full,
- * not one corner of a shared plate.
- *
- * Pure function, no cytoscape. Layer plates are returned in graph coordinates; the host draws them as SVG.
- *
- * `t` is how far this affine map has gone: 0 = as is (all layers on one plane, coordinates exactly as the layout solved them),
- * 1 = full 2.5D. Values in between interpolate linearly: the map is linear in t, so "raising / flattening layers" is just
- * moving t from one end to the other, with no second set of coordinates.
+ * The flat layout supplies each floor's ordering. On a raised floor, compact
+ * empty strips, project its depth and separate the upright node footprints.
+ * All plates share an envelope so corresponding places line up vertically.
+ * Animate by interpolating between the original and the raised coordinates.
  */
 import type { LayerSpec } from '../profile';
-import { PLANE_HUES } from '../style';
+import { nodeDiameter, PLANE_HUES } from '../style';
+import { relaxOverlaps, type RelaxNode } from './relax';
 
 export interface PlaneOptions {
   /** Shear factor: larger is more "slanted". 0 = no slant (pure vertical stacking). */
   shear: number;
   /** Vertical squash: simulates looking down. */
   squash: number;
-  /** Vertical spacing per z level (how far apart layers are). */
+  /** Explicit vertical spacing per z level. By default the measured plate determines the spacing. */
   gap: number;
   /** Horizontal offset per z level. */
   dx: number;
-  /** Plate padding. */
+  /** Explicit plate padding. By default it follows the measured glyphs. */
   pad: number;
 }
 
+/** Passing this complete preset selects fixed spacing and padding. When either field is omitted, preparePlanes measures it from the projected content. */
 export const DEFAULT_PLANES: PlaneOptions = { shear: 0.55, squash: 0.5, gap: 460, dx: 0, pad: 90 };
 
 export interface Plate {
@@ -55,103 +45,155 @@ export function layerZ(layers: LayerSpec[]): Map<string, number> {
   return new Map(layers.map((l, i) => [l.id, l.z ?? i]));
 }
 
-export function projectPlanes(
-  positions: Positions,
-  layerOf: Map<string, string>,
-  layers: LayerSpec[],
-  o: Partial<PlaneOptions> = {},
-  t = 1,
-  /** When only part is shown (filtered by source): plates only enclose these nodes and only layers containing them get plates. Layer spacing is measured on the whole graph,
-   *  and not one coordinate moves: filtering should move nothing; the plates just close in. */
-  frame?: Set<string> | null,
-): { positions: Positions; plates: Plate[] } {
+type Point = { x: number; y: number };
+type Size = { w: number; h: number };
+type FloorNode = RelaxNode & Point;
+type Bounds = { left: number; right: number; top: number; bottom: number };
+
+function bounds(): Bounds {
+  return { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+}
+
+function include(b: Bounds, x: number, y: number, w = 0, h = 0) {
+  b.left = Math.min(b.left, x - w / 2);
+  b.right = Math.max(b.right, x + w / 2);
+  b.top = Math.min(b.top, y - h / 2);
+  b.bottom = Math.max(b.bottom, y + h / 2);
+}
+
+/** Keep occupied intervals at their measured size. A strip of empty space
+ * approaches one node-size of clearance continuously as its width grows. */
+function compactAxis(nodes: FloorNode[], axis: 'x' | 'y', size: 'w' | 'h', clearance: number) {
+  const start = (n: FloorNode) => n[axis] - n[size] / 2;
+  const sorted = [...nodes].sort((a, b) => start(a) - start(b));
+  let right = start(sorted[0]), removed = 0;
+  for (const n of sorted) {
+    const gap = Math.max(0, start(n) - right);
+    removed += gap - clearance * Math.tanh(gap / clearance);
+    right = Math.max(right, n[axis] + n[size] / 2);
+    n[axis] -= removed;
+  }
+}
+
+type Projection = { positions: Positions; plates: Plate[] };
+
+/** Prepare both ends once; animation samples only linear interpolation.
+ * Dimensions are measured in graph units, independent of zoom and viewport.
+ * Optional framing affects the plates only. */
+export function preparePlanes(
+  positions: Positions, layerOf: Map<string, string>, layers: LayerSpec[],
+  o: Partial<PlaneOptions> = {}, frame?: Set<string> | null,
+  sizes: Record<string, Size> = {}, selected?: ReadonlySet<string> | null,
+): (t: number) => Projection {
+  const { shear, squash, dx } = { ...DEFAULT_PLANES, ...o };
   const z = layerZ(layers);
-  const lidOf = (id: string) => layerOf.get(id) ?? layers[0]?.id ?? 'default';
-
-  // First measure each layer's bounding box **before projection**: layer spacing must follow the graph's real scale. A hard-coded constant fits
-  // small graphs, and on graphs with thousands of nodes two layers overlap.
-  const box = new Map<string, { x1: number; y1: number; x2: number; y2: number }>();
-  for (const [id, p] of Object.entries(positions)) {
-    const lid = lidOf(id);
-    const b = box.get(lid);
-    if (!b) box.set(lid, { x1: p.x, y1: p.y, x2: p.x, y2: p.y });
-    else { b.x1 = Math.min(b.x1, p.x); b.y1 = Math.min(b.y1, p.y); b.x2 = Math.max(b.x2, p.x); b.y2 = Math.max(b.y2, p.y); }
+  // A filtered stack keeps the authored z order, then closes the vacated slots.
+  if (selected) {
+    const ordered = layers.filter(l => selected.has(l.id)).sort((a, b) => z.get(a.id)! - z.get(b.id)!);
+    ordered.forEach((layer, rank) => z.set(layer.id, rank));
   }
-  const tallest = Math.max(1, ...[...box.values()].map((b) => (b.y2 - b.y1) * DEFAULT_PLANES.squash));
-  const opt: PlaneOptions = {
-    ...DEFAULT_PLANES,
-    // If not given explicitly, derive from the tallest layer: leave "a whole layer and a bit more" of clearance, so layers separate.
-    gap: o.gap ?? Math.max(DEFAULT_PLANES.gap, tallest * 1.35),
-    pad: o.pad ?? Math.max(DEFAULT_PLANES.pad, tallest * 0.06),
-    shear: o.shear ?? DEFAULT_PLANES.shear,
-    squash: o.squash ?? DEFAULT_PLANES.squash,
-    dx: o.dx ?? DEFAULT_PLANES.dx,
-  };
-  // Centering shifts, measured on the whole graph like the spacing: filtering by source moves nothing.
-  const center = (bs: { x1: number; y1: number; x2: number; y2: number }[]) => bs.length
-    ? [(Math.min(...bs.map((b) => b.x1)) + Math.max(...bs.map((b) => b.x2))) / 2,
-      (Math.min(...bs.map((b) => b.y1)) + Math.max(...bs.map((b) => b.y2))) / 2]
-    : [0, 0];
-  const [cx, cy] = center([...box.values()]);
-  const shift = new Map([...box].map(([lid, b]) => [lid, [cx - (b.x1 + b.x2) / 2, cy - (b.y1 + b.y2) / 2]]));
-  const project = (x0: number, y0: number, zz: number, lid?: string): [number, number] => {
-    const [sx, sy] = (lid && shift.get(lid)) || [0, 0];
-    const x = x0 + sx, y = y0 + sy;
-    // Full 2.5D, then linear in t from the flat coordinates (see `t` above).
-    const [fx, fy] = [x + y * opt.shear + zz * opt.dx, y * opt.squash - zz * opt.gap];
-    return [x0 + t * (fx - x0), y0 + t * (fy - y0)];
-  };
-
-  const out: Positions = {};
+  const floors = new Map<string, FloorNode[]>();
+  const world = bounds();
+  const base = nodeDiameter(0);
+  let totalHeight = 0, count = 0;
   for (const [id, p] of Object.entries(positions)) {
-    const lid = lidOf(id);
-    const [x, y] = project(p.x, p.y, z.get(lid) ?? 0, lid);
-    out[id] = { x, y };
+    const lid = layerOf.get(id) ?? layers[0]?.id ?? 'default';
+    if (selected && !selected.has(lid)) continue;
+    const size = Object.hasOwn(sizes, id) ? sizes[id] : { w: base, h: base };
+    const node = { ...p, ...size, id, fixed: false };
+    const floor = floors.get(lid);
+    if (floor) floor.push(node);
+    else floors.set(lid, [node]);
+    include(world, p.x, p.y);
+    totalHeight += size.h;
+    count++;
+  }
+  if (!count) return () => ({ positions: {}, plates: [] });
+  const cx = (world.left + world.right) / 2, cy = (world.top + world.bottom) / 2;
+  const clearance = Math.max(1, totalHeight / count);
+  const pad = o.pad ?? clearance / 2;
+  const target: Positions = Object.create(null);
+  const visibleFloors = new Set<string>();
+  const visible = bounds();
+  const floorBounds = new Map<string, Bounds>();
+  const slope = squash ? shear / squash : 0;
+  let plateHeight = 0;
+  let floorWidth = 0, floorDepth = 0;
+
+  for (const nodes of floors.values()) {
+    compactAxis(nodes, 'x', 'w', clearance);
+    compactAxis(nodes, 'y', 'h', clearance);
+    const footprint = bounds();
+    for (const n of nodes) include(footprint, n.x, n.y, n.w, n.h);
+    floorWidth = Math.max(floorWidth, footprint.right - footprint.left);
+    floorDepth = Math.max(floorDepth, footprint.bottom - footprint.top);
+  }
+  // One depth projection for the whole stack, including its sparse floors.
+  const depthScale = floorWidth / (Math.hypot(floorWidth, floorDepth) || 1);
+  for (const [lid, nodes] of floors) {
+    const projected: Positions = Object.create(null);
+    for (const n of nodes) {
+      const y = n.y * depthScale;
+      projected[n.id] = { x: n.x + shear * y, y: squash * y };
+    }
+    // Glyphs and labels stay upright on the screen. Reserve their measured
+    // footprints after the plane has tilted, before enclosing the floor.
+    // Match the precision of GraphCanvas's measurements. The pass limit
+    // bounds the cost of preparing a very dense floor on the UI thread.
+    const spaced = relaxOverlaps(projected, nodes, 128, 1 / 64);
+    const local = bounds();
+    for (const n of nodes) {
+      const p = spaced[n.id];
+      // Undo the shear to measure a rectangular floor around upright glyphs.
+      include(local, p.x - slope * p.y, p.y, n.w + Math.abs(slope) * n.h, n.h);
+      target[n.id] = p;
+    }
+    floorBounds.set(lid, local);
+    plateHeight = Math.max(plateHeight, local.bottom - local.top);
   }
 
-  /* Plates are always as big as **the union of all layers** (after centering), not measured separately: equal plates aligned
-   * vertically read as one plane lifted several floors. Measured separately, a sparse layer's plate would be smaller and offset. */
-  let frameBox = box;
-  if (frame) {
-    frameBox = new Map();
-    for (const id of frame) {
-      const p = positions[id];
-      if (!p) continue;
-      const lid = lidOf(id);
-      const b = frameBox.get(lid);
-      if (!b) frameBox.set(lid, { x1: p.x, y1: p.y, x2: p.x, y2: p.y });
-      else { b.x1 = Math.min(b.x1, p.x); b.y1 = Math.min(b.y1, p.y); b.x2 = Math.max(b.x2, p.x); b.y2 = Math.max(b.y2, p.y); }
+  const verticalPad = pad * Math.abs(squash);
+  const gap = o.gap ?? (plateHeight + 2 * verticalPad + clearance / 2);
+  for (const [lid, nodes] of floors) {
+    const local = floorBounds.get(lid)!;
+    const mx = (local.left + local.right) / 2, my = (local.top + local.bottom) / 2;
+    const zz = z.get(lid) ?? 0;
+    for (const n of nodes) {
+      const p = target[n.id];
+      const front = p.x - slope * p.y - mx, y = p.y - my;
+      if (!frame || frame.has(n.id)) {
+        include(visible, front, y, n.w + Math.abs(slope) * n.h, n.h);
+        visibleFloors.add(lid);
+      }
+      p.x = cx + shear * cy + front + slope * y + zz * dx;
+      p.y = cy * squash + y - zz * gap;
     }
   }
-  const all = [...frameBox].map(([lid, b]) => {
-    const [sx, sy] = shift.get(lid) ?? [0, 0];
-    return { x1: b.x1 + sx, y1: b.y1 + sy, x2: b.x2 + sx, y2: b.y2 + sy };
-  });
-  const [x1, y1, x2, y2] = all.length
-    ? [Math.min(...all.map((b) => b.x1)) - opt.pad, Math.min(...all.map((b) => b.y1)) - opt.pad,
-      Math.max(...all.map((b) => b.x2)) + opt.pad, Math.max(...all.map((b) => b.y2)) + opt.pad]
-    : [0, 0, 0, 0];
-  const plates: Plate[] = [];
-  layers.forEach((l, i) => {
-    if (!frameBox.has(l.id)) return;
-    const zz = z.get(l.id) ?? i;
-    const corners: [number, number][] = [
-      project(x1, y1, zz), project(x2, y1, zz), project(x2, y2, zz), project(x1, y2, zz),
-    ];
-    const [c0, c1, , c3] = corners;
-    const inset = (t: number, u: number): [number, number] => [
-      c0[0] + t * (c1[0] - c0[0]) + u * (c3[0] - c0[0]),
-      c0[1] + t * (c1[1] - c0[1]) + u * (c3[1] - c0[1]),
-    ];
-    plates.push({
-      layer: l.id,
-      label: l.label,
-      color: l.color ?? PLANE_HUES[i % PLANE_HUES.length],
-      points: corners,
-      anchor: inset(0.03, 0.14),
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  const sorted = layers.filter(l => visibleFloors.has(l.id)).sort((a, b) => z.get(a.id)! - z.get(b.id)!);
+  return t => {
+    const out: Positions = selected ? { ...target } : { ...positions };
+    for (const [id, q] of Object.entries(target)) {
+      const p = positions[id];
+      out[id] = { x: mix(p.x, q.x, t), y: mix(p.y, q.y, t) };
+    }
+    const plates = sorted.map(l => {
+      const zz = z.get(l.id)!;
+      const corner = (u: number, v: number): [number, number] => {
+        const x = cx + mix(visible.left - pad, visible.right + pad, u);
+        const yOffset = mix(visible.top - verticalPad, visible.bottom + verticalPad, v);
+        const depth = squash ? yOffset / squash : 0;
+        return [mix(x, x + shear * (cy + depth) + zz * dx, t),
+          mix(cy + depth, cy * squash + yOffset - zz * gap, t)];
+      };
+      return { layer: l.id, label: l.label, color: l.color ?? PLANE_HUES[layers.indexOf(l) % PLANE_HUES.length],
+        points: [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], anchor: corner(0.03, 0.14) };
     });
-  });
-  // Bottom layer first (later ones cover earlier ones).
-  plates.sort((a, b) => (z.get(a.layer) ?? 0) - (z.get(b.layer) ?? 0));
-  return { positions: out, plates };
+    return { positions: out, plates };
+  };
+}
+
+export function projectPlanes(positions: Positions, layerOf: Map<string, string>, layers: LayerSpec[],
+  o: Partial<PlaneOptions> = {}, t = 1, frame?: Set<string> | null, sizes?: Record<string, Size>): Projection {
+  return preparePlanes(positions, layerOf, layers, o, frame, sizes)(t);
 }

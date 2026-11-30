@@ -18,8 +18,11 @@ import {
 const STRUCT = new Set(['contains', 'method']);
 const NOTE = 'rationale_for';
 
+/* `source_file` alone is not enough: any graph may carry it as an ordinary field (glassbrain's own output does), and
+ * mistaking native data for Graphify would re-run its folder boxes over a graph that already has them. Graphify's export
+ * is a NetworkX node-link file: it has `links`, and its nodes carry `file_type`. */
 const looksLike = (d: any) => isObj(d) && Array.isArray(d.nodes) && Array.isArray(d.links ?? d.edges)
-  && (d.nodes.length === 0 || d.nodes.some((n: any) => isObj(n) && ('file_type' in n || 'source_file' in n)))
+  && (Array.isArray(d.links) || d.nodes.some((n: any) => isObj(n) && 'file_type' in n))
   && !('layers' in d && 'project' in d);
 
 const base = (p: string) => p.split('/').pop() ?? p;
@@ -96,7 +99,9 @@ const score = (l: any): number | undefined =>
 const groupLabel = (t: string) => ({ concept: 'Concepts', rationale: 'Rationale', document: 'Documents' } as Record<string, string>)[t] ?? t;
 
 export const PROFILE = {
-  nodePalette: { symbol: '#6366f1', concept: '#e63b7a', rationale: '#f59e0b', document: '#0891b2', paper: '#0891b2', image: '#16a34a' },
+  // The adapter invents these three while building the folder / file boxes, so it must colour them too.
+  nodePalette: { symbol: '#6366f1', concept: '#e63b7a', rationale: '#f59e0b', document: '#0891b2', paper: '#0891b2', image: '#16a34a',
+    folder: '#94a3b8', file: '#64748b', group: '#a855f7' },
   edgePalette: {
     calls: '#6366f1', imports: '#94a3b8', imports_from: '#94a3b8', re_exports: '#94a3b8', references: '#0891b2',
     extends: '#be38f3', inherits: '#be38f3', implements: '#be38f3',
@@ -115,7 +120,13 @@ export const PROFILE = {
 export const graphify: Adapter = {
   id: 'graphify',
   label: 'Graphify graph.json',
-  detect: (files) => files.some((f) => f.path.endsWith('.json') && looksLike(tryJson(f.text))),
+  detect: files => files.some(f => {
+    if (!f.path.endsWith('.json')) return false;
+    const d = tryJson(f.text);
+    // A portable native bundle can retain file_type as ordinary node metadata.
+    if (isObj(d?.profile) && Array.isArray(d.edges) && !('links' in d) && !('directed' in d)) return false;
+    return looksLike(d);
+  }),
   convert(files: InputFile[]) {
     const sources = files.flatMap((f) => {
       const d = f.path.endsWith('.json') ? tryJson(f.text) : undefined;

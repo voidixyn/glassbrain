@@ -13,14 +13,22 @@ why it behaves the way it does (transitions, diff layout, measurements) see [des
 ## Install
 
 ```bash
-npm i glassbrain cytoscape cytoscape-fcose cytoscape-cose-bilkent
+npm i glassbrain
 ```
 
-`react >= 18` (with `react-dom`) and the three cytoscape packages are peer dependencies;
-glassbrain does not bundle them. Entry points: `glassbrain` (everything, `'use client'`),
+glassbrain uses React 18 or later with React DOM, `cytoscape` and `cytoscape-cose-bilkent`.
+npm 7 and later install these peer dependencies by default.
+
+Entry points: `glassbrain` (everything, `'use client'`),
 `glassbrain/core` (parse, diff, validate, edit: no React, safe on a server),
 `glassbrain/adapters` (other tools' formats), `glassbrain/layout/worker-pool` and
 `glassbrain/layout/inline-pool`.
+
+### Upgrading from 0.1.4
+
+- Move the `legend`, `detailPanel` and `showIssues` props to `controls.legend`, `controls.detailPanel` and `controls.issues`. Replace `compact` with `controls={false}`. Remove `readable` and `animate.maxNodes`; the canvas handles painting and large transitions automatically.
+- For native graphs, layers follow the tree. Use `appearance.layerColors` to color floors and `appearance.defaultView` to open in Flow or Layers. See the [graph migration example](cli.md#updating-older-native-graphs).
+- Authored flags are metadata. Replace `placeholderFlags` and `detail.flagNotes` with descriptive fields, and use kinds, palettes and explicit style rules for appearance. Selection callbacks expose authored fields in `node.detail`.
 
 ## 30 seconds
 
@@ -35,13 +43,13 @@ The physical contract is two arrays:
 
 ```json
 {
-  "nodes": [{ "id": "a", "label": "Alpha", "kind": "box", "parent": "root", "layer": "L1" }],
+  "nodes": [{ "id": "root", "children": [{ "id": "a", "label": "Alpha", "kind": "box" }, { "id": "b" }] }],
   "edges": [{ "source": "a", "target": "b", "kind": "dep", "label": "depends on", "weight": 0.8 }]
 }
 ```
 
 Only `id` is required for a node, `source` / `target` for an edge; `label` falls back to `name`,
-then to the id. Unknown fields are kept (in `data`) and shown in the detail panel. The full
+then to the id. Nest nodes in `children` in reading order. Same-id fragments fill missing fields; conflicting values or child-id sequences are errors. Unknown fields are kept (in `data`) and shown in the detail panel. The full
 description is [`schema/graph.schema.json`](../schema/graph.schema.json).
 
 ## Versions and diff
@@ -49,7 +57,7 @@ description is [`schema/graph.schema.json`](../schema/graph.schema.json).
 ```tsx
 import { diffModels, GraphCanvas } from 'glassbrain';
 
-<GraphCanvas model={next} />                                   // a new model plays a transition from the old one
+<GraphCanvas key={datasetId} model={next} />                   // keep the key across passes, change it for another dataset
 <GraphCanvas model={after} diff={diffModels(before, after)} /> // two panes, changes marked
 ```
 
@@ -71,21 +79,34 @@ How each of these works, and why, is in [design.md](design.md).
 
 ## One graph, many views
 
-There is exactly **one** graph. A view only decides who is visible. Two filter
-axes compose, then an ancestor closure runs (a visible node's parent chain is
-always present):
+Open a branch's details and choose **Scope** to follow that node and its
+descendants. In a comparison, children on either side make the action available.
+The source selector in **More** follows a file's contributions, including their
+ancestor paths. The chip before the search field identifies the active scope.
+Entering a node or file scope starts with all local layers flat.
+Opening a subtree replaces the file scope. Remove the chip or choose **Exit scope**
+in the subtree root's details to restore the full graph and its layer selection
+in the current pass.
+
+Each pass resolves its own membership before layout, search and comparison.
+A branch that becomes a leaf stays in scope. A missing root or file leaves an
+empty view with the scope intact. A comparison can therefore have an empty side.
+A node that survives outside the scope is labelled as moving in or out when inspected. Detail links can navigate back to
+the full graph. Edits, diagnostics and export use the complete graph.
 
 ```ts
 {
-  layers:  ['req'],          // which layer (with planes: true, any subset, stacked)
-  origins: ['card.json'],    // subgraph: one source file only
-  query:   'login',          // search — marks hits, hides nothing
-  hiddenNodeKinds: ['author'],      // kinds kept out of the overview (see below)
+  subtree: 'auth',           // alternatively, origins: ['card.json']
+  layers: ['req'],           // visible floors within the current scope
+  query: 'login',            // search highlights matches
+  hiddenNodeKinds: ['author'],
   hiddenEdgeKinds: ['authored-by'],
 }
 ```
 
-These **only toggle `display`**: no instance rebuild, no re-layout, no flash.
+Hosts can pass `compareWith={{ model: previous, options }}` to compare only
+the projected versions. An existing `diff={delta}` is also supported. Scoped
+layouts run independently of the full-graph preset and its persistence callback.
 
 **Hiding a kind is for the overview only.** `hiddenNodeKinds` / `hiddenEdgeKinds` keep a
 kind out of the picture — not drawn, not clickable, its place kept, so the shape doesn't
@@ -99,7 +120,7 @@ painter, not with `display`, so the reveal is instant; the toggle itself is a sh
 ['author'] }}>` lights that kind and dims the rest (the same dimming as search hits, taking
 precedence over them), revealing it even while hidden; an edge kind brings its endpoints.
 
-**The legend** (bottom-left, built in; `legend={false}` turns it off) lists the kinds in the
+**The legend** (bottom-left, built in; `controls={{ legend: false }}` turns it off) lists the kinds in the
 data with their counts. Hovering an item (or clicking, tapping, pressing Enter) opens its
 one-row panel — visibility, color, size multiplier (½ / 1 / 2) — and lights that kind on the
 canvas. An action that changes the result (toggling, settling on a color) closes the panel
@@ -136,8 +157,7 @@ What counts as a hit (`searchNodes`; the bold in the result list uses the same
   plain text, silently.
 - No toggles, no typo tolerance: every result should be explainable.
 
-Nothing in the view changes the element set: only a new `model` (or `profile`) rebuilds
-and re-lays out. Everything in `GraphView` is visibility only.
+Search and legend visibility preserve the layout. A subtree or file scope determines which nodes and edges enter layout and comparison.
 
 
 ## Where positions come from
@@ -159,8 +179,7 @@ next time. `layout` itself is never written to, and passing back what `onLayout`
 does not trigger anything.
 
 End users get **Re-layout** in the canvas ⋯ menu: the same data, a fresh random
-arrangement, animated, written to the local cache and reported to `onLayout`. Hide it with
-`controls={{ relayout: false }}`.
+arrangement, animated, written to the local cache and reported to `onLayout`.
 
 Sequential steps that should not jump: walk them once with `layoutMode="continue"`, save
 what `onLayout` reports for each version, ship those, and pass each version its own — survivors
@@ -189,7 +208,7 @@ parent is whose, which edges bear force. Not the payload, not the edges you mark
 non-structural, and **not the sizes**.
 
 That last one was learned the hard way. Sizes are a rendering result and they follow the
-skin. One step did nothing but fill in placeholder content (an `unfilled` flag dropped):
+skin. In one measured transition, only the appearance changed:
 identical structure, identical labels — but 79 nodes changed skin, so their measured sizes
 changed, so the hash changed, so the cache handed back **a different free solve under a
 different key** and the whole graph shifted once (median 1246 measured, while the readout
@@ -210,41 +229,19 @@ mile" is far worse than a little crowding.
 
 ## 2.5D layers
 
-`profile.layers` declares the layers. A layer with `structural: false` is an
+Each direct branch of the root forms one floor, in document order. In a forest, each root forms a floor. In a TypeScript host, `profile.layers` declares custom layers. A layer with `structural: false` is an
 *attached* layer: it takes no part in structural forces and is placed by the
 centroid of its links (axioms, references, annotations).
 
-On a multi-layer graph, *which layers* and *how they are arranged* are two separate
-questions:
+The standalone viewer opens in Sector by default. Set `appearance.defaultView` in the native profile to choose `"flow"` or `"layers"`. In a React host, `view` or `defaultView` controls the opening mode:
 
-- **Stacked** (the default; `planes` omitted or `true`): any subset of layers (at least
-  one; all of them is `layers: null`), stacked as planes — the first thing to see on
-  layered data is how many layers there are and how they connect. Their order comes from
-  the data (declaration order / `z`) and is not reorderable in the UI.
-- **Flat** (`planes: false`): exactly one layer (`layers: ['req']`). Turning stacking off
-  keeps the first selected layer, or the first structural layer.
+- **Sector** (`planes: false`): see the overall containment structure on a flat canvas.
+- **Flow** (`flow: true`): read ordered children as steps, with nested steps inside their parent. [Writing steps in order](guides/flow.md)
+- **Layers** (`planes: true`): stack the floors to see connections across branches. A multi-layer React canvas with no explicit mode starts here.
 
-There is no "several layers squashed onto one plane": an attached layer sits right on
-top of the nodes it links to, so flattening both would just pile one onto the other.
-The toolbar mirrors this: a row of layer names plus a "stack" toggle — single-select
-when off, multi-select when on.
+Flow and Layers share the layer selection when switching directly between them. Choose one or more floors to focus on, or return to Sector to see the full graph.
 
-```
-x' = x + t·(y·shear + z·dx)
-y' = y + t·(y·squash − z·gap − y)
-```
-
-cytoscape is strictly 2D, but glassbrain computes coordinates *outside* the renderer
-and feeds them in as a preset layout — so layering is one affine transform, not a
-different renderer. And because the transform is linear in `t`, switching between
-"one layer" and "all layers" never re-solves anything: there is **one** layout, and
-the switch plays `t` from 0 to 1 (or back) while incoming layers and their plates fade
-in and outgoing ones fade out. Each layer keeps its height, so hiding a middle layer
-leaves a gap rather than shifting the others. All plates are the same size — the union
-of every layer's extent — so a node on one floor reads as hovering over a particular
-region of the floor below. Plane spacing is derived from the graph's real extent rather
-than a hard-coded constant, which is the difference between "looks right on the
-demo" and "two planes overlap at 3000 nodes".
+Layer projection fits the upright labels and nodes and uses the same plate envelope across floors. Switching views interpolates between the flat and raised coordinates. Hiding a middle layer closes the gap between the remaining floors.
 
 ---
 
@@ -255,8 +252,7 @@ The library knows nothing about your domain. Everything domain-specific goes int
 one `profile` object, in three escalating levels — supply what you need, the rest
 falls back to neutral defaults.
 
-**① Nothing** — eats `{nodes, edges}`, one layer. The whole graph renders as its
-skeleton (see [Color](#color-hue-is-configured-everything-else-is-computed)).
+**① No profile.** The canvas reads native `{nodes, edges}` and derives floors from the tree. Kinds without configured colors use the [skeleton palette](#color-hue-is-configured-everything-else-is-computed).
 
 **② An object** — your layers and palette:
 
@@ -288,26 +284,23 @@ defineProfile({
 });
 ```
 
-The demo datasets show the declarative level in practice: each one is plain `{nodes, edges}`
-plus a `_profile.json` (see [`data/demo/`](../data/demo/)), and none of them needed a line of
-library code.
+The [native demo datasets](../data/demo/README.md#the-datasets) pair graph snapshots with a shared `_profile.json`. The explorer converts the Graphify and wiki examples from their original files.
 
 ### Profile fields
 
 | Field | Default | Notes |
 |---|---|---|
 | `parse(origin, text)` | `parsePhysical` | return `null` = "not my data" (skipped silently, not an error) |
-| `merge(slices)` | first-seen wins per id | only needed to compose across files |
+| `merge(slices)` | native fragments fill missing fields; conflicts are errors | only needed to compose across files |
 | `layers` | one layer | `{ id, label, z?, color?, structural? }` |
 | `layerOf(node)` | `node.layer` | |
 | `nodePalette` / `edgePalette` | `{}` | semantic `kind → color`; kinds not listed are skeleton |
 | `nodeSize` / `edgeWidth` | `{}` | `kind → multiplier` on the data-driven diameter / width; unlisted = 1. Visual only — layout doesn't make room |
-| `placeholderFlags` | `[]` | nodes carrying these flags are placeholders and render as skeleton |
 | `style` | `[]` | escape hatch for what color can't say (shape, dashes); appended after the palette |
-| `nodeClass` / `edgeClass` | `kind` | extra cytoscape classes |
+| `nodeClass` / `edgeClass` | empty / edge kind | extra Cytoscape classes |
 | `kindLabels` | `{}` | detail-panel titles |
-| `detail` | `{}` | `line` / `list` field tables, `skip`, `flagNotes`, `linkify` |
-| `validate(model)` | none | domain checks (dangling edges, duplicate ids and duplicate edges are built in — don't re-implement; an edge is identified by its two ends + kind). Each `GraphIssue` may carry a `group` (what this kind of issue is called); the issues panel groups by it |
+| `detail` | `{}` | `line` / `list` field tables, `skip`, `linkify` |
+| `validate(model)` | none | domain checks (dangling edges, duplicate ids and duplicate edges are built in — don't re-implement; an edge is identified by its two ends + kind). Return issues with a stable rule code in `kind`. An optional `group` gives the rule a display name in Data review. |
 | `layoutEdge(edge)` | none participate | `true` = this semantic edge **also pulls on the layout**. Containment (`parent`) is always structure and never goes through here |
 | `singleRoot` / `rootLabel` | `true` / `Overview` | synthesize a virtual root when there are several top-level nodes. It lives in the first structural layer and gathers only that layer's top nodes; a graph with no containment at all gets none |
 
@@ -327,14 +320,13 @@ ever be saved:
 |---|---|---|---|
 | Source | your JSON dialect, possibly many files | your pipeline, people | your business |
 | Model | nodes `id / label / kind / parent / layer / data`, edges `source / target / kind / weight` | `profile.parse` + `merge` | **the only layer that is edited and saved** |
-| Derived | flags (e.g. `unfilled`), validation issues, `origin` stamps, default layer, the virtual root | the profile and the library, on the fly | **never** — recomputed whenever the model changes |
-| Presentation | palette, kind names, `flagNotes` | the profile | unrelated to data |
+| Derived | diff marks, validation issues, `origin` stamps, default layer, the virtual root | the profile and the library, on the fly | **never** — recomputed whenever the model changes |
+| Presentation | palette, kind names, detail field labels | the profile | unrelated to data |
 
-Example: in the demo's `boards` dataset, the first version marks every feature `stub` (named,
-no story yet). `placeholderFlags: ["stub"]` in its `_profile.json` renders those nodes as
-skeleton, and `detail.flagNotes` supplies the sentence "Named in the enumeration; no story
-written yet." Write the story and the flag is gone. A different
-structure swaps these out; the library doesn't change.
+In the Boards demo, early snapshots record pending user stories in the ordinary
+`storyStatus` field. Readers can inspect that status while the node keeps its
+feature color. Older JSON files with a `flags` field also retain it as ordinary
+metadata through inspection, edits, diffs and export.
 
 **Where each setting lives.** Every knob answers three questions — who sets it, how long it
 lives, where it is kept — and that puts it in exactly one place:
@@ -363,7 +355,7 @@ All nodes are equal: a container and a feature differ only in *what they are* an
 *how much hangs below them*, and each of those gets exactly one channel.
 
 - **Color = kind.** One flat color per kind (`profile.nodePalette`), never varying with
-  size. Kinds not in the palette — containers, the virtual root, placeholders — are
+  size. Kinds not in the palette — containers, the virtual root — are
   **default nodes**: they *are* the skeleton, so they follow the `theme.skeleton` ramp —
   the more hangs below, the brighter, in the same family as their containment edges.
 - **Size = a common base + log(leaves below)**, capped at 1.8×. Visible, never loud. Nodes
@@ -376,14 +368,11 @@ All nodes are equal: a container and a feature differ only in *what they are* an
   their `weight`. A whole kind can be scaled (`nodeSize` / `edgeWidth`, multipliers on top of
   the data-driven size). Shape, dash and arrowheads say what a kind *is*; they live in `style`.
 
-So there is one structural color to configure, an unconfigured graph is complete, and
-only the kinds you list grow a color. A placeholder — declared in the structure, not
-yet filled — is a default node, not a pale shade of its kind: list its flag in
-`placeholderFlags`. When it gets filled, the data switch animates default → kind color.
-The pale end is mixed from `theme.canvas`, so a dark theme stays coherent.
+Unlisted kinds use the skeleton color. Its pale end is mixed from `theme.canvas`,
+so a dark theme stays coherent.
 
-Changing `theme`, the palettes or `placeholderFlags` only swaps the stylesheet — no
-rebuild, no relayout. Hosts should never write inline styles on elements: those belong
+Changing the theme or palettes updates the stylesheet without rebuilding the graph
+or running another layout. Hosts should never write inline styles on elements: those belong
 to the canvas's transition channels. `skeletonColor(theme, share)` and
 `defaultNodeColor(theme, share)` give a legend exactly what the graph uses.
 
@@ -393,8 +382,7 @@ In browse mode the dots and lines on screen are not drawn by cytoscape but by
 `src/paint.ts`: cytoscape still owns data, stylesheet, layout, events and transitions;
 the painter reads the computed values and draws them batched by color, and hit-testing
 becomes plain point-to-point / point-to-line distance. On a 3000-node graph a mouse event
-drops from hundreds of milliseconds to around fifteen. Diff mode, and `readable={false}`,
-are drawn by cytoscape exactly as before.
+drops from hundreds of milliseconds to around fifteen. In Diff mode, cytoscape draws both panes.
 
 Four rules for drawing across zoom levels:
 
@@ -481,27 +469,32 @@ thing on dark. Darkened yellow is brown (dark yellow is brown). The fold is one-
 light-canvas value (pick white, see white, store black). A pale, vivid color picked on dark
 stores as a near-black, where hex is coarse, so it comes back a few units off.
 
-The canvas carries three things, placed by when you need them: top-left, a search
-box (`/` or ⌘K) and — for multi-layer graphs — a layer switch; a "More ⋯" menu for
-the rarely-touched (the source filter, and Add node / Add edge when editable) appears
-only when there is something in it; bottom-right, the camera (zoom in/out, fit — also `+` `-` `0`) and the issues
-button. Layout choice, boxes vs. edges, collapse depth and relayout are not on the
-canvas: those are decisions a developer makes in code, not buttons a reader presses.
+Use the toolbar to search, switch to Flow or Layers, and choose visible layers. The **More** menu includes file scope and Re-layout when available, plus Add node and Add edge when editing is enabled. The camera controls zoom and fit the graph (`+`, `-`, `0`).
 
-Issues are derived (`validateModel` = built-in checks + `profile.validate`). A number
-that is always large becomes wallpaper, so the button shows only the most urgent level —
-the error count in red if there are errors, otherwise the warning count, muted. Opening
-it lists each `group` with its count; expand one to see the items, click an item with a
-node to select it and fly there.
+The checks button counts rule categories across both sections. The badge shows up
+to 99, then `99+`. Zero findings leave the icon alone. The tooltip and accessible
+name give the full counts, including the breakdown when domain checks ran.
+The same rule code in two sections or severities counts as two categories.
+
+**Data review** shows findings from a code profile's `validate(model)` hook, including
+the affected node or edge IDs. A completed review with no findings shows
+`Data review (0)`. **Graph lint** covers graph structure and authoring quality.
+Only lint determines CLI exit status and export eligibility. JSON profiles configure
+presentation. Domain validation runs in the embedding application.
+
+Hosts can pass `checks={{ lint, review }}` to supply both results. Omit `review`
+when no domain checks ran. A flat `issues` array supplies lint findings, and
+`issueReport` can supply their exact Markdown. The `onIssues` callback still
+receives a flat array containing all findings.
 
 Sections can be switched off individually where the host already has an equivalent
 control, so there is never a second source of truth:
 
 ```tsx
-<GraphCanvas controls={{ origins: false }} />
+<GraphCanvas controls={{ issues: false }} />
 ```
 
-Sections: `search` `origins` `layers` `zoom`.
+Sections: `search`, `layers`, `flow`, `issues`, `legend`, `detailPanel`. Pass `controls={false}` for a canvas with only the host caption or graph counts.
 
 **Long text** in the detail panel (a node's `description`, list fields) is markdown: paragraphs,
 lists, emphasis, code, links and images, rendered straight to React elements — raw HTML in the
@@ -538,7 +531,9 @@ usual form since the canvas needs a DOM).
 
 ## Interaction
 
-- Wheel / two-finger = pan; Ctrl(⌘)+wheel or pinch = zoom at cursor (as in Figma / tldraw)
+- On a touch screen, drag to pan. Hold still until the probe appears, then slide over nodes to inspect their connections.
+- On the canvas, scroll to pan or pinch to zoom. Ctrl/⌘ + scroll zooms at the pointer. Both fingers must start on the same canvas pane.
+- In the search bar, footer and drawers, pinch leaves the graph and page scale unchanged. Panels still scroll normally. Browser keyboard zoom remains available.
 - Hover = a glance: the node and its one hop light up, gone when you move away
 - Click a node = select it: detail panel and ring. Click empty space = deselect
 - **Double-click a node = zoom to it**, as in a map: the camera frames it and its one hop.
@@ -547,10 +542,7 @@ usual form since the canvas needs a DOM).
 - When the panel opens, the node you clicked stays where it is on screen (it only moves if
   the panel would cover it), so the second click of a double-click still lands
 - `/` or ⌘K = search; ↑↓ previews a result (the camera follows), Enter selects, Esc clears
-- More ⋯ → Source = only one file. The active filter shows as a chip next to the toolbar;
-  its × goes back to everything. A filter naming a file the data doesn't have is ignored,
-  so switching data never filters the graph down to nothing. Stacked, the plates shrink
-  to what is visible and a layer with nothing left gets no plate
+- **More → Source** scopes the graph to a file’s contributions and their ancestors. The scope follows you across passes. A pass without that file shows an empty view. Clear the scope chip to return to the full graph.
 
 ## Editing
 
@@ -579,7 +571,7 @@ What can change, and how:
 |---|---|---|
 | Constrained by the UI | `id` (given on create, checked for duplicates, fixed after), the parent, both ends of an edge | inputs and node pickers (search-as-you-type), so the result is always valid |
 | Free content | `label`, `kind`, `data`; an edge's `kind` / `label` | a JSON box — swap it for your own editor with `renderEditor` |
-| Not editable | layer definitions and a node's layer (it follows the parent it is put under, unless the profile derives it from fields), `origin` (a new node takes the source being filtered on, else its parent's), flags, issues, the virtual root | — |
+| Not editable | layer definitions and a node's layer (it follows the parent it is put under, unless the profile derives it from fields), `origin` (a new node takes the source being filtered on, else its parent's), diff marks, issues, the virtual root | — |
 
 Deleting is only for leaves, and takes their edges with them (the confirmation says how
 many). Compare mode is read-only. `checkEdit(model, op)` tells you why an op would not apply;

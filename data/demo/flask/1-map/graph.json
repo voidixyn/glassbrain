@@ -1,0 +1,1706 @@
+{
+  "name": "Flask d086db8 — public API and request trace",
+  "nodes": [
+    {
+      "id": "flask-d086db8",
+      "label": "Flask @ d086db8 · src/flask",
+      "kind": "package",
+      "description": "Public API of `pallets/flask` at commit `d086db8`, mapped module by module, plus a trace of one WSGI request from `Flask.__call__` to context teardown. Source paths are relative to `src/flask`.",
+      "source": "https://github.com/pallets/flask/tree/d086db8/src/flask",
+      "commit": "d086db8",
+      "children": [
+        {
+          "id": "api",
+          "label": "Public API — module by module",
+          "kind": "folder",
+          "description": "Every Python module under `src/flask`, grouped by responsibility. Each module node lists its public names. The `sansio/` modules are included because `Flask` and `Blueprint` subclass them.",
+          "children": [
+            {
+              "id": "grp-core",
+              "label": "Core application & registration",
+              "kind": "folder",
+              "description": "The `Flask` / `App` / `Scaffold` / `Blueprint` hierarchy: app construction and route registration. The three `sansio/` modules are the I/O-free base reused by alternative implementations such as Quart.",
+              "children": [
+                {
+                  "id": "mod-app",
+                  "label": "app.py",
+                  "kind": "module",
+                  "description": "`flask.Flask` — WSGI application, request pipeline, error handling, URL building, dev server, test client. Imports `ctx`, `globals`, `helpers`, `sessions`, `signals`, `templating`, `wrappers`, `sansio.app`, and `cli`.",
+                  "children": [
+                    {
+                      "id": "api-Flask",
+                      "label": "Flask",
+                      "kind": "class",
+                      "description": "Central application object; subclasses `sansio.app.App`. Public surface covers the request pipeline, error hooks, `url_for`, `run`, and test helpers.",
+                      "children": [
+                        {
+                          "id": "api-Flask-pipeline",
+                          "label": "request pipeline",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-Flask-call",
+                              "label": "__call__(environ, start_response)",
+                              "kind": "function",
+                              "description": "WSGI entry point; delegates to `wsgi_app` (`app.py:1618`)."
+                            },
+                            {
+                              "id": "api-Flask-wsgi_app",
+                              "label": "wsgi_app(environ, start_response)",
+                              "kind": "function",
+                              "description": "Builds an `AppContext`, pushes it, dispatches, handles exceptions, returns the response, and pops the context in `finally` (`app.py:1566`)."
+                            },
+                            {
+                              "id": "api-Flask-request_context",
+                              "label": "request_context(environ)",
+                              "kind": "function",
+                              "description": "Wraps `AppContext.from_environ` (`app.py:1501`)."
+                            },
+                            {
+                              "id": "api-Flask-full_dispatch_request",
+                              "label": "full_dispatch_request(ctx)",
+                              "kind": "function",
+                              "description": "Emits `request_started`, preprocesses, dispatches, catches exceptions, and finalizes (`app.py:992`)."
+                            },
+                            {
+                              "id": "api-Flask-preprocess_request",
+                              "label": "preprocess_request(ctx)",
+                              "kind": "function",
+                              "description": "Runs `url_value_preprocessors`, then `before_request` functions; a non-None return short-circuits dispatch (`app.py:1366`)."
+                            },
+                            {
+                              "id": "api-Flask-dispatch_request",
+                              "label": "dispatch_request(ctx)",
+                              "kind": "function",
+                              "description": "Raises routing exceptions, handles automatic OPTIONS, else calls `ensure_sync(view_functions[rule.endpoint])(**view_args)` (`app.py:966`)."
+                            },
+                            {
+                              "id": "api-Flask-finalize_request",
+                              "label": "finalize_request(ctx, rv)",
+                              "kind": "function",
+                              "description": "Calls `make_response` then `process_response` and emits `request_finished` (`app.py:1021`)."
+                            },
+                            {
+                              "id": "api-Flask-process_response",
+                              "label": "process_response(ctx, response)",
+                              "kind": "function",
+                              "description": "Runs `after_this_request` and `after_request` hooks, then saves the session (`app.py:1394`)."
+                            },
+                            {
+                              "id": "api-Flask-do_teardown_request",
+                              "label": "do_teardown_request(ctx, exc)",
+                              "kind": "function",
+                              "description": "Runs `teardown_request` hooks and emits `request_tearing_down` (`app.py:1420`)."
+                            },
+                            {
+                              "id": "api-Flask-do_teardown_appcontext",
+                              "label": "do_teardown_appcontext(ctx, exc)",
+                              "kind": "function",
+                              "description": "Runs `teardown_appcontext` hooks and emits `appcontext_tearing_down` (`app.py:1453`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "api-Flask-errors",
+                          "label": "error handling",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-Flask-handle_user_exception",
+                              "label": "handle_user_exception(ctx, e)",
+                              "kind": "function",
+                              "description": "Sends `HTTPException` to `handle_http_exception`, otherwise looks up a registered handler (`app.py:865`)."
+                            },
+                            {
+                              "id": "api-Flask-handle_http_exception",
+                              "label": "handle_http_exception(ctx, e)",
+                              "kind": "function",
+                              "description": "Uses `_find_error_handler` with the request's blueprints (`app.py:830`)."
+                            },
+                            {
+                              "id": "api-Flask-handle_exception",
+                              "label": "handle_exception(ctx, e)",
+                              "kind": "function",
+                              "description": "Emits `got_request_exception`, logs or re-raises, or builds a 500 response (`app.py:897`)."
+                            },
+                            {
+                              "id": "api-Flask-log_exception",
+                              "label": "log_exception(ctx, exc_info)",
+                              "kind": "function",
+                              "description": "Logs the unhandled exception on `app.logger` (`app.py:950`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "api-Flask-responses",
+                          "label": "responses & sync",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-Flask-make_response",
+                              "label": "make_response(rv)",
+                              "kind": "function",
+                              "description": "Coerces `str`, `bytes`, iterators, `dict`, `list`, tuples, `Response`, or WSGI callables into a `Response` (`app.py:1224`)."
+                            },
+                            {
+                              "id": "api-Flask-make_default_options_response",
+                              "label": "make_default_options_response(ctx)",
+                              "kind": "function",
+                              "description": "Builds the automatic OPTIONS reply from `url_adapter.allowed_methods()` (`app.py:1053`)."
+                            },
+                            {
+                              "id": "api-Flask-ensure_sync",
+                              "label": "ensure_sync(func)",
+                              "kind": "function",
+                              "description": "Returns sync functions unchanged and wraps coroutine functions with `async_to_sync` (`app.py:1065`)."
+                            },
+                            {
+                              "id": "api-Flask-async_to_sync",
+                              "label": "async_to_sync(func)",
+                              "kind": "function",
+                              "description": "Uses `asgiref.sync.async_to_sync` when the async extra is installed (`app.py:1079`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "api-Flask-urls",
+                          "label": "URLs",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-Flask-url_for",
+                              "label": "url_for(endpoint, ...)",
+                              "kind": "function",
+                              "description": "Builds a URL through the active context's `url_adapter`; handles blueprint-relative endpoints and build errors (`app.py:1102`)."
+                            },
+                            {
+                              "id": "api-Flask-create_url_adapter",
+                              "label": "create_url_adapter(request)",
+                              "kind": "function",
+                              "description": "Binds `url_map` to the request environ or, outside a request, to `SERVER_NAME` (`app.py:507`)."
+                            },
+                            {
+                              "id": "api-Flask-inject_url_defaults",
+                              "label": "inject_url_defaults(endpoint, values)",
+                              "kind": "function",
+                              "description": "Applies registered `url_defaults` callbacks (`app.py:961`)."
+                            },
+                            {
+                              "id": "api-Flask-handle_url_build_error",
+                              "label": "handle_url_build_error(error, endpoint, values)",
+                              "kind": "function",
+                              "description": "Calls registered URL build-error handlers (`app.py:982`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "api-Flask-setup",
+                          "label": "lifecycle & setup",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-Flask-init",
+                              "label": "__init__(import_name, ...)",
+                              "kind": "function",
+                              "description": "Creates config, aborter, JSON provider, URL map, CLI group, and the static route (`app.py:308`)."
+                            },
+                            {
+                              "id": "api-Flask-run",
+                              "label": "run(host, port, debug, ...)",
+                              "kind": "function",
+                              "description": "Starts Werkzeug's `run_simple` development server (`app.py:630`)."
+                            },
+                            {
+                              "id": "api-Flask-test_client",
+                              "label": "test_client(...)",
+                              "kind": "function",
+                              "description": "Creates a `FlaskClient` (`app.py:755`)."
+                            },
+                            {
+                              "id": "api-Flask-test_cli_runner",
+                              "label": "test_cli_runner(...)",
+                              "kind": "function",
+                              "description": "Creates a `FlaskCliRunner` (`app.py:813`)."
+                            },
+                            {
+                              "id": "api-Flask-app_context",
+                              "label": "app_context()",
+                              "kind": "function",
+                              "description": "Returns an `AppContext` without request data (`app.py:1481`)."
+                            },
+                            {
+                              "id": "api-Flask-test_request_context",
+                              "label": "test_request_context(...)",
+                              "kind": "function",
+                              "description": "Builds an environ with `testing.EnvironBuilder` and returns a request `AppContext` (`app.py:1517`)."
+                            },
+                            {
+                              "id": "api-Flask-create_jinja_environment",
+                              "label": "create_jinja_environment()",
+                              "kind": "function",
+                              "description": "Builds the Jinja `Environment` and registers Flask globals and the JSON dumps function (`app.py:467`)."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-sansio-app",
+                      "label": "sansio/app.py",
+                      "kind": "module",
+                      "description": "`App(Scaffold)` — config defaults, JSON provider, URL map, Jinja setup, blueprint registration, error-handler lookup, and URL helpers.",
+                      "children": [
+                        {
+                          "id": "api-App",
+                          "label": "App",
+                          "kind": "class",
+                          "description": "Base class of `Flask`. Public methods include `register_blueprint`, `add_url_rule`, `make_config`, `make_aborter`, `create_jinja_environment`, `create_global_jinja_loader`, `select_jinja_autoescape`, `template_filter/test/global`, `teardown_appcontext`, `shell_context_processor`, `trap_http_exception`, `redirect`, `inject_url_defaults`, `handle_url_build_error`, and `_find_error_handler`. Config attributes: `testing`, `secret_key`, `permanent_session_lifetime`. Cached properties: `name`, `logger`, `jinja_env`."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mod-sansio-scaffold",
+                      "label": "sansio/scaffold.py",
+                      "kind": "module",
+                      "description": "Shared registration surface for apps and blueprints: `view_functions`, `error_handler_spec`, before/after/teardown hooks, context processors, URL callbacks, and route decorators.",
+                      "children": [
+                        {
+                          "id": "api-Scaffold",
+                          "label": "Scaffold",
+                          "kind": "class",
+                          "description": "Base for `Flask` and `Blueprint`. Defines `route`, `get`/`query`/`post`/`put`/`delete`/`patch`, `endpoint`, `before_request`, `after_request`, `teardown_request`, `context_processor`, `url_value_preprocessor`, `url_defaults`, `errorhandler`, and `register_error_handler`."
+                        },
+                        {
+                          "id": "api-setupmethod",
+                          "label": "setupmethod(f)",
+                          "kind": "function",
+                          "description": "Decorator that calls `_check_setup_finished` before a setup method runs (`sansio/scaffold.py:42`)."
+                        },
+                        {
+                          "id": "api-find_package",
+                          "label": "find_package(import_name)",
+                          "kind": "function",
+                          "description": "Returns `(prefix, package_path)` for instance-path discovery (`sansio/scaffold.py:762`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mod-sansio-blueprints",
+                      "label": "sansio/blueprints.py",
+                      "kind": "module",
+                      "description": "Blueprint registration without app I/O: deferred setup functions, `BlueprintSetupState`, nested blueprints, and app-wide hook variants.",
+                      "children": [
+                        {
+                          "id": "api-SansioBlueprint",
+                          "label": "Blueprint",
+                          "kind": "class",
+                          "description": "Records deferred functions; `register()` merges routes and hooks into the app; `app_*` decorators target the app."
+                        },
+                        {
+                          "id": "api-BlueprintSetupState",
+                          "label": "BlueprintSetupState",
+                          "kind": "class",
+                          "description": "Carries app, blueprint, options, url prefix, subdomain, and name; `add_url_rule` prefixes the endpoint."
+                        }
+                      ]
+                    },
+                {
+                  "id": "mod-blueprints",
+                  "label": "blueprints.py",
+                  "kind": "module",
+                  "description": "`Blueprint(SansioBlueprint)` — adds a CLI `AppGroup` and static-file / resource helpers.",
+                  "children": [
+                    {
+                      "id": "api-Blueprint",
+                      "label": "Blueprint",
+                      "kind": "class",
+                      "description": "Public Blueprint class. Adds `cli`, `get_send_file_max_age`, `send_static_file`, and `open_resource`.",
+                      "children": [
+                        {
+                          "id": "api-Blueprint-cli",
+                          "label": "cli",
+                          "kind": "constant",
+                          "description": "Click `AppGroup` for blueprint commands (`blueprints.py:49`)."
+                        },
+                        {
+                          "id": "api-Blueprint-get_send_file_max_age",
+                          "label": "get_send_file_max_age(filename)",
+                          "kind": "function",
+                          "description": "Reads `SEND_FILE_MAX_AGE_DEFAULT` for static files (`blueprints.py:55`)."
+                        },
+                        {
+                          "id": "api-Blueprint-send_static_file",
+                          "label": "send_static_file(filename)",
+                          "kind": "function",
+                          "description": "Serves a file from the blueprint's static folder via `send_from_directory` (`blueprints.py:82`)."
+                        },
+                        {
+                          "id": "api-Blueprint-open_resource",
+                          "label": "open_resource(resource, mode, encoding)",
+                          "kind": "function",
+                          "description": "Read-only resource access relative to the blueprint root (`blueprints.py:104`)."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "grp-runtime",
+              "label": "Context, globals & HTTP objects",
+              "kind": "folder",
+              "description": "Per-request state, context variables and proxies, signals, request/response wrappers, and logging.",
+              "children": [
+                {
+                  "id": "mod-ctx",
+                  "label": "ctx.py",
+                  "kind": "module",
+                  "description": "The combined app/request `AppContext` (merged with the old `RequestContext` in 3.2), the `g` namespace, and context helper decorators.",
+                  "children": [
+                    {
+                      "id": "api-AppContext",
+                      "label": "AppContext",
+                      "kind": "class",
+                      "description": "Holds `app`, `g`, `url_adapter`, optional request/session, flashes, and per-request after-request callbacks. `from_environ`, `push`, `pop`, `match_request`, `_get_session`, `copy`. The `RequestContext` name is a deprecated alias."
+                    },
+                    {
+                      "id": "api-_AppCtxGlobals",
+                      "label": "_AppCtxGlobals",
+                      "kind": "class",
+                      "description": "Namespace object behind the `g` proxy (`ctx.py:30`)."
+                    },
+                    {
+                      "id": "api-after_this_request",
+                      "label": "after_this_request(f)",
+                      "kind": "function",
+                      "description": "Appends a response callback to the active request context (`ctx.py:118`)."
+                    },
+                    {
+                      "id": "api-copy_current_request_context",
+                      "label": "copy_current_request_context(f)",
+                      "kind": "function",
+                      "description": "Wraps a callable so it runs inside a copy of the active context (`ctx.py:154`)."
+                    },
+                    {
+                      "id": "api-has_request_context",
+                      "label": "has_request_context()",
+                      "kind": "function",
+                      "description": "True when an `AppContext` with request data is active (`ctx.py:209`)."
+                    },
+                    {
+                      "id": "api-has_app_context",
+                      "label": "has_app_context()",
+                      "kind": "function",
+                      "description": "True when any `AppContext` is active (`ctx.py:235`)."
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-globals",
+                  "label": "globals.py",
+                  "kind": "module",
+                  "description": "`ContextVar` and `LocalProxy` objects used by application code and the request pipeline.",
+                  "children": [
+                    {
+                      "id": "api-_cv_app",
+                      "label": "_cv_app",
+                      "kind": "constant",
+                      "description": "`ContextVar[AppContext]` backing every context proxy (`globals.py:40`)."
+                    },
+                    {
+                      "id": "api-current_app",
+                      "label": "current_app",
+                      "kind": "proxy",
+                      "description": "Proxy for the active `AppContext.app` (`globals.py:44`)."
+                    },
+                    {
+                      "id": "api-g",
+                      "label": "g",
+                      "kind": "proxy",
+                      "description": "Proxy for the active context's `_AppCtxGlobals` (`globals.py:47`)."
+                    },
+                    {
+                      "id": "api-request",
+                      "label": "request",
+                      "kind": "proxy",
+                      "description": "Proxy for `AppContext.request`; raises outside a request context (`globals.py:57`)."
+                    },
+                    {
+                      "id": "api-session",
+                      "label": "session",
+                      "kind": "proxy",
+                      "description": "Proxy for `AppContext.session`; accessing it marks the session as accessed (`globals.py:60`)."
+                    },
+                    {
+                      "id": "api-app_ctx",
+                      "label": "app_ctx",
+                      "kind": "proxy",
+                      "description": "Proxy for the active `AppContext` itself (`globals.py:41`)."
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-signals",
+                  "label": "signals.py",
+                  "kind": "module",
+                  "description": "Blinker signals in the `flask` namespace. They are emitted with `_async_wrapper=app.ensure_sync`.",
+                  "children": [
+                    {
+                      "id": "grp-signals-request",
+                      "label": "request signals",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-request_started",
+                          "label": "request_started",
+                          "kind": "signal",
+                          "description": "Sent in `full_dispatch_request` before preprocessing (`signals.py:10`)."
+                        },
+                        {
+                          "id": "api-request_finished",
+                          "label": "request_finished",
+                          "kind": "signal",
+                          "description": "Sent in `finalize_request` after `process_response` (`signals.py:11`)."
+                        },
+                        {
+                          "id": "api-request_tearing_down",
+                          "label": "request_tearing_down",
+                          "kind": "signal",
+                          "description": "Sent by `do_teardown_request` (`signals.py:12`)."
+                        },
+                        {
+                          "id": "api-got_request_exception",
+                          "label": "got_request_exception",
+                          "kind": "signal",
+                          "description": "Sent by `handle_exception` (`signals.py:13`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-signals-context",
+                      "label": "context signals",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-appcontext_pushed",
+                          "label": "appcontext_pushed",
+                          "kind": "signal",
+                          "description": "Sent by `AppContext.push` (`signals.py:15`)."
+                        },
+                        {
+                          "id": "api-appcontext_popped",
+                          "label": "appcontext_popped",
+                          "kind": "signal",
+                          "description": "Sent by `AppContext.pop` (`signals.py:16`)."
+                        },
+                        {
+                          "id": "api-appcontext_tearing_down",
+                          "label": "appcontext_tearing_down",
+                          "kind": "signal",
+                          "description": "Sent by `do_teardown_appcontext` (`signals.py:14`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-signals-template",
+                      "label": "template & message signals",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-before_render_template",
+                          "label": "before_render_template",
+                          "kind": "signal",
+                          "description": "Sent just before a template renders (`signals.py:9`)."
+                        },
+                        {
+                          "id": "api-template_rendered",
+                          "label": "template_rendered",
+                          "kind": "signal",
+                          "description": "Sent just after a template renders (`signals.py:8`)."
+                        },
+                        {
+                          "id": "api-message_flashed",
+                          "label": "message_flashed",
+                          "kind": "signal",
+                          "description": "Sent by `flash` (`signals.py:17`)."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-wrappers",
+                  "label": "wrappers.py",
+                  "kind": "module",
+                  "description": "Flask subclasses of Werkzeug's request and response objects.",
+                  "children": [
+                    {
+                      "id": "api-Request",
+                      "label": "Request",
+                      "kind": "class",
+                      "description": "Adds `json_module`, `url_rule`, `view_args`, `routing_exception`, per-request size limits, `endpoint`, `blueprint`, and `blueprints`."
+                    },
+                    {
+                      "id": "api-Response",
+                      "label": "Response",
+                      "kind": "class",
+                      "description": "HTML mimetype by default, Flask JSON module, and `max_cookie_size` from config."
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-logging",
+                  "label": "logging.py",
+                  "kind": "module",
+                  "description": "Logger creation and the default WSGI error-stream handler.",
+                  "children": [
+                    {
+                      "id": "api-wsgi_errors_stream",
+                      "label": "wsgi_errors_stream",
+                      "kind": "proxy",
+                      "description": "Logs to `request.environ['wsgi.errors']` when a request is active, else `sys.stderr` (`logging.py:15`)."
+                    },
+                    {
+                      "id": "api-has_level_handler",
+                      "label": "has_level_handler(logger)",
+                      "kind": "function",
+                      "description": "Walks the logger chain looking for a handler at the effective level (`logging.py:31`)."
+                    },
+                    {
+                      "id": "api-default_handler",
+                      "label": "default_handler",
+                      "kind": "constant",
+                      "description": "Stream handler with the standard Flask log format (`logging.py:52`)."
+                    },
+                    {
+                      "id": "api-create_logger",
+                      "label": "create_logger(app)",
+                      "kind": "function",
+                      "description": "Gets `logging.getLogger(app.name)`, sets DEBUG in debug mode, and adds the default handler if needed (`logging.py:58`)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "grp-rendering",
+              "label": "Helpers, templating & views",
+              "kind": "folder",
+              "description": "Convenience functions used from views, the Jinja integration, and class-based views.",
+              "children": [
+                {
+                  "id": "mod-helpers",
+                  "label": "helpers.py",
+                  "kind": "module",
+                  "description": "Public helper functions re-exported from `flask`: responses, URLs, redirects, flashing, file sending, and environment flags.",
+                  "children": [
+                    {
+                      "id": "grp-helpers-responses",
+                      "label": "responses & streaming",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-make_response",
+                          "label": "make_response(*args)",
+                          "kind": "function",
+                          "description": "Returns a new response or delegates to `current_app.make_response` (`helpers.py:151`)."
+                        },
+                        {
+                          "id": "api-stream_with_context",
+                          "label": "stream_with_context(gen_or_fn)",
+                          "kind": "function",
+                          "description": "Keeps the request context alive while a response generator runs (`helpers.py:63`)."
+                        },
+                        {
+                          "id": "api-get_template_attribute",
+                          "label": "get_template_attribute(template, attr)",
+                          "kind": "function",
+                          "description": "Loads a macro or variable from a template module (`helpers.py:304`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-helpers-url",
+                      "label": "URLs, redirects & abort",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-url_for",
+                          "label": "url_for(endpoint, ...)",
+                          "kind": "function",
+                          "description": "Calls `current_app.url_for(...)` (`helpers.py:200`)."
+                        },
+                        {
+                          "id": "api-redirect",
+                          "label": "redirect(location, code=303)",
+                          "kind": "function",
+                          "description": "Uses `current_app.redirect` when a context is active, else Werkzeug (`helpers.py:254`)."
+                        },
+                        {
+                          "id": "api-abort",
+                          "label": "abort(code, ...)",
+                          "kind": "function",
+                          "description": "Uses `current_app.aborter` when a context is active, else Werkzeug's `abort` (`helpers.py:281`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-helpers-flash",
+                      "label": "flashing",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-flash",
+                          "label": "flash(message, category)",
+                          "kind": "function",
+                          "description": "Appends to `session['_flashes']` and emits `message_flashed` (`helpers.py:326`)."
+                        },
+                        {
+                          "id": "api-get_flashed_messages",
+                          "label": "get_flashed_messages(...)",
+                          "kind": "function",
+                          "description": "Pops and caches flashed messages on the active `AppContext` (`helpers.py:360`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-helpers-files",
+                      "label": "file responses",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-send_file",
+                          "label": "send_file(path_or_file, ...)",
+                          "kind": "function",
+                          "description": "Wraps `werkzeug.utils.send_file` with Flask config and response class (`helpers.py:417`)."
+                        },
+                        {
+                          "id": "api-send_from_directory",
+                          "label": "send_from_directory(directory, path, ...)",
+                          "kind": "function",
+                          "description": "Safely serves a file under a trusted directory (`helpers.py:543`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-helpers-env",
+                      "label": "environment flags",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-get_debug_flag",
+                          "label": "get_debug_flag()",
+                          "kind": "function",
+                          "description": "Reads `FLASK_DEBUG` (`helpers.py:28`)."
+                        },
+                        {
+                          "id": "api-get_load_dotenv",
+                          "label": "get_load_dotenv(default=True)",
+                          "kind": "function",
+                          "description": "Reads `FLASK_SKIP_DOTENV` (`helpers.py:36`)."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-templating",
+                  "label": "templating.py",
+                  "kind": "module",
+                  "description": "Jinja `Environment`, the dispatching loader that merges app and blueprint loaders, and render/stream functions.",
+                  "children": [
+                    {
+                      "id": "grp-templating-env",
+                      "label": "environment & loader",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-Environment",
+                          "label": "Environment",
+                          "kind": "class",
+                          "description": "Jinja environment that defaults its loader to `app.create_global_jinja_loader()` (`templating.py:36`)."
+                        },
+                        {
+                          "id": "api-DispatchingJinjaLoader",
+                          "label": "DispatchingJinjaLoader",
+                          "kind": "class",
+                          "description": "Looks for templates in the app and each blueprint; supports `EXPLAIN_TEMPLATE_LOADING` (`templating.py:49`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-templating-render",
+                      "label": "render functions",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-render_template",
+                          "label": "render_template(name, **context)",
+                          "kind": "function",
+                          "description": "Selects a template, updates the context, emits template signals, and renders (`templating.py:136`)."
+                        },
+                        {
+                          "id": "api-render_template_string",
+                          "label": "render_template_string(source, **context)",
+                          "kind": "function",
+                          "description": "Renders from a Jinja source string (`templating.py:151`)."
+                        },
+                        {
+                          "id": "api-stream_template",
+                          "label": "stream_template(name, **context)",
+                          "kind": "function",
+                          "description": "Returns a streamed template iterator wrapped in `stream_with_context` (`templating.py:181`)."
+                        },
+                        {
+                          "id": "api-stream_template_string",
+                          "label": "stream_template_string(source, **context)",
+                          "kind": "function",
+                          "description": "Streams a template rendered from a string (`templating.py:200`)."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-views",
+                  "label": "views.py",
+                  "kind": "module",
+                  "description": "Class-based view support.",
+                  "children": [
+                    {
+                      "id": "api-View",
+                      "label": "View",
+                      "kind": "class",
+                      "description": "Base class with `as_view(name, ...)` and `dispatch_request()`; `init_every_request` controls instance reuse."
+                    },
+                    {
+                      "id": "api-MethodView",
+                      "label": "MethodView",
+                      "kind": "class",
+                      "description": "Dispatches HTTP methods to same-named instance methods and infers `methods` in `__init_subclass__`."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "grp-data",
+              "label": "Config, sessions & JSON",
+              "kind": "folder",
+              "description": "Configuration loading, signed-cookie sessions, and the JSON provider and tag system.",
+              "children": [
+                {
+                  "id": "mod-config",
+                  "label": "config.py",
+                  "kind": "module",
+                  "description": "`Config` (a dict with loaders) and `ConfigAttribute` descriptors.",
+                  "children": [
+                    {
+                      "id": "api-Config",
+                      "label": "Config",
+                      "kind": "class",
+                      "description": "Loads settings via `from_envvar`, `from_prefixed_env`, `from_pyfile`, `from_object`, `from_file`, `from_mapping`, and `get_namespace`."
+                    },
+                    {
+                      "id": "api-ConfigAttribute",
+                      "label": "ConfigAttribute",
+                      "kind": "class",
+                      "description": "Descriptor that forwards attribute access to `app.config` (`config.py:20`)."
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-sessions",
+                  "label": "sessions.py",
+                  "kind": "module",
+                  "description": "Session interfaces and the default signed-cookie implementation.",
+                  "children": [
+                    {
+                      "id": "grp-sessions-objects",
+                      "label": "session objects",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-SessionMixin",
+                          "label": "SessionMixin",
+                          "kind": "class",
+                          "description": "Dict-like session interface with `permanent`, `new`, `modified`, and `accessed`."
+                        },
+                        {
+                          "id": "api-SecureCookieSession",
+                          "label": "SecureCookieSession",
+                          "kind": "class",
+                          "description": "`CallbackDict` plus `SessionMixin`; tracks modification (`sessions.py:57`)."
+                        },
+                        {
+                          "id": "api-NullSession",
+                          "label": "NullSession",
+                          "kind": "class",
+                          "description": "Read-only empty session that explains a missing secret key (`sessions.py:83`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-sessions-interfaces",
+                      "label": "interfaces",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-SessionInterface",
+                          "label": "SessionInterface",
+                          "kind": "class",
+                          "description": "Base interface: `open_session`, `save_session`, cookie options, null-session helpers (`sessions.py:100`)."
+                        },
+                        {
+                          "id": "api-SecureCookieSessionInterface",
+                          "label": "SecureCookieSessionInterface",
+                          "kind": "class",
+                          "description": "Default interface; signs a `TaggedJSONSerializer` payload with `itsdangerous.URLSafeTimedSerializer` (`sessions.py:284`)."
+                        },
+                        {
+                          "id": "api-session_json_serializer",
+                          "label": "session_json_serializer",
+                          "kind": "constant",
+                          "description": "Module-level `TaggedJSONSerializer` used by the default session interface (`sessions.py:273`)."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "grp-json",
+                  "label": "json/",
+                  "kind": "folder",
+                  "description": "JSON facade, provider abstraction, and tagged serialization.",
+                  "children": [
+                    {
+                      "id": "mod-json",
+                      "label": "json/__init__.py",
+                      "kind": "module",
+                      "description": "Module-level JSON functions. When an app context is active they delegate to `current_app.json`.",
+                      "children": [
+                        {
+                          "id": "api-json-dumps",
+                          "label": "dumps(obj, ...)",
+                          "kind": "function",
+                          "description": "Delegates to `current_app.json.dumps` or `json.dumps` with Flask's default encoder (`json/__init__.py:13`)."
+                        },
+                        {
+                          "id": "api-json-dump",
+                          "label": "dump(obj, fp, ...)",
+                          "kind": "function",
+                          "description": "Delegates to the provider's `dump` or `json.dump` (`json/__init__.py:47`)."
+                        },
+                        {
+                          "id": "api-json-loads",
+                          "label": "loads(s, ...)",
+                          "kind": "function",
+                          "description": "Delegates to `current_app.json.loads` or `json.loads` (`json/__init__.py:77`)."
+                        },
+                        {
+                          "id": "api-json-load",
+                          "label": "load(fp, ...)",
+                          "kind": "function",
+                          "description": "Delegates to the provider's `load` or `json.load` (`json/__init__.py:108`)."
+                        },
+                        {
+                          "id": "api-jsonify",
+                          "label": "jsonify(*args, **kwargs)",
+                          "kind": "function",
+                          "description": "Calls `current_app.json.response(...)` and returns a JSON `Response` (`json/__init__.py:138`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mod-json-provider",
+                      "label": "json/provider.py",
+                      "kind": "module",
+                      "description": "Provider abstraction for JSON operations and the default implementation using the stdlib `json` module.",
+                      "children": [
+                        {
+                          "id": "api-JSONProvider",
+                          "label": "JSONProvider",
+                          "kind": "class",
+                          "description": "Base provider: `dumps`, `dump`, `loads`, `load`, `response`; stores a weakref to the app."
+                        },
+                        {
+                          "id": "api-DefaultJSONProvider",
+                          "label": "DefaultJSONProvider",
+                          "kind": "class",
+                          "description": "Stdlib JSON provider with date/UUID/dataclass/Markup support and debug-mode pretty printing (`json/provider.py:124`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mod-json-tag",
+                      "label": "json/tag.py",
+                      "kind": "module",
+                      "description": "Compact lossless JSON tagging used for session cookies.",
+                      "children": [
+                        {
+                          "id": "grp-tag-base",
+                          "label": "tag base",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-JSONTag",
+                              "label": "JSONTag",
+                              "kind": "class",
+                              "description": "Base class: `check`, `to_json`, `to_python`, and `tag` (`json/tag.py:60`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "grp-tag-container",
+                          "label": "container tags",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-TagDict",
+                              "label": "TagDict",
+                              "kind": "class",
+                              "description": "Tags 1-item dicts whose key collides with a registered tag (`json/tag.py:93`)."
+                            },
+                            {
+                              "id": "api-PassDict",
+                              "label": "PassDict",
+                              "kind": "class",
+                              "description": "Passes ordinary dicts through, tagging values (`json/tag.py:119`)."
+                            },
+                            {
+                              "id": "api-TagTuple",
+                              "label": "TagTuple",
+                              "kind": "class",
+                              "description": "Tags tuples as lists (`json/tag.py:133`)."
+                            },
+                            {
+                              "id": "api-PassList",
+                              "label": "PassList",
+                              "kind": "class",
+                              "description": "Passes lists through, tagging values (`json/tag.py:147`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "grp-tag-scalar",
+                          "label": "scalar tags",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-TagBytes",
+                              "label": "TagBytes",
+                              "kind": "class",
+                              "description": "Base64-encodes bytes (`json/tag.py:159`)."
+                            },
+                            {
+                              "id": "api-TagMarkup",
+                              "label": "TagMarkup",
+                              "kind": "class",
+                              "description": "Preserves `markupsafe.Markup` (`json/tag.py:173`)."
+                            },
+                            {
+                              "id": "api-TagUUID",
+                              "label": "TagUUID",
+                              "kind": "class",
+                              "description": "Serializes `uuid.UUID` (`json/tag.py:191`)."
+                            },
+                            {
+                              "id": "api-TagDateTime",
+                              "label": "TagDateTime",
+                              "kind": "class",
+                              "description": "Serializes datetimes with HTTP date format (`json/tag.py:205`)."
+                            }
+                          ]
+                        },
+                        {
+                          "id": "grp-tag-serializer",
+                          "label": "serializer",
+                          "kind": "folder",
+                          "children": [
+                            {
+                              "id": "api-TaggedJSONSerializer",
+                              "label": "TaggedJSONSerializer",
+                              "kind": "class",
+                              "description": "Registers tags in order and implements `tag`, `untag`, `dumps`, and `loads` (`json/tag.py:219`)."
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "grp-tooling",
+              "label": "CLI, testing & support",
+              "kind": "folder",
+              "description": "Command-line discovery and commands, test clients, type aliases, debug helpers, and the module entry point.",
+              "children": [
+                {
+                  "id": "mod-cli",
+                  "label": "cli.py",
+                  "kind": "module",
+                  "description": "The `flask` CLI: app discovery, `FlaskGroup`, dotenv loading, server banner, and the `run`, `shell`, and `routes` commands.",
+                  "children": [
+                    {
+                      "id": "grp-cli-discovery",
+                      "label": "app discovery",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-NoAppException",
+                          "label": "NoAppException",
+                          "kind": "class",
+                          "description": "Raised when no Flask app or factory can be located (`cli.py:37`)."
+                        },
+                        {
+                          "id": "api-find_best_app",
+                          "label": "find_best_app(module)",
+                          "kind": "function",
+                          "description": "Finds `app`/`application` or a factory in a module (`cli.py:41`)."
+                        },
+                        {
+                          "id": "api-find_app_by_string",
+                          "label": "find_app_by_string(module, app_name)",
+                          "kind": "function",
+                          "description": "Resolves an app expression such as `create_app('dev')` (`cli.py:120`)."
+                        },
+                        {
+                          "id": "api-prepare_import",
+                          "label": "prepare_import(path)",
+                          "kind": "function",
+                          "description": "Turns a path into an import string (`cli.py:200`)."
+                        },
+                        {
+                          "id": "api-locate_app",
+                          "label": "locate_app(import_name, app_name)",
+                          "kind": "function",
+                          "description": "Imports the module and finds the app or factory (`cli.py:230`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-cli-groups",
+                      "label": "groups & context",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-AppGroup",
+                          "label": "AppGroup",
+                          "kind": "class",
+                          "description": "Click group that can load an app for commands decorated with `with_appcontext` (`cli.py:405`)."
+                        },
+                        {
+                          "id": "api-FlaskGroup",
+                          "label": "FlaskGroup",
+                          "kind": "class",
+                          "description": "Main CLI group; adds app discovery, env-file options, and built-in commands (`cli.py:531`)."
+                        },
+                        {
+                          "id": "api-ScriptInfo",
+                          "label": "ScriptInfo",
+                          "kind": "class",
+                          "description": "Holds the app import path/object and optionally loads an app context (`cli.py:293`)."
+                        },
+                        {
+                          "id": "api-with_appcontext",
+                          "label": "with_appcontext(f)",
+                          "kind": "function",
+                          "description": "Decorator that pushes an app context around a CLI command (`cli.py:380`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-cli-types",
+                      "label": "parameter types",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-CertParamType",
+                          "label": "CertParamType",
+                          "kind": "class",
+                          "description": "Click type for `--cert` values (path or `adhoc`) (`cli.py:780`)."
+                        },
+                        {
+                          "id": "api-SeparatedPathType",
+                          "label": "SeparatedPathType",
+                          "kind": "class",
+                          "description": "Click type for path lists separated by the OS path separator (`cli.py:867`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-cli-commands",
+                      "label": "commands & startup",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-run_command",
+                          "label": "run_command(...)",
+                          "kind": "function",
+                          "description": "Implements `flask run`, including reloader, debugger, and cert options (`cli.py:934`)."
+                        },
+                        {
+                          "id": "api-shell_command",
+                          "label": "shell_command()",
+                          "kind": "function",
+                          "description": "Implements `flask shell` using `make_shell_context` (`cli.py:1000`)."
+                        },
+                        {
+                          "id": "api-routes_command",
+                          "label": "routes_command(sort, all_methods)",
+                          "kind": "function",
+                          "description": "Implements `flask routes` by reading `app.url_map` (`cli.py:1060`)."
+                        },
+                        {
+                          "id": "api-load_dotenv",
+                          "label": "load_dotenv(path=None)",
+                          "kind": "function",
+                          "description": "Loads `.env` / `.flaskenv` files (`cli.py:698`)."
+                        },
+                        {
+                          "id": "api-show_server_banner",
+                          "label": "show_server_banner(debug, app_import_path)",
+                          "kind": "function",
+                          "description": "Prints the startup banner (`cli.py:766`)."
+                        },
+                        {
+                          "id": "api-cli-main",
+                          "label": "main()",
+                          "kind": "function",
+                          "description": "Builds the `FlaskGroup` and invokes it (`cli.py:1121`)."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-testing",
+                  "label": "testing.py",
+                  "kind": "module",
+                  "description": "Test utilities: a Flask-aware environ builder, test client, and CLI runner.",
+                  "children": [
+                    {
+                      "id": "api-EnvironBuilder",
+                      "label": "EnvironBuilder",
+                      "kind": "class",
+                      "description": "Werkzeug environ builder that defaults scheme, host, and root from the app (`testing.py:27`)."
+                    },
+                    {
+                      "id": "api-FlaskClient",
+                      "label": "FlaskClient",
+                      "kind": "class",
+                      "description": "Werkzeug test client with preserved contexts and `session_transaction` (`testing.py:109`)."
+                    },
+                    {
+                      "id": "api-FlaskCliRunner",
+                      "label": "FlaskCliRunner",
+                      "kind": "class",
+                      "description": "Click test runner that injects `ScriptInfo` for the app (`testing.py:265`)."
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-typing",
+                  "label": "typing.py",
+                  "kind": "module",
+                  "description": "Type aliases for response values and callback signatures. No runtime behavior.",
+                  "children": [
+                    {
+                      "id": "grp-typing-response",
+                      "label": "response aliases",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-ResponseValue",
+                          "label": "ResponseValue",
+                          "kind": "type",
+                          "description": "A `Response`, `str`, `bytes`, list, mapping, or iterator of str/bytes (`typing.py:12`)."
+                        },
+                        {
+                          "id": "api-ResponseReturnValue",
+                          "label": "ResponseReturnValue",
+                          "kind": "type",
+                          "description": "`ResponseValue` plus tuple forms with status/headers or a WSGI app (`typing.py:36`)."
+                        },
+                        {
+                          "id": "api-ResponseClass",
+                          "label": "ResponseClass",
+                          "kind": "type",
+                          "description": "Type variable bounded by Werkzeug `Response` (`typing.py:47`)."
+                        },
+                        {
+                          "id": "api-HeadersValue",
+                          "label": "HeadersValue",
+                          "kind": "type",
+                          "description": "Headers object, mapping, or sequence of pairs (`typing.py:29`)."
+                        },
+                        {
+                          "id": "api-HeaderValue",
+                          "label": "HeaderValue",
+                          "kind": "type",
+                          "description": "One header value: str, list, or tuple (`typing.py:26`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-typing-callbacks",
+                      "label": "callback aliases",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-AfterRequestCallable",
+                          "label": "AfterRequestCallable",
+                          "kind": "type",
+                          "description": "Sync or async response-to-response callback (`typing.py:50`)."
+                        },
+                        {
+                          "id": "api-BeforeRequestCallable",
+                          "label": "BeforeRequestCallable",
+                          "kind": "type",
+                          "description": "Sync or async no-arg callback returning a response value or None (`typing.py:55`)."
+                        },
+                        {
+                          "id": "api-BeforeFirstRequestCallable",
+                          "label": "BeforeFirstRequestCallable",
+                          "kind": "type",
+                          "description": "Sync or async no-arg callback (`typing.py:54`)."
+                        },
+                        {
+                          "id": "api-TeardownCallable",
+                          "label": "TeardownCallable",
+                          "kind": "type",
+                          "description": "Sync or async callback receiving an optional exception (`typing.py:60`)."
+                        },
+                        {
+                          "id": "api-ErrorHandlerCallable",
+                          "label": "ErrorHandlerCallable",
+                          "kind": "type",
+                          "description": "Sync or async handler returning a response value (`typing.py:79`)."
+                        },
+                        {
+                          "id": "api-RouteCallable",
+                          "label": "RouteCallable",
+                          "kind": "type",
+                          "description": "Sync or async view callable (`typing.py:84`)."
+                        },
+                        {
+                          "id": "api-TemplateContextProcessorCallable",
+                          "label": "TemplateContextProcessorCallable",
+                          "kind": "type",
+                          "description": "Sync or async callback returning context dict (`typing.py:64`)."
+                        },
+                        {
+                          "id": "api-TemplateFilterCallable",
+                          "label": "TemplateFilterCallable",
+                          "kind": "type",
+                          "description": "Jinja filter callable (`typing.py:67`)."
+                        },
+                        {
+                          "id": "api-TemplateGlobalCallable",
+                          "label": "TemplateGlobalCallable",
+                          "kind": "type",
+                          "description": "Jinja global callable (`typing.py:68`)."
+                        },
+                        {
+                          "id": "api-TemplateTestCallable",
+                          "label": "TemplateTestCallable",
+                          "kind": "type",
+                          "description": "Jinja test callable returning bool (`typing.py:69`)."
+                        },
+                        {
+                          "id": "api-ShellContextProcessorCallable",
+                          "label": "ShellContextProcessorCallable",
+                          "kind": "type",
+                          "description": "Callback returning shell context dict (`typing.py:59`)."
+                        },
+                        {
+                          "id": "api-URLDefaultCallable",
+                          "label": "URLDefaultCallable",
+                          "kind": "type",
+                          "description": "Callback mutating URL values for an endpoint (`typing.py:70`)."
+                        },
+                        {
+                          "id": "api-URLValuePreprocessorCallable",
+                          "label": "URLValuePreprocessorCallable",
+                          "kind": "type",
+                          "description": "Callback mutating endpoint/view args before dispatch (`typing.py:71`)."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "grp-typing-keys",
+                      "label": "scope key",
+                      "kind": "folder",
+                      "children": [
+                        {
+                          "id": "api-AppOrBlueprintKey",
+                          "label": "AppOrBlueprintKey",
+                          "kind": "type",
+                          "description": "`None` for the app, or a blueprint name (`typing.py:49`)."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-debughelpers",
+                  "label": "debughelpers.py",
+                  "kind": "module",
+                  "description": "Debug-mode error messages and template-loading explanations.",
+                  "children": [
+                    {
+                      "id": "api-UnexpectedUnicodeError",
+                      "label": "UnexpectedUnicodeError",
+                      "kind": "class",
+                      "description": "Assertion/Unicode error for unexpected text or binary data (`debughelpers.py:17`)."
+                    },
+                    {
+                      "id": "api-DebugFilesKeyError",
+                      "label": "DebugFilesKeyError",
+                      "kind": "class",
+                      "description": "Explains a missing file when `enctype` was not multipart (`debughelpers.py:23`)."
+                    },
+                    {
+                      "id": "api-FormDataRoutingRedirect",
+                      "label": "FormDataRoutingRedirect",
+                      "kind": "class",
+                      "description": "Warns that a routing redirect would drop a form body (`debughelpers.py:50`)."
+                    },
+                    {
+                      "id": "api-attach_enctype_error_multidict",
+                      "label": "attach_enctype_error_multidict(request)",
+                      "kind": "function",
+                      "description": "Patches `request.files.__getitem__` with a better error (`debughelpers.py:81`)."
+                    },
+                    {
+                      "id": "api-explain_template_loading_attempts",
+                      "label": "explain_template_loading_attempts(...)",
+                      "kind": "function",
+                      "description": "Logs every loader tried for a template (`debughelpers.py:124`)."
+                    }
+                  ]
+                },
+                {
+                  "id": "mod-main",
+                  "label": "__main__.py",
+                  "kind": "module",
+                  "description": "Module entry point: imports and calls `cli.main()`.",
+                  "children": [
+                    {
+                      "id": "api-main",
+                      "label": "main",
+                      "kind": "function",
+                      "description": "Re-export of `flask.cli.main` (`__main__.py:1`)."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "request",
+          "label": "Request lifecycle — calls and imports",
+          "kind": "folder",
+          "description": "One WSGI request traced from `Flask.__call__` through context push, session load, routing, view dispatch, response finalization, and context teardown. Step order is the children order; edges capture calls, emitted signals, and module imports.",
+          "children": [
+            {
+              "id": "req-ingress-wsgi",
+              "label": "1 · WSGI entry & context creation",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "req-wsgi-entry",
+                  "label": "WSGI server calls Flask.__call__",
+                  "kind": "step",
+                  "description": "The WSGI server calls the app object. `Flask.__call__` immediately returns `wsgi_app(environ, start_response)` (`app.py:1618`)."
+                },
+                {
+                  "id": "req-wsgi-app",
+                  "label": "Flask.wsgi_app",
+                  "kind": "step",
+                  "description": "Creates `ctx = self.request_context(environ)`, then in a `try` pushes and dispatches; the `finally` block calls `ctx.pop(error)` (`app.py:1566`)."
+                },
+                {
+                  "id": "req-make-ctx",
+                  "label": "request_context → AppContext.from_environ",
+                  "kind": "step",
+                  "description": "`AppContext.from_environ` constructs `app.request_class(environ)` (a `flask.Request`), assigns `request.json_module = app.json`, and builds the combined app/request context (`ctx.py:339`)."
+                }
+              ]
+            },
+            {
+              "id": "req-ingress-ctx",
+              "label": "2 · Push, session & routing",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "req-push-ctx",
+                  "label": "AppContext.push",
+                  "kind": "step",
+                  "description": "Sets `_cv_app`, emits `appcontext_pushed`, opens the session, then matches the request URL (`ctx.py:416`)."
+                },
+                {
+                  "id": "req-session-open",
+                  "label": "SessionInterface.open_session",
+                  "kind": "step",
+                  "description": "`_get_session` calls `app.session_interface.open_session(app, request)`. The default `SecureCookieSessionInterface` reads the signed cookie and falls back to a `NullSession` (`ctx.py:381`, `sessions.py:323`)."
+                },
+                {
+                  "id": "req-url-match",
+                  "label": "AppContext.match_request",
+                  "kind": "step",
+                  "description": "Calls `url_adapter.match(return_rule=True)` and stores either `request.url_rule` + `request.view_args` or `request.routing_exception` (`ctx.py:405`)."
+                }
+              ]
+            },
+            {
+              "id": "req-handling",
+              "label": "3 · Preprocess, dispatch & errors",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "req-full-dispatch",
+                  "label": "Flask.full_dispatch_request",
+                  "kind": "step",
+                  "description": "Marks `_got_first_request`, emits `request_started`, runs preprocessing, dispatches, catches exceptions with `handle_user_exception`, and always finalizes (`app.py:992`)."
+                },
+                {
+                  "id": "req-preprocess",
+                  "label": "Flask.preprocess_request",
+                  "kind": "step",
+                  "description": "Runs `url_value_preprocessors` for the app and current blueprints, then `before_request_funcs`; a non-None return becomes the response (`app.py:1366`)."
+                },
+                {
+                  "id": "req-dispatch",
+                  "label": "Flask.dispatch_request",
+                  "kind": "step",
+                  "description": "Raises `request.routing_exception`, answers automatic OPTIONS, or calls `ensure_sync(view_functions[rule.endpoint])(**view_args)` (`app.py:966`)."
+                },
+                {
+                  "id": "req-view",
+                  "label": "User view function",
+                  "kind": "step",
+                  "description": "Application code runs inside the active request context. It may read `request`, `session`, and `g`, render a template, or return a JSON response.",
+                  "children": [
+                    {
+                      "id": "req-view-render",
+                      "label": "render_template",
+                      "kind": "step",
+                      "description": "`render_template` selects a Jinja template, calls `update_template_context`, emits `before_render_template`, renders, then emits `template_rendered` (`templating.py:136`)."
+                    },
+                    {
+                      "id": "req-view-json",
+                      "label": "jsonify / dict return",
+                      "kind": "step",
+                      "description": "`jsonify` calls `current_app.json.response(...)`; returning a dict or list from the view reaches the same provider through `make_response` (`json/__init__.py:138`)."
+                    }
+                  ]
+                },
+                {
+                  "id": "req-errors",
+                  "label": "Error handling",
+                  "kind": "step",
+                  "description": "`handle_user_exception` sends HTTP exceptions to `handle_http_exception`; otherwise it looks up a handler via `_find_error_handler`. If none exists, `handle_exception` emits `got_request_exception` and builds a 500 (`app.py:865`, `app.py:897`, `sansio/app.py:869`)."
+                }
+              ]
+            },
+            {
+              "id": "req-egress",
+              "label": "4 · Response & finalization",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "req-finalize",
+                  "label": "Flask.finalize_request",
+                  "kind": "step",
+                  "description": "Converts the view return value with `make_response`, runs `process_response`, and emits `request_finished` (`app.py:1021`)."
+                },
+                {
+                  "id": "req-make-response",
+                  "label": "Flask.make_response",
+                  "kind": "step",
+                  "description": "Builds a `flask.Response` from str/bytes/iterators, delegates dict/list to `app.json.response`, and coerces other Werkzeug responses or WSGI callables (`app.py:1224`)."
+                },
+                {
+                  "id": "req-process-response",
+                  "label": "Flask.process_response",
+                  "kind": "step",
+                  "description": "Runs `after_this_request` callbacks, blueprint/app `after_request` hooks in reverse order, and calls `session_interface.save_session` (`app.py:1394`)."
+                },
+                {
+                  "id": "req-json-response",
+                  "label": "JSONProvider.response",
+                  "kind": "step",
+                  "description": "`DefaultJSONProvider.response` serializes the object, pretty-prints in debug mode, and returns `app.response_class(..., mimetype='application/json')` (`json/provider.py:189`)."
+                },
+                {
+                  "id": "req-return-response",
+                  "label": "Response(environ, start_response)",
+                  "kind": "step",
+                  "description": "`wsgi_app` returns `response(environ, start_response)` to the server; the `finally` block then pops the context (`app.py:1604`)."
+                }
+              ]
+            },
+            {
+              "id": "req-teardown",
+              "label": "5 · Context teardown",
+              "kind": "folder",
+              "children": [
+                {
+                  "id": "req-pop-ctx",
+                  "label": "AppContext.pop",
+                  "kind": "step",
+                  "description": "Runs request teardown, closes the request, runs app-context teardown, resets `_cv_app`, and emits `appcontext_popped` (`ctx.py:446`)."
+                },
+                {
+                  "id": "req-teardown-request",
+                  "label": "Flask.do_teardown_request",
+                  "kind": "step",
+                  "description": "Calls blueprint/app `teardown_request` functions in reverse order and emits `request_tearing_down` (`app.py:1420`)."
+                },
+                {
+                  "id": "req-teardown-app",
+                  "label": "Flask.do_teardown_appcontext",
+                  "kind": "step",
+                  "description": "Calls `teardown_appcontext` functions in reverse order and emits `appcontext_tearing_down` (`app.py:1453`)."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "source": "mod-app", "target": "mod-ctx", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-sessions", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-signals", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-templating", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-wrappers", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-sansio-app", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-cli", "kind": "imports" },
+    { "source": "mod-app", "target": "mod-typing", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-config", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-ctx", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-json-provider", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-logging", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-templating", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-sansio-scaffold", "kind": "imports" },
+    { "source": "mod-sansio-app", "target": "mod-typing", "kind": "imports" },
+    { "source": "mod-sansio-scaffold", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-sansio-scaffold", "target": "mod-templating", "kind": "imports" },
+    { "source": "mod-sansio-scaffold", "target": "mod-typing", "kind": "imports" },
+    { "source": "mod-sansio-blueprints", "target": "mod-sansio-scaffold", "kind": "imports" },
+    { "source": "mod-sansio-blueprints", "target": "mod-typing", "kind": "imports" },
+    { "source": "mod-blueprints", "target": "mod-cli", "kind": "imports" },
+    { "source": "mod-blueprints", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-blueprints", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-blueprints", "target": "mod-sansio-blueprints", "kind": "imports" },
+    { "source": "mod-blueprints", "target": "mod-sansio-scaffold", "kind": "imports" },
+    { "source": "mod-ctx", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-ctx", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-ctx", "target": "mod-signals", "kind": "imports" },
+    { "source": "mod-ctx", "target": "mod-typing", "kind": "imports" },
+    { "source": "mod-globals", "target": "mod-app", "kind": "imports" },
+    { "source": "mod-globals", "target": "mod-ctx", "kind": "imports" },
+    { "source": "mod-globals", "target": "mod-sessions", "kind": "imports" },
+    { "source": "mod-globals", "target": "mod-wrappers", "kind": "imports" },
+    { "source": "mod-wrappers", "target": "mod-json", "kind": "imports" },
+    { "source": "mod-wrappers", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-wrappers", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-logging", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-helpers", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-helpers", "target": "mod-signals", "kind": "imports" },
+    { "source": "mod-templating", "target": "mod-ctx", "kind": "imports" },
+    { "source": "mod-templating", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-templating", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-templating", "target": "mod-signals", "kind": "imports" },
+    { "source": "mod-views", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-views", "target": "mod-typing", "kind": "imports" },
+    { "source": "mod-config", "target": "mod-sansio-app", "kind": "imports" },
+    { "source": "mod-sessions", "target": "mod-json-tag", "kind": "imports" },
+    { "source": "mod-json", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-json", "target": "mod-json-provider", "kind": "imports" },
+    { "source": "mod-json-tag", "target": "mod-json", "kind": "imports" },
+    { "source": "mod-json-provider", "target": "mod-sansio-app", "kind": "imports" },
+    { "source": "mod-cli", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-cli", "target": "mod-helpers", "kind": "imports" },
+    { "source": "mod-cli", "target": "mod-app", "kind": "imports" },
+    { "source": "mod-testing", "target": "mod-cli", "kind": "imports" },
+    { "source": "mod-testing", "target": "mod-sessions", "kind": "imports" },
+    { "source": "mod-testing", "target": "mod-app", "kind": "imports" },
+    { "source": "mod-debughelpers", "target": "mod-blueprints", "kind": "imports" },
+    { "source": "mod-debughelpers", "target": "mod-globals", "kind": "imports" },
+    { "source": "mod-debughelpers", "target": "mod-sansio-app", "kind": "imports" },
+    { "source": "mod-debughelpers", "target": "mod-wrappers", "kind": "imports" },
+    { "source": "mod-main", "target": "mod-cli", "kind": "imports" },
+
+    { "source": "req-wsgi-entry", "target": "req-wsgi-app", "kind": "calls" },
+    { "source": "req-wsgi-app", "target": "req-make-ctx", "kind": "calls" },
+    { "source": "req-wsgi-app", "target": "req-push-ctx", "kind": "calls" },
+    { "source": "req-make-ctx", "target": "req-push-ctx", "kind": "then" },
+    { "source": "req-push-ctx", "target": "req-session-open", "kind": "calls" },
+    { "source": "req-push-ctx", "target": "req-url-match", "kind": "calls" },
+    { "source": "req-session-open", "target": "req-url-match", "kind": "then" },
+    { "source": "req-wsgi-app", "target": "req-full-dispatch", "kind": "calls" },
+    { "source": "req-full-dispatch", "target": "req-preprocess", "kind": "calls" },
+    { "source": "req-preprocess", "target": "req-dispatch", "kind": "then" },
+    { "source": "req-full-dispatch", "target": "req-dispatch", "kind": "calls" },
+    { "source": "req-dispatch", "target": "req-view", "kind": "calls" },
+    { "source": "req-view", "target": "req-view-render", "kind": "calls" },
+    { "source": "req-view", "target": "req-view-json", "kind": "calls" },
+    { "source": "req-full-dispatch", "target": "req-errors", "kind": "calls" },
+    { "source": "req-dispatch", "target": "req-errors", "kind": "calls" },
+    { "source": "req-errors", "target": "req-finalize", "kind": "then" },
+    { "source": "req-full-dispatch", "target": "req-finalize", "kind": "calls" },
+    { "source": "req-finalize", "target": "req-make-response", "kind": "calls" },
+    { "source": "req-finalize", "target": "req-process-response", "kind": "calls" },
+    { "source": "req-make-response", "target": "req-json-response", "kind": "calls" },
+    { "source": "req-view-json", "target": "req-json-response", "kind": "calls" },
+    { "source": "req-finalize", "target": "req-return-response", "kind": "then" },
+    { "source": "req-return-response", "target": "req-pop-ctx", "kind": "then" },
+    { "source": "req-pop-ctx", "target": "req-teardown-request", "kind": "calls" },
+    { "source": "req-pop-ctx", "target": "req-teardown-app", "kind": "calls" },
+    { "source": "req-teardown-request", "target": "req-teardown-app", "kind": "then" },
+
+    { "source": "req-push-ctx", "target": "api-appcontext_pushed", "kind": "emits" },
+    { "source": "req-full-dispatch", "target": "api-request_started", "kind": "emits" },
+    { "source": "req-finalize", "target": "api-request_finished", "kind": "emits" },
+    { "source": "req-errors", "target": "api-got_request_exception", "kind": "emits" },
+    { "source": "req-teardown-request", "target": "api-request_tearing_down", "kind": "emits" },
+    { "source": "req-teardown-app", "target": "api-appcontext_tearing_down", "kind": "emits" },
+    { "source": "req-pop-ctx", "target": "api-appcontext_popped", "kind": "emits" },
+    { "source": "req-view-render", "target": "api-before_render_template", "kind": "emits" },
+    { "source": "req-view-render", "target": "api-template_rendered", "kind": "emits" },
+
+    { "source": "req-wsgi-entry", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-wsgi-app", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-make-ctx", "target": "api-AppContext", "kind": "uses" },
+    { "source": "req-push-ctx", "target": "api-AppContext", "kind": "uses" },
+    { "source": "req-session-open", "target": "api-SessionInterface", "kind": "uses" },
+    { "source": "req-session-open", "target": "api-SecureCookieSessionInterface", "kind": "uses" },
+    { "source": "req-url-match", "target": "api-AppContext", "kind": "uses" },
+    { "source": "req-full-dispatch", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-preprocess", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-dispatch", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-errors", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-finalize", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-make-response", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-process-response", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-json-response", "target": "api-DefaultJSONProvider", "kind": "uses" },
+    { "source": "req-pop-ctx", "target": "api-AppContext", "kind": "uses" },
+    { "source": "req-teardown-request", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-teardown-app", "target": "api-Flask", "kind": "uses" },
+    { "source": "req-view-render", "target": "api-render_template", "kind": "uses" },
+    { "source": "req-view-json", "target": "api-jsonify", "kind": "uses" }
+  ]
+}

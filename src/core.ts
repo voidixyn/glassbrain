@@ -5,7 +5,9 @@
  */
 export * from './model';
 export * from './profile';
+export * from './layers';
 export * from './view';
+export * from './subgraph';
 export * from './elements';
 export * from './style';
 export * from './diff';
@@ -13,3 +15,5 @@ export * from './edit';
 export * from './strings';
 export { DEFAULT_ANIMATE, type AnimateSpec, type TransitionReport } from './animate';
 export { DEFAULT_DIFF_LAYOUT, type DiffLayoutSpec, type DiffLayoutResult } from './layout/diff-layout';
+
+export { kindDistribution, kindHeading, kindSummary, type KindDistribution } from './diagnostics/kinds';

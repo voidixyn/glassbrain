@@ -87,7 +87,7 @@
  */
 import { DIFF_FLAG, STEP_FLAG, type ChangeKind, type GraphDelta } from './diff';
 import { nodeClasses, VIRTUAL_ROOT } from './elements';
-import type { GraphModel, GraphNode } from './model';
+import type { GraphModel } from './model';
 import type { GraphProfile } from './profile';
 import type { Positions } from './layout/planes';
 
@@ -118,9 +118,6 @@ export interface AnimateSpec {
   /** Sprout overshoot (the easeOutBack coefficient). 0 = no bounce, reduces to easeOutCubic. Default 0.6:
    *  about 1.3% past the mark. **The point is "it came alive", not a spring.** */
   bounce?: number;
-  /** Above this many union elements, land directly without playing: during motion every frame redraws the whole layer,
-   *  and on large graphs it only shows a dropped-frame smear; better clean and quick. Default 3000. */
-  maxNodes?: number;
 }
 
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -142,7 +139,7 @@ export const easeOutBack = (s: number) => (t: number) => {
 export const easeDrift = (t: number) => 0.2 * (1 - Math.pow(1 - t, 3)) + 0.8 * t;
 
 export const DEFAULT_ANIMATE: Required<AnimateSpec> = {
-  duration: 1800, easing: easeInOutCubic, drift: 0.08, bounce: 0.6, maxNodes: 3000,
+  duration: 1800, easing: easeInOutCubic, drift: 0.08, bounce: 0.6,
 };
 
 export function resolveSpec(a: boolean | AnimateSpec | undefined): Required<AnimateSpec> | null {
@@ -766,11 +763,8 @@ export function planTransition(
 /**
  * Look channel: **the same node looks different in two versions**.
  *
- * The typical case is "a placeholder got filled": the `unfilled` flag drops and grey dashes become solid color. Note this is not
- * `changed`: `changed` compares data, while the skin is computed from kind/flags/whether it is a container,
- * and either can happen alone (that flag often depends on whether **other** nodes exist, with not one character of
- * its own data changed). So this does not look at change categories, only at skins: **for every matched node, compute classes for the previous
- * and this version; if they differ, it is a reskin.**
+ * Compare kind, container status and explicit profile classes for every matched node.
+ * A node can gain a child while its own data stays the same.
  *
  * @param delta  the diff of the two versions; only its `resolved` is used (old id → identity in the union)
  * @param prev   the previous model
@@ -787,16 +781,12 @@ export function planSkins(
     return s;
   };
   const [pKids, nKids] = [kids(prev), kids(next)];
-  // The previous version may itself be a union (switching from compare back to browse), carrying gb-* marks. Those are the diff
-  // channel, not skin; mixing them in would describe "the previous look" as "the previous version was marked".
-  const skin = (n: GraphNode) => (n.flags?.some((f) => f.startsWith('gb-'))
-    ? { ...n, flags: n.flags.filter((f) => !f.startsWith('gb-')) } : n);
   const out: SkinChange[] = [];
   for (const [oldId, unionId] of delta.resolved) {
     const a = prev.index.get(oldId), b = next.index.get(unionId);
     if (!a || !b) continue;
-    const past = nodeClasses(skin(a), profile, { container: pKids.has(oldId) });
-    const now = nodeClasses(skin(b), profile, { container: nKids.has(unionId) });
+    const past = nodeClasses(a, profile, { container: pKids.has(oldId) });
+    const now = nodeClasses(b, profile, { container: nKids.has(unionId) });
     if (past !== now) out.push({ id: unionId, past, now });
   }
   return out;

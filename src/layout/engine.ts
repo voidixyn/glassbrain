@@ -19,6 +19,7 @@ import type { Plate, Positions } from './planes';
 import type { LayoutJobResult, LayoutRunnerPool } from './run-job';
 import type { LayoutName } from './presets';
 import type { CyElement } from '../elements';
+import { orderSeed, readOrder } from './order';
 
 export interface LayoutRequest {
   elements: CyElement[];
@@ -47,7 +48,8 @@ export interface LayoutRequest {
    *
    * The cost is that layout becomes **path dependent**: going step1 → step2 and step4 → step2, the same data
    * gets two different layouts. That is a real cost, but within one session layout is stable (see lastByNs),
-   * and results go into the cache, so the same structure hits it the second time and never drifts; for a different one press "Relayout", which deliberately takes no seed.
+   * and results go into the cache, so the same structure hits it the second time and never drifts. "Relayout" discards
+   * this continuation seed and rebuilds the forest's sector seed (ordered siblings keep their order).
    *
    * **All three places need it; miss one and the seed is wasted:**
    *   ① inside components: member coordinates as the force start
@@ -57,6 +59,7 @@ export interface LayoutRequest {
    */
   seed?: Positions;
   onProgress?: (done: number, total: number) => void;
+  /** Bypass cached coordinates and rebuild the sector seed, ignoring continuation coordinates. */
   force?: boolean;
   /** Cache partition: the same structure stores each solving mode separately (`layoutMode` fresh / continue).
    *  Without it, after one pass with continue, switching back to fresh would still show the continue result: "a free solve by content,
@@ -71,7 +74,7 @@ export interface LayoutRequest {
  * (fcose moves the same with 1 and 1200). Details at the top of layout/relax.ts. */
 
 /** The solve gives **flat** coordinates: in a multi-layer graph attached layers sit right above their associated centroid (`placeAttached`),
- *  and raising to 2.5D is an affine map the canvas computes with `projectPlanes(…, t)`: flat view and layering share this one solve. */
+ *  and the canvas prepares raised floors from these same flat coordinates and the measured node sizes. */
 export interface LayoutResult {
   positions: Positions;
   /** Where these coordinates came from: `memo` is the one on screen; `cache` is this structure's last result in the local cache (localStorage);
@@ -81,8 +84,8 @@ export interface LayoutResult {
 
 /* ── Content hash + localStorage cache ─────────────────────────────────────── */
 
-// v3: attached layers no longer have two placements ("outer ring / right above"); outer ring entries in old caches are void.
-const CACHE_PREFIX = 'gb:pos:v3:';
+// v8: fresh sector radii use subtree area and local sibling count.
+const CACHE_PREFIX = 'gb:pos:v8:';
 // Layers / planes / folding / layout multiply into a big key space; keep too few and it thrashes.
 const CACHE_KEEP = 16;
 
@@ -96,7 +99,7 @@ const CACHE_KEEP = 16;
  * changed, yet the graph did a somersault".
  *
  * Narrowing to "structure + size" helped for a while, but **size should not be identity either**. Measured once: a step that only filled in placeholder
- * content (the `unfilled` flag dropped), with not a character of structure or labels changed, still changed the **skin** of 79 nodes
+ * content, with not a character of structure or labels changed, still changed the **skin** of 79 nodes
  * → measured sizes changed → the hash changed → the cache returned **another free solve** under **another key**
  * → the whole graph moved (measured median 1246, while the reading said "layout 0 ms": it did not re-solve at all, it just
  * swapped in other coordinates).
@@ -117,7 +120,9 @@ function shapeHash(elements: CyElement[], salt: string): string {
       if (el.data._force === false) continue;      // render only, no force → does not affect coordinates
       parts.push(`E ${el.data.source}>${el.data.target}`);
     } else {
-      parts.push(`N ${el.data.id}|${el.data.parent ?? ''}|${el.data._struct === false ? 'a' : 's'}`);
+      // `order` changes where a node sits, so it belongs to the input's identity (otherwise a renumbering would be served
+      // the old coordinates from the cache and the reading would be a lie).
+      parts.push(`N ${el.data.id}|${el.data.parent ?? ''}|${el.data.order ?? ''}|${el.data._struct === false ? 'a' : 's'}`);
     }
   }
   parts.sort();
@@ -248,6 +253,24 @@ async function runDivide(req: LayoutRequest, aborted: () => boolean): Promise<Po
     const rootDims = req.elements.some((e) => e.data.id === VIRTUAL_ROOT && !e.data.source) && req.dims[VIRTUAL_ROOT]
       ? req.dims[VIRTUAL_ROOT] : undefined;
     const coarseEls = buildCoarseElements(comps, compOf, req.elements, (k) => byKey.get(k)!.bbox, rootDims);
+    /* The coarse pass is a layout too: without a start it randomizes and moves whole components, which is exactly what
+     * "the same graph laid out again" was. Give every super node the centroid of its members' seed. */
+    if (req.seed) {
+      const seed = req.seed;
+      const compByKey = new Map(comps.map((c) => [c.key, c]));
+      const mid = (pts: { x: number; y: number }[]) => pts.length
+        ? { x: pts.reduce((s, q) => s + q.x, 0) / pts.length, y: pts.reduce((s, q) => s + q.y, 0) / pts.length }
+        : undefined;
+      for (const el of coarseEls) {
+        if (el.data.source) continue;
+        const key = el.data.id as string;
+        const pts = key === VIRTUAL_ROOT
+          ? Object.values(seed)
+          : (compByKey.get(key)?.nodes ?? []).map((n) => seed[n.data.id as string]).filter(Boolean);
+        const p = mid(pts);
+        if (p) (el as any).position = p;
+      }
+    }
     const avgSize = comps.reduce((s, c) => { const b = byKey.get(c.key)!.bbox; return s + (b.w + b.h) / 2; }, 0) / comps.length;
     const coarse = await runners[0].run({
       jobId: -1, elements: coarseEls, layoutName: req.layoutName,
@@ -339,11 +362,7 @@ async function runWhole(req: LayoutRequest, aborted: () => boolean): Promise<Pos
   for (const el of req.elements) {
     if (el.data.source) { if (el.data._force !== false) edges.push({ data: el.data, classes: el.classes }); }
     else {
-      const d = req.dims[el.data.id as string];
-      nodes.push({
-        data: { ...el.data, detail: undefined, ...(d ? { _w: d.w, _h: d.h } : {}) },
-        classes: el.classes,
-      });
+      nodes.push(toJobNode(el, req.dims, req.seed));
     }
   }
   const [runner] = req.pool(1);
@@ -361,12 +380,9 @@ async function runWhole(req: LayoutRequest, aborted: () => boolean): Promise<Pos
 /**
  * **The same layout input is solved once.**
  *
- * Force layouts have no reproducible fixed point: the same input solved twice gives two different arrangements, and quite different
- * (measured: the same 191 nodes, same parents and force edges, one re-solve moved a median of 512). So
- * "the data did not change, yet the graph moved a lot again" was inevitable, and a bigger iteration budget only makes it worse, drifting further.
- *
- * So the criterion is not "has it converged enough" but **do not re-solve at all**: remember which input produced the result
- * last actually delivered, and if the input is unchanged hand that back as is.
+ * Ordinary requests reuse the last result for unchanged input. A forced request explicitly bypasses reuse and
+ * rebuilds the sector seed: numbered siblings keep their sector rank, unnumbered siblings shuffle; both sample inside their sectors.
+ * Continuing from an already relaxed result is reserved for data changes, not repeated Re-layout presses.
  *
  * The difference from the localStorage cache matters: that one is cross-session and context-free, and its entry
  * may have been solved in a completely different context; using it in place of what is on screen is a teleport. This one
@@ -392,7 +408,7 @@ export function computeLayout(req: LayoutRequest): Promise<LayoutResult> {
 
   /* **Cache before seed.** The cache holds "the latest result for this structure and solving mode (variant) on this machine",
    * including relayouts the user pressed. So the same structure coming a second time is the same graph whichever version it came from: the seed only decides
-   * **the first time**, it does not drift a bit with every pass. For a different one, `force`. */
+   * **the first time**, it does not drift a bit with every pass. To rebuild from sectors, use `force`. */
   if (!req.force) {
     const hit = cacheGet(hash);
     if (hit) { lastByNs.set(ns, { hash, pos: hit }); return Promise.resolve(finish('cache')(hit)); }
@@ -402,9 +418,18 @@ export function computeLayout(req: LayoutRequest): Promise<LayoutResult> {
   const current = inflight.get(owner);
   if (current) current.superseded = true;
 
+  /* Every fresh solve uses inherited sectors with angular sampling, including unordered forests. Force means rebuild that seed, never
+   * continue relaxing the last result. Ordinary data changes may continue from known coordinates; new nodes
+   * receive sector positions too, so the solver never falls back to a free random start. */
+  const order = readOrder(req.elements);
+  const known = req.force ? undefined : req.seed;
+  const complete = order && known && [...order.nodeIds].every(id => known[id]);
+  const seed = complete ? known : { ...(order ? orderSeed(req.elements, order, req.dims) : {}), ...known };
+  const job = { ...req, seed };
+
   const run: Run = { hash, superseded: false, promise: null as unknown as Promise<Positions> };
   const runner = mode === 'whole' ? runWhole : runDivide;
-  run.promise = runner(req, () => run.superseded)
+  run.promise = runner(job, () => run.superseded)
     .then((pos) => {
       if (!run.stale) { cachePut(hash, pos); lastByNs.set(ns, { hash, pos }); }
       return pos;

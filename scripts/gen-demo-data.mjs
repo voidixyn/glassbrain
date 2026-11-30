@@ -5,6 +5,7 @@
  * Directory ⊃ file ⊃ exported symbol, edges are import / uses, all read from the source: deep nesting, dense directed edges.
  * The other demo datasets were made by agents; each one's RUN.md says how.
  */
+import { buildModel, toPhysical } from '../dist/core.js'; // npm run build first
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,7 @@ const out = path.join(root, 'data/demo');
 const write = (rel, obj) => {
   const f = path.join(out, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
+  if (Array.isArray(obj?.nodes)) obj = { ...obj, ...toPhysical(buildModel(obj.nodes.map(n => ({...n, data:n})), obj.edges ?? [])) };
   fs.writeFileSync(f, JSON.stringify(obj, null, 1) + '\n');
 };
 
@@ -28,7 +30,7 @@ const write = (rel, obj) => {
 /* The shipped versions come from two revisions that predate the public history. To regenerate from revisions
  * of your checkout: GLASSBRAIN_REVS=<old>,<new> node scripts/gen-demo-data.mjs */
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
-const [oldRev, newRev] = (process.env.GLASSBRAIN_REVS ?? '9b4244e,7b35ee4').split(',');
+const [oldRev, newRev] = (process.env.GLASSBRAIN_REVS ?? 'aab9203,6fbce6a').split(',');
 const REVS = [['1-early', oldRev], ['2-later', newRev]];
 const haveRevs = REVS.every(([, rev]) => { try { execFileSync('git', ['cat-file', '-e', `${rev}^{commit}`], { cwd: root, stdio: 'ignore' }); return true; } catch { return false; } });
 
@@ -106,13 +108,15 @@ write('glassbrain-src/_profile.json', {
   style: [{ selector: 'edge.uses-type', style: { 'line-style': 'dashed' } }],
   kindLabels: { file: 'File', component: 'Component', function: 'Function', class: 'Class', type: 'Type', value: 'Constant',
     imports: 'imports', 're-exports': 're-exports', uses: 'uses', 'uses-type': 'uses type' },
-  demo: { order: 9, description: { en: 'This library’s own source at two pre-release snapshots', zh: '这个库自己的源码，发布前的两个快照' } },
+  demo: { order: 9, description: { en: 'The library source at 0.1.4 and 0.2.0-alpha.14', zh: '这个库在 0.1.4 和 0.2.0-alpha.14 的源码' },
+    command: 'npx glassbrain view data/demo/glassbrain-src', view: { labelSpacing: 12, semanticOpacity: 0.34 } },
   detail: { line: [{ key: 'path', label: 'PATH' }, { key: 'line', label: 'LINE' }, { key: 'lines', label: 'LINES' }] },
 });
 
 /* diffable: the two versions form a group. Other groups stay as they are. */
 const dfile = path.join(out, 'diffable.json');
-const diffable = JSON.parse(fs.readFileSync(dfile, 'utf8')).filter((g) => !g.some((v) => v.startsWith('glassbrain-src/')));
-diffable.push(REVS.map(([v]) => `glassbrain-src/${v}`));
+const diffable = JSON.parse(fs.readFileSync(dfile, 'utf8'));
+const at = diffable.findIndex(g => g.some(v => v.startsWith('glassbrain-src/')));
+diffable[at < 0 ? diffable.length : at] = REVS.map(([v]) => `glassbrain-src/${v}`);
 fs.writeFileSync(dfile, `[\n${diffable.map((g) => `  ${JSON.stringify(g).replace(/","/g, '", "')}`).join(',\n')}\n]\n`);
 console.log('ok');

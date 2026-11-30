@@ -2,62 +2,61 @@
 /**
  * glassbrain · GraphCanvas — the one graph canvas component
  *
- * One rule holds the whole interaction model together: **there is only one graph; the view only decides what is visible.**
+ * Scopes project immutable versions before they enter the same canvas pipeline.
  *
- *   source (subgraph) / focus      → only toggles display: no rebuild, no relayout, no flicker
- *   which layer / stack as 2.5D    → one affine map over the same coordinates, animated
+ *   node subtree / source files    → local layout, pass animation and comparison
+ *   which layer / stack as 2.5D    → interpolate from the flat layout to the fitted floors
  *   search                         → visibility unchanged; dims the rest and flies there
  *
  * Coordinates are computed outside the canvas by glassbrain/layout and poured in (preset). Two wins:
- * ① 2.5D layering is just one affine map before pouring, no other renderer needed; ② layout can run
+ * ① 2.5D layering is projected before pouring, no other renderer needed; ② layout can run
  * in a worker, so the page does not freeze while a large graph is laid out.
  *
  * All domain knowledge comes from the profile; this component knows no business concept at all.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { indexModel, originsOf, type GraphModel } from '../model';
-import { defaultProfile, validateModel, type GraphIssue, type GraphProfile } from '../profile';
+import { indexModel, type GraphModel } from '../model';
+import { defaultProfile, validateModelBySource, type GraphChecks, type GraphIssue, type GraphProfile } from '../profile';
 import { buildElements, VIRTUAL_ROOT, type BuiltElements, type CyElement } from '../elements';
-import { FULL_VIEW, isFiltering, isNarrowing, originView, planeView, resolveView, searchNodes, type GraphView } from '../view';
+import { FULL_VIEW, isFiltering, planeView, resolveView, searchNodes, type GraphView } from '../view';
 import { chromeStyle, DIFF_INK, GK_CSS, graphStyle, LABEL_MAX_EM, LIGHT_THEME, mixHex, nodeWeight, plateColors, type GraphTheme } from '../style';
-import { installPainter, type Painter } from '../paint';
+import { edgeKindHidden, installPainter, type Painter } from '../paint';
 import { computeLayout, type Plate, type Positions } from '../layout/engine';
-import { projectPlanes } from '../layout/planes';
+import { flowTree, flowElements, include, includeFlowAt, type Bounds } from '../layout/flow';
+import { placeFlow, installFlowFrames } from './flow-frames';
+import { preparePlanes } from '../layout/planes';
 import { inlinePool } from '../layout/inline-pool';
 import type { LayoutRunnerPool } from '../layout/run-job';
 import { anchorOf, diffSkinStyle, edgeFade, edgeTraffic, FADE_BASE, FADE_NAMES, planSkins,
   planTransition, resolveSpec, sampleSkinStyle, sampleTransition, SKIN_SIZE_PROPS, type EndState, type FadeName,
   type SkinChange, type StyleMap, type StyleTween, type AnimateSpec, type TransitionReport } from '../animate';
-import { diffModels, stepUnion, unionSides, STEP_FLAG, type ChangeKind, type GraphDelta } from '../diff';
-import { diffPositions, solveDiffLayout, type DiffLayoutSpec, type DiffSolve } from '../layout/diff-layout';
+import { diffModels, edgeKey, stepUnion, unionSides, STEP_FLAG, type ChangeKind, type DiffOptions, type GraphDelta } from '../diff';
+import { solveDiffLayout, type DiffLayoutSpec, type DiffSolve } from '../layout/diff-layout';
 import { relaxNodes, relaxOverlaps } from '../layout/relax';
 import { idPhase, labelBox, planLabels, type LabelInput, type LabelSide } from '../layout/readability';
 import type { GraphNode } from '../model';
-import Toolbar, { ALL_CONTROLS, ZoomDock, type ControlId, type SearchResult } from './Toolbar';
-import { installGraphInput } from './input';
-import { easeInOut, lerpRect, toRect, toView, zoomPath, type Viewport } from './camera';
-import DetailPanel, { type SelectedNode } from './DetailPanel';
+import { projectLayers } from '../subgraph';
+import { useSubgraph } from './useSubgraph';
+import Toolbar, { ZoomDock, type ControlId, type SearchResult } from './Toolbar';
+import { installSelectionHalo } from './selection';
+import { ZoomBoundary } from './ZoomBoundary';
+import { installGraphInput, type PreviewTarget } from './input';
+import { easeInOut, frameTranslation, inspectionViewport, lerpRect, readViewport, toRect, toView, zoomPath, type Viewport } from './camera';
+import { Drawer } from './Drawer';
+import { ObjectDetails, inspect, type SelectedNode } from './DetailPanel';
+import type { InspectTarget } from './Inspector';
 import EditPanel, { type EditTarget, type RenderEditor } from './EditPanel';
+import { EdgeMarks, edgeMarksFor } from './EdgeMark';
 import Legend, { applyLook, type GraphLook } from './Legend';
 import { StringsContext } from './i18n';
-import { checkEdit, type EditOp } from '../edit';
+import { type EditError, checkEdit, sameEdge, type EditOp } from '../edit';
 import { EN, type GraphStrings } from '../strings';
 import DiffOverlay, { edgePath, type DiffGeometry, type NodeBox } from './DiffOverlay';
 
-/** Above this many nodes a subview is not tightened locally: it is already a "large view", global
- *  coordinates suit it, and another layout run is only waiting for nothing. */
-const TIGHTEN_MAX = 400;
-/** Roughly how wide one node is: used to estimate the target size when a subgraph is compressed to its proper density. */
-const NODE_PITCH = 150;
-/** How large a subgraph may be and still keep the global coordinates. In a small view positional
- *  continuity is visible and useful; beyond that it only hurts: a few hundred nodes cut out of three
- *  thousand sit across large hidden gaps, and holding their relative positions gives two blobs and a long
- *  line. Relaying out a large subgraph reads more like "the graph of this module". */
-const SEED_MAX = 60;
+
 /** How long raising / flattening layers, or switching between single layers, takes. It is an action (not data changing), so it is shorter than a data switch. */
 const PLANE_MS = 720;
-/** Search fly-to: the landing size (a leaf drawn at this many times the base size, so its label fits), and the distance-to-duration factor with its bounds. */
-const FLY_ZOOM = 1;
+/** Travel distance sets the flight duration within these bounds. */
 const FLY_MS_PER_S = 380;
 const FLY_MS = { min: 280, max: 1100 };
 /** At most this many entries in the search dropdown. */
@@ -65,13 +64,19 @@ const SEARCH_LIST = 8;
 /** Framing padding (screen px) and the maximum zoom when framing. */
 const FIT_PAD = 56;
 const FIT_MAX_ZOOM = 1.5;
-const planeKey = (v: GraphView) => `${v.planes ? 1 : 0}|${(v.layers ?? []).join(',')}`;
+/** The scene extends behind the side drawer; camera targets use the exposed part of each pane. */
+function cameraWidth(cy: any): number {
+  const el: HTMLElement = cy.container();
+  const stage = el.closest('.gb-stage')!;
+  return Math.max(0, Math.min(el.clientWidth, stage.getBoundingClientRect().right - el.getBoundingClientRect().left));
+}
+const planeKey = (v: GraphView | null) => v ? JSON.stringify([!!v.planes, v.layers ?? null]) : '';
 /** The view axes that decide what is visible. Only a change here reframes: typing a search should not make the camera jump. */
 /** Layer plates with each layer's current brightness: unselected layers have no plate, and a plate fades with its layer. */
 const litPlates = (plates: Plate[], alphaOf: (layer: string) => number): Plate[] =>
   plates.map((p) => ({ ...p, alpha: alphaOf(p.layer) })).filter((p) => p.alpha > 0.001);
 const shownIn = (v: GraphView) => (layer: string) => (!v.layers || v.layers.includes(layer) ? 1 : 0);
-const sightKey = (v: GraphView) => `${planeKey(v)}|${(v.origins ?? []).join(',')}`;
+
 
 /* ── Label channel ──────────────────────────────────────────────────────
  * The verdict (who shows, on which side) comes from layout/readability.ts: share + focus distance → score → greedy
@@ -94,6 +99,7 @@ const labelFontOf = (leaves: number) => LABEL_FONT.min + (LABEL_FONT.max - LABEL
 const labelCss = (px: number, bold = false) => `${bold ? 600 : 400} ${px}px ui-sans-serif, system-ui, sans-serif`;
 /** Default minimum gap between labels (screen px); the `labelSpacing` prop overrides it. */
 const LABEL_SPACING = 6;
+const MAX_ANIMATED_NODES = 3000;
 /** The label halo: width (screen px, half outside the glyph) and how strongly the node color tints it: faint enough not
  *  to compete with the text, strong enough to match it to its node at a glance. */
 const LABEL_HALO = 4;
@@ -101,16 +107,11 @@ const LABEL_TINT = 0.25;
 /** Hover: how long to wait after leaving before clearing (no flicker when sweeping between nodes). The fade itself is in paint.ts. */
 const HOVER_OUT_MS = 120;
 /** Hover: coming from "nothing hovered", rest this long before it counts (no fog when the mouse just crosses the graph).
- *  Moving from one node to another while already hovering does not wait: that is someone looking. 90 ms is below the
+ *  Moving between targets while already hovering does not wait: that is someone looking. 90 ms is below the
  *  "feels instant" threshold and longer than it takes to sweep across a node. */
 const HOVER_IN_MS = 90;
 /** Default strength of semantic edges. */
 const SEMANTIC_OPACITY = 0.8;
-/** Selection ring: entrance duration and distance (screen px) as it closes in from outside, gap to the node, ring width. */
-const RING_IN_MS = 240;
-const RING_IN_FROM = 14;
-const RING_GAP = 5;
-const RING_WIDTH = 3;
 /** Opacity of all text (with its halo): text is an annotation layer on top of the graph and should not bury nodes and edges. */
 const LABEL_ALPHA = 0.7;
 /** How long one show / hide takes. The verdict is binary; the presentation slides through this time. */
@@ -196,7 +197,7 @@ function labelSprite(text: string, px: number, bold: boolean, tint: string, th: 
  *  side = which side of the node, next = the side to move to (fade out in place first, then light up there). */
 interface LabelState { o: number; t: number; f: number; w: number; side: LabelSide; next?: LabelSide }
 
-/** In a profile only the palette (including placeholder flags) is pure "look": recoloring never changes geometry, so only
+/** In a profile only the palette is pure "look": recoloring never changes geometry, so only
  *  the stylesheet is swapped, no rebuild, no relayout. Any other field (parsing, layering, class rules, the style escape
  *  hatch…) changing means a different graph. Returns the profile "without look": when nothing but the palette changed, it is the previous one, same reference. */
 /**
@@ -208,8 +209,7 @@ function hideEdgesByKind(cy: any, hn: Set<string>, he: Set<string>, prev: Set<st
   const off = new Set<string>();
   if (hn.size || he.size) {
     cy.edges().forEach((e: any) => {
-      if (e.hasClass('contains')) return;
-      if (he.has(e.data('kind')) || hn.has(e.source().data('kind')) || hn.has(e.target().data('kind'))) off.add(e.id());
+      if (edgeKindHidden(e.hasClass('contains'), e.data('kind'), he) || hn.has(e.source().data('kind')) || hn.has(e.target().data('kind'))) off.add(e.id());
     });
   }
   for (const id of prev) if (!off.has(id)) cy.$id(id).style('display', 'element');
@@ -217,7 +217,7 @@ function hideEdgesByKind(cy: any, hn: Set<string>, he: Set<string>, prev: Set<st
   return off;
 }
 
-const LOOK_ONLY = new Set(['nodePalette', 'edgePalette', 'nodeSize', 'edgeWidth', 'placeholderFlags']);
+const LOOK_ONLY = new Set(['nodePalette', 'edgePalette', 'nodeSize', 'edgeWidth']);
 function useShapeOf(p: GraphProfile): GraphProfile {
   const ref = useRef(p);
   const prev = ref.current as unknown as Record<string, unknown>;
@@ -265,17 +265,12 @@ export interface GraphCanvasProps {
   model: GraphModel;
   /** Default = the generic profile (reads {nodes,edges}, one layer, neutral colors). */
   profile?: GraphProfile;
+  /** Versions with this key share node identities across profile changes. By default the structural profile identifies the dataset. */
+  datasetKey?: string;
   /** Controlled view. If omitted the component owns it (defaultView is the initial value). */
   view?: GraphView;
   onViewChange?: (v: GraphView) => void;
   defaultView?: Partial<GraphView>;
-  /**
-   * How labels in a large graph are read: constant screen font size + greedy placement by share / focus distance + fades,
-   * plus slow idle rotation that reveals labels near the cut-off. On by default. Browse mode only: diff mode (including
-   * the left mirror) is unaffected, see layout/readability.ts. The node and edge painter (paint.ts) shares this switch: off
-   * means cytoscape draws the whole graph itself (labels too), hover dimming goes away, and large graphs get slow.
-   */
-  readable?: boolean;
   /** Scales all node sizes, multiplied with the `share` curve. Default 1. Pure look: swaps the stylesheet, no rebuild,
    *  no relayout (layout ignores it). Browse mode only: in diff mode both columns are always 1 so they line up. */
   nodeScale?: number;
@@ -298,19 +293,23 @@ export interface GraphCanvasProps {
   theme?: GraphTheme;
   className?: string;
   style?: CSSProperties;
-  /** Turn off sections the host already has an equivalent for, to avoid two sources of truth. All on by default. */
-  controls?: Partial<Record<ControlId, boolean>>;
-  /** Compact mode: no toolbar, just one stats line. For small embeds. */
-  compact?: boolean;
-  detailPanel?: boolean;
+  /** Built-in controls default to visible. Pass false for a canvas with only its caption. */
+  controls?: false | Partial<Record<ControlId, boolean>>;
   /** Rich text renderer injection (the host's markdown component). */
   renderText?: (text: string) => ReactNode;
   onSelect?: (node: SelectedNode | null) => void;
   /** Receives the cytoscape instance (for debugging / custom interaction). Called again when the instance is rebuilt. */
   onReady?: (cy: any) => void;
-  /** Validation results go out; turn showIssues off when the host shows them itself. */
+  /** Flat host diagnostics, shown as graph lint when checks is omitted. */
+  issues?: GraphIssue[];
+  /** Complete results supplied by the host, independent of view filtering. */
+  checks?: GraphChecks;
+  /** Verbatim CLI lint report for the displayed graph. */
+  issueReport?: string;
+  /** Host actions for findings in the full graph. */
+  issueActions?: ReactNode;
+  /** Validation results go out; set controls.issues to false when the host shows them itself. */
   onIssues?: (issues: GraphIssue[]) => void;
-  showIssues?: boolean;
   /**
    * Whether data changes animate. **On by default**, nothing to pass: the component remembers the previous frame's
    * coordinates and walks from there when new data arrives. Pass false to turn it off, or an object for duration / easing / size cap.
@@ -340,10 +339,11 @@ export interface GraphCanvasProps {
   layout?: Positions | null;
   /**
    * How ③ solves:
-   *   `'fresh'` (default)  **full recompute**, structure only.
+   *   `'fresh'` (default)  **full recompute** from sampled sectors: ordered siblings follow their numbers; others shuffle sectors.
    *   `'continue'`         **continue**: also a full recompute, but starting from existing coordinates (this frame on screen, gaps filled from the preset)
-   *                        instead of a random start, so the result hugs the previous version and surviving nodes move only a little between steps.
+   *                        instead of rebuilding sectors. Missing coordinates are filled from the sector seed.
    * Only decides the first time: the result goes into the cache (each mode separately), so the same structure hits the cache next time and never drifts.
+   * Re-layout always bypasses saved coordinates and rebuilds sectors, regardless of this mode.
    */
   layoutMode?: 'fresh' | 'continue';
   /** Called once per layout produced (including "Relayout" in the canvas menu): flat coordinates, and where they came from.
@@ -368,6 +368,10 @@ export interface GraphCanvasProps {
    * marks, and changed nodes get a breathing halo. **model must still be delta.model** (the union graph).
    */
   diff?: GraphDelta | null;
+  /** Available files across passes, including those absent in the active pass. */
+  sourceFiles?: string[];
+  /** Compare raw versions after applying the current scope. An alternative to a precomputed diff. */
+  compareWith?: { model: GraphModel; options?: DiffOptions };
   /** Only mark changes on these ids; pair with `changedSubset()` for "changes only". */
   diffOnly?: Set<string> | null;
   /**
@@ -387,8 +391,8 @@ export interface GraphCanvasProps {
   diffLayout?: DiffLayoutSpec;
   /** Called once when the fusion solve finishes (which steps ran, how long). When you cannot see the layout, this is the only thing to check against. */
   onDiffLayout?: (r: { steps: { side: 'before' | 'after'; iterations: number }[]; layoutMs: number }) => void;
-  /** Top-left caption (title / stats). */
-  note?: ReactNode;
+  /** Bottom-left caption (title / stats). */
+  note?: ReactNode | ((model: GraphModel, diff: GraphDelta | null) => ReactNode);
   emptyMessage?: ReactNode;
   /** UI strings. The library ships English only; other languages come from the host (partial is fine). `examples/strings-zh.ts` is a ready Chinese sample. */
   strings?: Partial<GraphStrings>;
@@ -398,15 +402,21 @@ export interface GraphCanvasProps {
    * with `applyEdit` to its own model and passes it back, and the transition shows the change. Not editable in compare mode. See edit.ts.
    */
   onEdit?: (op: EditOp) => void;
+  /** Full editable graph when the drawn model omits a layer anchor. */
+  editModel?: GraphModel;
+  validateEdit?: (op: EditOp) => EditError | null;
   /** Replace the free-form part of the edit panel (label / kind / data, JSON) with the host's own editor. */
   renderEditor?: RenderEditor;
+  /** "Re-structure" in ⋯: the host re-hangs and renumbers the graph (see cli/restructure.ts) and hands back a new model.
+   *  Without it the item is absent. Pure callback: the library never edits. */
+  onRestructure?: () => void;
+  /** Optional inline content under Re-structure in the existing toolbar popup. */
+  restructureContent?: ReactNode;
   /**
    * How markdown in details (rendered by default) resolves relative URLs: images, links. Return null = cannot resolve
    * (link keeps only its text, image is not drawn). E.g. data extracted from a repository's docs resolves to that repository's raw file URLs.
    */
   resolveUrl?: (url: string, node: GraphNode) => string | null;
-  /** The legend at bottom left (kinds and counts; click to hide, recolor, resize). On by default. */
-  legend?: boolean;
   /**
    * Look overrides: colors / sizes / skeleton color the viewer changed in the legend, layered over profile and theme. Controlled or
    * self-owned, like `view`; to remember it (across sessions, per dataset) take `onLookChange` and store it. See `GraphLook`.
@@ -597,12 +607,13 @@ function presenceGroups(cy: any, live: boolean, marks: Marks): Record<FadeName, 
  * It sits down nearby: at its children's centroid, or the overall centroid without children. Same idea as where entering
  * nodes land: **a thing without a position takes the position of its relatives**.
  */
-function seatOrphans(pos: Positions, built: BuiltElements): void {
+function seatOrphans(pos: Positions, built: BuiltElements, excluded: ReadonlySet<string> = new Set()): void {
   const missing: string[] = [];
   let sx = 0, sy = 0, n = 0;
   for (const el of built.elements) {
     if (el.data.source) continue;
     const id = el.data.id as string;
+    if (excluded.has(id)) continue;
     const p = pos[id];
     if (p) { sx += p.x; sy += p.y; n++; } else missing.push(id);
   }
@@ -687,7 +698,7 @@ function measureDiffGeom(cy: any, hidden: ReadonlySet<string>): DiffGeometry {
    * so one outer `<g transform>` takes care of pan and zoom. */
   const edges: DiffGeometry['edges'] = [];
   cy.edges('.gb-added, .gb-removed').forEach((e: any) => {
-    if (hidden.has(e.id()) || hidden.has(e.source().id()) || hidden.has(e.target().id())) return;
+    if (e.hasClass('gb-flow-parent') || hidden.has(e.id()) || !nodes[e.source().id()] || !nodes[e.target().id()]) return;
     try {
       const d = edgePath(e.sourceEndpoint(), e.controlPoints() ?? [], e.targetEndpoint());
       if (d.includes('NaN')) return;                       // same: measured before landing, drop it
@@ -701,42 +712,112 @@ function measureDiffGeom(cy: any, hidden: ReadonlySet<string>): DiffGeometry {
   return { nodes, edges };
 }
 
-/**
- * The right column (inspector) drawer: opening and closing are both a slide, and the canvas widens / narrows with it instead of
- * jumping. When closing, the last content stays to play its exit. On narrow screens it is a sheet pulled up from the bottom (see style.ts).
- */
-function Drawer({ children }: { children: ReactNode }) {
-  const last = useRef<ReactNode>(children);
-  if (children) last.current = children;
-  const [gone, setGone] = useState(!children);
-  const open = !!children;
-  useEffect(() => {
-    if (open) { setGone(false); return; }
-    const t = setTimeout(() => setGone(true), DRAWER_MS);
-    return () => clearTimeout(t);
-  }, [open]);
-  const content = children || (gone ? null : last.current);
-  if (!content) return null;
-  return <div className={`gb-drawer${open ? '' : ' is-closing'}`}>{content}</div>;
+function inspectionElement(cy: any, item: InspectTarget) {
+  if ('node' in item) return cy.$id(item.node);
+  const { edge } = item;
+  return cy.$id(edge.source).connectedEdges().filter((e: any) => !e.hasClass('contains') && sameEdge(e.data(), edge));
 }
-const DRAWER_MS = 200;
+
+function hasTarget(model: GraphModel, target: InspectTarget) {
+  return 'node' in target ? model.index.has(target.node) : model.edges.some(e => sameEdge(e, target.edge));
+}
+
+/** The viewport to restore when leaving this visit for its predecessor (or closing the first visit). */
+type InspectionVisit = { item: InspectTarget; returnView?: Viewport };
+
+type ScopeCamera = { id: string; dx: number; dy: number; zoom: number };
+type ScopeUI = {
+  active: boolean; subtree?: string | null; origins?: string[] | null; label: string;
+  files: string[]; change: (subtree: string | null, origins?: string[]) => void;
+  before?: GraphModel; after: GraphModel; local: GraphModel; missing: string;
+  leaveFor: (target: InspectTarget) => void;
+};
 
 export default function GraphCanvas(props: GraphCanvasProps) {
-  const {
-    model, profile: baseProfile = defaultProfile, theme: baseTheme = LIGHT_THEME, pool,
-    className, style, compact, detailPanel = true, renderText, onSelect, onIssues,
-    showIssues = true, note, emptyMessage, onReady, onEdit, renderEditor, resolveUrl,
-    animate = true, matchKey, onTransition, onBusy, layout: presetLayout = null, layoutMode = 'fresh', onLayout, diff = null, diffOnly = null,
-    diffLayout, onDiffLayout, readable = true, nodeScale = 1, labelSpacing = LABEL_SPACING,
-    semanticOpacity = SEMANTIC_OPACITY, emphasis: hostEmphasis = null, legend = true,
-  } = props;
-  /* Look: colors / sizes the viewer changed in the legend, layered over profile and theme (controlled or self-owned, like the view). */
+  const profileWorld = useShapeOf(props.profile ?? defaultProfile);
+  const [innerView, setInnerView] = useState<GraphView>({ ...FULL_VIEW, ...props.defaultView });
   const [innerLook, setInnerLook] = useState<GraphLook>(props.defaultLook ?? {});
   const look = props.look ?? innerLook;
-  const setLook = useCallback((l: GraphLook) => {
-    if (!props.look) setInnerLook(l);
-    props.onLookChange?.(l);
+  const setLook = useCallback((next: GraphLook) => {
+    if (!props.look) setInnerLook(next);
+    props.onLookChange?.(next);
   }, [props.look, props.onLookChange]);
+  const rawView = props.view ?? innerView;
+  const patchView = useCallback((patch: Partial<GraphView>) => {
+    const next = { ...(props.view ?? innerView), ...patch };
+    if (!props.view) setInnerView(next);
+    props.onViewChange?.(next);
+  }, [props.view, props.onViewChange, innerView]);
+
+  const scopeKey = JSON.stringify(rawView.subtree ? ['node', rawView.subtree] : rawView.origins?.length ? ['files', ...rawView.origins] : []);
+  const scoped = useSubgraph(props, rawView);
+  const cy = useRef<any>(null);
+  const destination = useRef<InspectTarget | null>(null);
+  const returnCamera = useRef<ScopeCamera | null>(null);
+  const fullLayers = useRef<Pick<GraphView, 'layers' | 'planes'>>({ layers: null, planes: undefined });
+  const change = (subtree: string | null, origins?: string[], target?: InspectTarget) => {
+    destination.current = target ?? null;
+    if (!scoped.active) {
+      fullLayers.current = { layers: rawView.layers, planes: rawView.planes };
+      returnCamera.current = null;
+      const graph = cy.current;
+      if (graph && !graph.destroyed()) {
+        const center = { x: cameraWidth(graph) / 2, y: graph.height() / 2 };
+        let nearest = Infinity;
+        graph.nodes(':visible').forEach((n: any) => {
+          if (n.id() === VIRTUAL_ROOT) return;
+          const pos = n.renderedPosition(), dx = pos.x - center.x, dy = pos.y - center.y;
+          const distance = dx * dx + dy * dy;
+          if (distance < nearest) {
+            nearest = distance;
+            returnCamera.current = { id: n.id(), dx, dy, zoom: graph.zoom() };
+          }
+        });
+      }
+    }
+    const layers = subtree || origins?.length || target ? { layers: null, planes: false } : fullLayers.current;
+    patchView({ subtree, origins: origins ?? null, query: '', ...layers });
+  };
+  const strings = props.strings;
+  const lastRoot = useRef<{ id: string; label: string } | null>(null);
+  const root = rawView.subtree && (scoped.after.index.get(rawView.subtree) ?? scoped.before?.index.get(rawView.subtree));
+  if (root) lastRoot.current = root;
+  const label = rawView.subtree
+    ? (lastRoot.current?.id === rawView.subtree ? lastRoot.current.label : rawView.subtree)
+    : (rawView.origins ?? []).join(', ');
+  const scope: ScopeUI = { active: scoped.active, subtree: rawView.subtree, origins: rawView.subtree ? null : rawView.origins, label,
+    files: scoped.origins, change, before: scoped.before, after: scoped.after, local: scoped.current,
+    leaveFor: target => change(null, undefined, target),
+    missing: rawView.subtree ? strings?.absentNode ?? EN.absentNode : strings?.absentSource ?? EN.absentSource };
+  const localView = useMemo(() => ({ ...rawView, subtree: null, origins: null }), [rawView]);
+  const caption = typeof props.note === 'function' ? props.note(scoped.current, scoped.delta)
+    : props.note ?? (scoped.active ? (strings?.stats ?? EN.stats)(scoped.current.nodes.length, scoped.current.edges.length) : undefined);
+  return <CanvasScene {...props} look={look} onLookChange={setLook} scopeKey={scopeKey} scope={scope} sourceDiff={props.diff} world={props.datasetKey ?? profileWorld}
+    restoreCamera={returnCamera} destination={destination} note={caption} view={localView} setView={patchView}
+    model={scoped.model} diff={scoped.delta} profile={scoped.profile} editModel={scoped.after}
+    onReady={instance => { cy.current = instance; props.onReady?.(instance); }}
+    layout={scoped.active ? null : props.layout} onLayout={scoped.active ? undefined : props.onLayout}
+  />;
+}
+
+type SceneProps = Omit<GraphCanvasProps, 'note'> & {
+  scopeKey: string; scope: ScopeUI; sourceDiff?: GraphDelta | null; world: GraphProfile | string; view: GraphView; setView: (patch: Partial<GraphView>) => void;
+  restoreCamera: { current: ScopeCamera | null }; destination: { current: InspectTarget | null }; note?: ReactNode;
+};
+function CanvasScene(props: SceneProps) {
+  const {
+    scope, view: rawView, setView, model, profile: baseProfile = defaultProfile, theme: baseTheme = LIGHT_THEME, pool,
+    className, style, controls = {}, renderText, onSelect, onIssues,
+    note, emptyMessage, onReady, onEdit, renderEditor, resolveUrl, onRestructure, restructureContent,
+    animate = true, matchKey, onTransition, onBusy, layout: presetLayout = null, layoutMode = 'fresh', onLayout, diff = null, diffOnly = null,
+    diffLayout, onDiffLayout, nodeScale = 1, labelSpacing = LABEL_SPACING,
+    semanticOpacity = SEMANTIC_OPACITY, emphasis: hostEmphasis = null,
+  } = props;
+  const bare = controls === false;
+  const detailPanel = controls && controls.detailPanel !== false;
+  const legend = controls && controls.legend !== false;
+  const look = props.look!;
+  const setLook = props.onLookChange!;
   const lookProfile = useMemo(() => applyLook(baseProfile, look), [baseProfile, look]);
   const theme = useMemo(() => (look.skeleton ? { ...baseTheme, skeleton: look.skeleton } : baseTheme), [baseTheme, look.skeleton]);
   const rootStyle = useMemo(() => ({ ...chromeStyle(theme), ...style }), [theme, style]);
@@ -753,17 +834,11 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const [liveCy, setLiveCy] = useState<unknown>(null);
   /** `profile` below is always the one without look (see useShapeOf): it stays put when only the palette changes, so the instance is not rebuilt.
    *  The stylesheet is always assembled fresh from the latest `lookProfile`. */
-  const profile = useShapeOf(lookProfile);
+  const requestedProfile = useShapeOf(lookProfile);
+  // Accept the projected floors with their model, including when a switch waits for the current scene.
+  const [profile, setProfile] = useState(requestedProfile);
   // `error` is a nested group: a language pack that gives only a few entries must still fall back to English for the rest.
   const strings = useMemo(() => ({ ...EN, ...props.strings, error: { ...EN.error, ...props.strings?.error } }), [props.strings]);
-
-  const [innerView, setInnerView] = useState<GraphView>({ ...FULL_VIEW, ...props.defaultView });
-  const rawView = props.view ?? innerView;
-  const setView = useCallback((patch: Partial<GraphView>) => {
-    const next = { ...(props.view ?? innerView), ...patch };
-    if (!props.view) setInnerView(next);
-    props.onViewChange?.(next);
-  }, [props.view, props.onViewChange, innerView]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   /** This canvas, as the owner of its layout runs (see computeLayout): another canvas on the page never supersedes them. */
@@ -773,11 +848,11 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    *  things: lay down the same coordinates, hide what exists only in the new version, follow the main instance's
    *  viewport. All the "smarts" stay in the main instance, so the two columns cannot disagree. */
   const mirrorRef = useRef<any>(null);
+  const edgeMarks = useMemo(() => edgeMarksFor(lookProfile, theme, liveCy, () => mirrorRef.current), [lookProfile, theme, liveCy]);
   const mirrorElRef = useRef<HTMLDivElement>(null);
   /** Loop guard for two-way viewport sync. */
   const syncingRef = useRef(false);
   const baseRef = useRef<Positions>({});
-  const tightenedRef = useRef(false);
   const runRef = useRef(0);
   const platesRef = useRef<Plate[]>([]);
   /** Coordinates **on screen right now**. Differs from baseRef (this round's layout target) mid-tween:
@@ -785,6 +860,8 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    *  It lives in a ref because it must **survive instance rebuilds**: when the element set changes cytoscape is new,
    *  and the previous version's coordinates exist only here. */
   const dispRef = useRef<Positions>({});
+  const visibleFrameRef = useRef(new Set<string>());
+  const framingRef = useRef('');
   /** The model actually rendered. Normally = the `model` prop; during a data switch = **the union of old and new**.
    *  This is the pivot of the whole animation: during the transition both versions are present, so each position has only
    *  one end point (from the union layout), and "how to align two versions" never arises.
@@ -795,9 +872,8 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const [renderModel, setRenderModel] = useState<GraphModel>(model);
   /** The model from the previous prop: the "before" side of the next switch. */
   const prevModelRef = useRef<GraphModel | null>(null);
-  /** Which profile the previous model was drawn under. A new profile (layers, parsing, which edges carry force may all differ)
-   *  is a new world: the two models have no comparable "same node", so nothing plays; it just switches. */
-  const prevProfileRef = useRef<GraphProfile | null>(null);
+  /** Coordinate history belongs to a single dataset across its versions. */
+  const prevWorldRef = useRef<SceneProps['world'] | null>(null);
   /** The model the left column actually renders. Normally = the old side; during a switch = **the union of both versions' old sides**. */
   const [pastRenderModel, setPastRenderModel] = useState<GraphModel | null>(null);
   /* **The data drawn and the profile must belong to the same world.** On a dataset switch the host gives a new profile
@@ -807,9 +883,11 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    * frame"; next beat the right instance is built and the transition flies from those flat coordinates up to the stacked
    * ones (the whole graph floats up from the bottom, the overview crosses the whole picture). So when the profile changes,
    * the drawn data is swapped in this very render: one instance, one landing, start to finish. */
-  const [renderWorld, setRenderWorld] = useState(profile);
-  if (renderWorld !== profile) {
-    setRenderWorld(profile);
+  const world = props.world;
+  const [renderWorld, setRenderWorld] = useState(world);
+  if (renderWorld !== world) {
+    setRenderWorld(world);
+    setProfile(requestedProfile);
     setRenderModel(model);
     setPastRenderModel(null);
   }
@@ -858,12 +936,9 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   /** Frame id of the fade loop. Runs only while some label is changing and stops itself when all have arrived. */
   const labelRafRef = useRef<number | null>(null);
   /** Hover: the delayed clear timer after leaving. */
-  const hoverOutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The main instance's painter (see paint.ts). Lives and dies with the instance. */
   const painterRef = useRef<Painter | null>(null);
-  /** Selection ring entrance times (node id → timestamp) and the frame id of that short animation. */
-  const ringsRef = useRef(new Map<string, number>());
-  const ringRafRef = useRef<number | null>(null);
   /** The text layer (stacked above cytoscape), plus the pen and cache used to measure text width (size|text → width). */
   const labelCanvasRef = useRef<HTMLCanvasElement>(null);
   /** The set for the diff left column (mirror): ledger and canvas. Each column lays out its own text; same code, picked per instance. */
@@ -886,12 +961,13 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   /** **Flat** coordinates from layout (not yet raised to 2.5D), and which layer each node is on. Raising and flattening
    *  layers project from this (`projectAt`), so switching does not recompute. */
   const rawRef = useRef<Positions>({});
+  const rawFlowRef = useRef(false);
   const layerOfRef = useRef<Map<string, string>>(new Map());
-  /** How far the layer affine has gone (0 = flat, 1 = 2.5D), how bright each layer is, which view is already on screen
+  /** How far the layer transition has progressed (0 = flat, 1 = 2.5D), how bright each layer is, which view is already on screen
    *  (`planeKey`), and the frame id of that tween. */
   const planeTRef = useRef(0);
   const layerAlphaRef = useRef(new Map<string, number>());
-  const planeKeyRef = useRef('');
+  const projectedViewRef = useRef<GraphView | null>(null);
   const planeTweenRef = useRef<number | null>(null);
   /** Frame id of the search fly-to. */
   const flyRef = useRef<number | null>(null);
@@ -900,44 +976,76 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const sightRef = useRef('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [selected, setSelected] = useState<SelectedNode | null>(null);
+  const [trail, setTrail] = useState<InspectionVisit[]>([]);
+  const trailRef = useRef(trail); trailRef.current = trail;
+  const target = trail.at(-1)?.item;
+  const forgetInspectionViews = useCallback(() => {
+    setTrail(path => path.some(visit => visit.returnView) ? path.map(({ item }) => ({ item })) : path);
+  }, []);
   /** The edit panel is open (it takes the detail panel's place). */
   const [editing, setEditing] = useState<EditTarget | null>(null);
-  const editable = !!onEdit && !diff;
+  const [inspectedScope, setInspectedScope] = useState(props.scopeKey);
+  if (inspectedScope !== props.scopeKey) {
+    setInspectedScope(props.scopeKey);
+    setTrail([]);
+    setEditing(null);
+  }
+  const editingModel = props.editModel ?? model;
+  const editable = !bare && !!onEdit && !diff;
   const onEditRef = useRef(onEdit); onEditRef.current = onEdit;
   /** A just-created node: once its entrance has played, select it and fly to it. */
   const pendingPickRef = useRef<string | null>(null);
   /** This data change was caused by an edit: keep the selection across the instance rebuild. */
-  const keepSelRef = useRef<string | null>(null);
+  const keepSelRef = useRef<InspectTarget | undefined>(undefined);
   const pickRef = useRef<(id: string) => void>(() => {});
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
+  const plateInk = useMemo(() => {
+    const colors = new Map<string, ReturnType<typeof plateColors>>();
+    return (hue: string) => {
+      const cached = colors.get(hue);
+      if (cached) return cached;
+      const ink = plateColors(theme, hue);
+      colors.set(hue, ink);
+      return ink;
+    };
+  }, [theme]);
   const [plates, setPlates] = useState<Plate[]>([]);
   /** The layer whose name is hovered in 2.5D: its nodes are spotlighted (see respot) and its plate deepens. */
   const [hotLayer, setHotLayer] = useState<string | null>(null);
   const hotLayerRef = useRef<string | null>(null);
-  /** Plate opacity: exactly how far the affine has gone. Plates appear as layers rise and fade as they flatten. */
+  /** Plate opacity: exactly how far the layer transition has progressed. Plates appear as layers rise and fade as they flatten. */
   const [plateAlpha, setPlateAlpha] = useState(0);
   const plateAlphaRef = useRef(0);
   const [viewport, setViewport] = useState({ zoom: 1, pan: { x: 0, y: 0 } });
 
-  const built = useMemo(
-    () => buildElements(renderModel, profile),
-    [renderModel, profile],
-  );
   /** Layers that actually hold something in this data. If the profile declares two layers and this version has one, there are no "layers" to pick.
    *  Ask the host's `model`, not the union being drawn: after a scene the union still holds the tucked-away half of the previous version. */
   const layersHere = useMemo(() => {
     const has = new Set(model.nodes.map((n) => n.layer ?? profile.layers[0].id));
     return profile.layers.filter((l) => has.has(l.id));
   }, [model, profile.layers]);
-  /** A multi-layer graph has only two views, "one layer" and "all (2.5D)", see `planeView`. Every `view` below is normalized. */
-  /** Sources also come from the host's model: files that really exist in this version. A view pointing elsewhere counts as not given (see `originView`). */
-  const origins = useMemo(() => originsOf(model), [model]);
-  const view = useMemo(
-    () => planeView(originView(rawView, origins), layersHere),
-    [rawView, origins, layersHere],
-  );
-  const resolved = useMemo(() => resolveView(renderModel, built.elements, view), [renderModel, built, view]);
+  const view = useMemo(() => planeView(rawView, layersHere), [rawView, layersHere]);
+  const flowLayers = view.flow ? view.layers : null;
+  const buildForView = useCallback((version: GraphModel, past = false) =>
+    buildElements(projectLayers(version, flowLayers, profile.layers[0].id), profile, { past }), [profile, flowLayers]);
+  const diffSides = useMemo(() => (diff ? unionSides(diff) : null), [diff]);
+  const elements = useMemo(() => buildForView(renderModel), [renderModel, buildForView]);
+  const flowVersion = useMemo(() => rawView.flow && diffSides ? buildForView(diffSides.after) : null,
+    [rawView.flow, diffSides, buildForView]);
+  const flow = useMemo(() => {
+    if (!rawView.flow) return null;
+    const live = flowVersion?.elements ?? elements.elements.filter(el =>
+      !el.classes?.split(' ').some(c => marksRef.current.gone.includes(c)));
+    return flowTree(live);
+  }, [rawView.flow, flowVersion, elements]);
+  const flowRef = useRef(flow); flowRef.current = flow;
+  const built = useMemo(() => {
+    const delta = pendingRef.current;
+    const old = flow && delta && unionSides(delta).before;
+    return flowElements(elements, flow, old ? { previous: flowTree(buildForView(old).elements),
+      added: marksRef.current.arrived, removed: marksRef.current.gone[0] } : undefined, flowVersion);
+  }, [elements, flow, buildForView, flowVersion]);
+  const resolved = useMemo(() => resolveView(renderModel, built.elements, view, profile.layers[0].id), [renderModel, built, view, profile.layers]);
   /** The stats line under the ⋯ menu: nodes and edges **visible right now**, counted the same way as the legend (data nodes,
    *  containers included; only data edges, containment is parent not an edge), minus what the view filters and the legend
    *  hides. With no filter and nothing hidden it equals the data totals. Nodes used to count "visible leaves" while edges
@@ -953,8 +1061,32 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     for (const e of model.edges) if (!he.has(e.kind ?? '') && seen(e.source) && seen(e.target)) edges++;
     return { nodes, edges };
   }, [model, resolved, view.hiddenNodeKinds, view.hiddenEdgeKinds]);
-  /** Each version's own model (both in the union's namespace). Coordinates need it, and so does the left column. */
-  const diffSides = useMemo(() => (diff ? unionSides(diff) : null), [diff]);
+  const oldIds = useMemo(() => diff && new Map([...diff.resolved].map(([old, id]) => [id, old])), [diff]);
+  // Detail links use complete versions. Keep the same id namespace as the comparison columns.
+  const fullPast = useMemo(() => {
+    if (!scope.active || !scope.before) return diffSides?.before;
+    const identity = props.sourceDiff ?? diff;
+    if (!identity || ![...identity.resolved].some(([a, b]) => a !== b)) return scope.before;
+    return unionSides({ ...identity, before: scope.before }).before;
+  }, [scope.active, scope.before, diffSides, diff, props.sourceDiff]);
+  const oldSubject = useMemo(() => {
+    if (!diff || !diffSides || !target || !fullPast) return undefined;
+    // Left-hand elements use union ids; URL resolution and profile fields belong to the original node.
+    const oldId = 'node' in target && (oldIds?.get(target.node) ?? target.node);
+    if (scope.active && !hasTarget(diffSides.before, target)) return undefined;
+    return inspect(fullPast, target, oldId ? (scope.before ?? diff.before).index.get(oldId) : undefined);
+  }, [diff, diffSides, fullPast, oldIds, target, scope.active, scope.before]);
+  const currentSubject = useMemo(() => {
+    if (scope.active && target && !hasTarget(diff?.after ?? scope.local, target)) return undefined;
+    return inspect(scope.active ? editingModel : diff?.after ?? editingModel, target);
+  }, [scope.active, scope.local, diff, editingModel, target]);
+  const selected = useMemo<SelectedNode | null>(() => {
+    const subject = target?.past ? oldSubject ?? currentSubject : currentSubject ?? oldSubject;
+    const n = subject?.node;
+    return n ? { id: n.id, label: n.label, kind: n.kind ?? '', layer: n.layer ?? profile.layers[0]?.id, parent: n.parent,
+      order: n.order, origin: n.origin ?? null, container: !!subject!.children.length,
+      detail: n.data ?? null } : null;
+  }, [currentSubject, oldSubject, target, profile]);
   /** **The left column draws the old version's own element table, not the union.**
    *
    *  In the union, nodes present in both versions take the new version's content; drawing the left column from the union
@@ -963,15 +1095,27 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    *
    *  Both element tables share one set of coordinates (`baseRef`) and one id namespace, so "unchanged things are the
    *  same pixel in both columns" still holds. */
-  const pastBuilt = useMemo(
-    () => (pastRenderModel
-      ? buildElements(pastRenderModel, profile, { past: true })
-      : null),
-    [pastRenderModel, profile],
-  );
+  const pastElements = useMemo(() => pastRenderModel ? buildForView(pastRenderModel, true) : null,
+    [pastRenderModel, buildForView]);
+  // During a pass switch the mirror also carries exits. Measure its accepted version on its own.
+  const pastVersion = useMemo(() => {
+    const before = prevPastRef.current;
+    return rawView.flow && before && pastRenderModel && before !== pastRenderModel
+      ? buildForView(before, true) : null;
+  }, [rawView.flow, pastRenderModel, buildForView]);
+  const pastFlow = useMemo(() => rawView.flow && pastElements ? flowTree((pastVersion ?? pastElements).elements) : null,
+    [rawView.flow, pastElements, pastVersion]);
+  const pastBuilt = useMemo(() => pastElements && flowElements(pastElements, pastFlow, undefined, pastVersion),
+    [pastElements, pastFlow, pastVersion]);
+  const [measuredPast, setMeasuredPast] = useState<ReturnType<typeof placeFlow> | null>(null);
+  const flowBefore = diff && flow && measuredPast?.tree === pastFlow ? measuredPast : null;
   // Validation reports on **the host's model**: during a transition half the union is "ghosts of the past", and reporting
   // problems on that would only scare people.
-  const issues = useMemo(() => validateModel(model, profile), [model, profile]);
+  const checks = useMemo(() => {
+    if (props.checks) return props.checks;
+    return props.issues ? { lint: props.issues } : validateModelBySource(editingModel, profile);
+  }, [props.checks, props.issues, editingModel, profile]);
+  const issues = useMemo(() => checks.review ? checks.lint.concat(checks.review) : checks.lint, [checks]);
 
   // Callbacks go through refs: an inline arrow from the host must not re-fire them on every render.
   const onIssuesRef = useRef(onIssues); onIssuesRef.current = onIssues;
@@ -1005,19 +1149,18 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const onTransitionRef = useRef(onTransition); onTransitionRef.current = onTransition;
   const onBusyRef = useRef(onBusy); onBusyRef.current = onBusy;
   const nodeScaleRef = useRef(nodeScale); nodeScaleRef.current = nodeScale;
-  const readableRef = useRef(readable); readableRef.current = readable;
   const semanticOpacityRef = useRef(semanticOpacity); semanticOpacityRef.current = semanticOpacity;
   const labelSpacingRef = useRef(labelSpacing); labelSpacingRef.current = labelSpacing;
   const lookRef = useRef(lookProfile); lookRef.current = lookProfile;
   const themeRef = useRef(theme); themeRef.current = theme;
-  const compactRef = useRef(compact); compactRef.current = compact;
+  const controlsRef = useRef(controls); controlsRef.current = controls;
   /** The whole stylesheet for right now. `scale` defaults to the slider; in diff mode both columns are 1 (they must be the same pixel).
-   *  With the readability field on, node labels are drawn by the canvas layer; cytoscape's labels remain only for measuring. */
+   *  The canvas draws labels above the nodes. Cytoscape measures them for layout. */
   const sheetFor = useCallback((diffMode: boolean, scale?: number) => graphStyle(
     themeRef.current, lookRef.current,
     {
       diff: diffMode, nodeScale: diffMode ? 1 : scale ?? nodeScaleRef.current,
-      overlayLabels: readableRef.current,
+      overlayLabels: true, flow: !!flowRef.current,
     },
   ), []);
 
@@ -1040,6 +1183,8 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     onBusyRef.current?.(v);
   }, []);
 
+  useEffect(() => () => markBusy(false), [markBusy]);
+
   /** Rename the previous frame (coordinates + label ledger) along with matching. `draft~X` became `X`, and the
    *  previous frame is recorded under the old name; without renaming it is "matched, but position starts from zero", which looks
    *  like a whole-graph relayout. Labels too: matched nodes would suddenly lose their text on frame 0. */
@@ -1050,6 +1195,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     for (const [oldId, unionId] of resolved) {
       const p = dispRef.current[oldId];
       if (p && !carried[unionId]) carried[unionId] = p;
+      if (visibleFrameRef.current.has(oldId)) visibleFrameRef.current.add(unionId);
       const s = book.get(oldId);
       if (s && !book.has(unionId)) book.set(unionId, { ...s });
     }
@@ -1064,12 +1210,14 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     /* **No new data midway through a scene.** Swapping midway cuts the scene in half: fragments of the previous one are
      * still in mid-air while the whole union is replaced by another. So queue it and play after the curtain, keeping only
      * the latest; the versions in between were never drawn, and skipping them loses nothing. */
-    if (busyRef.current) { missedRef.current = true; return; }
+    // Entering or leaving comparison replaces the panes. The unmounted canvas cannot drain a queued switch.
+    if (busyRef.current && !!diffRef.current === !!prevPastRef.current) { missedRef.current = true; return; }
     missedRef.current = false;
+    setProfile(requestedProfile);
     const prev = prevModelRef.current;
     prevModelRef.current = model;
-    const sameWorld = prevProfileRef.current === profileRef.current;
-    prevProfileRef.current = profileRef.current;
+    const sameWorld = prevWorldRef.current === world;
+    prevWorldRef.current = world;
     const spec = resolveSpec(animateRef.current);
     const sides = diffRef.current ? (diffSidesRef.current ?? unionSides(diffRef.current)) : null;
     /** Play nothing, just switch. */
@@ -1091,7 +1239,14 @@ export default function GraphCanvas(props: GraphCanvasProps) {
      * only things leaving in a transition get crossed out, and a world switch plays no transition, so the previous dataset's
      * coordinates stay in the table. Switching back later, the transition would start from those stale coordinates: the whole
      * graph flies in from somewhere unrelated, and the overview every dataset has (same id) crosses the picture each time. A world switch clears the table, everything appears in place. */
-    if (!sameWorld) { dispRef.current = {}; labelsRef.current = new Map(); }
+    if (!sameWorld || !model.nodes.length || !prev?.nodes.length) {
+      dispRef.current = {};
+      rawRef.current = {};
+      visibleFrameRef.current.clear();
+      framingRef.current = '';
+      labelsRef.current = new Map();
+      prevViewportRef.current = null;
+    }
     /* An empty side has nothing to animate, and the empty view unmounts the canvas: going busy there would never end. */
     if (!spec || !prev || prev === model || !sameWorld || !model.nodes.length || !prev.nodes.length) { settleNow(); return; }
 
@@ -1125,7 +1280,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       pendingRef.current = step;
       pendingPastRef.current = pastStep;
       marksRef.current = STEP_MARKS;
-      pendingSkinsRef.current = planSkins(step, prev, model, profileRef.current);
+      pendingSkinsRef.current = planSkins(step, prev, model, requestedProfile);
       leftRef.current = new Set();
       leftPastRef.current = new Set();
       /* **Take the glows down the moment the switch starts.** They hug post-landing geometry (compound sizes, edge control
@@ -1151,12 +1306,12 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     carryLastFrame(delta.resolved);
     pendingRef.current = delta;
     // The skin must be computed **here**: only now is the previous model still at hand (the next line replaces it).
-    pendingSkinsRef.current = planSkins(delta, prev, model, profileRef.current);
+    pendingSkinsRef.current = planSkins(delta, prev, model, requestedProfile);
     leftRef.current = new Set();
     // The gate closes until the curtain. The layout wait counts too: the screen holds the previous frame then, and it belongs to this switch.
     markBusy(true);
     setRenderModel(delta.model);
-  }, [model, resume]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [model, requestedProfile, world, resume]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Diff marks are drawn hugging the primitives, so they need a "post-landing geometry" snapshot (node boxes + changed edge paths).
    *  **Not updated during the tween**: marks chasing the animation could not keep up and would mean nothing; they match once after landing. */
@@ -1173,24 +1328,34 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     return cy.nodes().filter((n: any) => visible.has(n.id()) && !left.has(n.id()));
   }, []);
 
+  // Use drawable data nodes in the main pane. Synthetic roots, filtered kinds and
+  // comparison ghosts would otherwise pull the surviving graph toward invisible anchors.
+  const frameIds = useCallback((visible: any) => {
+    const ids = new Set<string>();
+    const hidden = new Set(viewRef.current.hiddenNodeKinds);
+    visible.forEach((n: any) => {
+      if (n.id() !== VIRTUAL_ROOT && !n.isParent() && !hidden.has(n.data('kind'))
+        && !(diffRef.current && (n.hasClass('gb-removed') || n.hasClass('gb-merged')))) ids.add(n.id());
+    });
+    return ids;
+  }, []);
+
   /** Fit to "visible nodes ∪ layer plates". cy.fit only knows nodes, and plates extend beyond the nodes by design;
    *  without merging them in half a plate gets cut off. */
-  const fitAll = useCallback((cy: any, coll?: any, animate = false) => {
+  const fitAll = useCallback((cy: any, coll?: any) => {
     const vis = coll ?? visibleNodes(cy);
-    // After tightening, wait a frame before fitting: right after landing cytoscape's bounding box cache is stale,
-    // and fitting immediately (or animating to fit) computes against an outdated box with a clearly wrong zoom.
-    const go = (eles: any, padding: number) => {
-      // Once a frame is scheduled, guard against the instance disappearing meanwhile: a changed element set is a new
-      // instance, the old one is destroyed at once, and this callback is still queued. Calling fit on a destroyed instance
-      // blows up inside cytoscape on `isHeadless`, with a stack that does not show who scheduled the frame.
+    const go = (box: { x1: number; y1: number; x2: number; y2: number }, padding: number) => {
       // Do not zoom small graphs too far: a dozen nodes filling the screen look like coins with headline labels, not like a graph.
-      const fit = () => {
-        cy.fit(eles, padding);
-        if (cy.zoom() > FIT_MAX_ZOOM) cy.zoom({ level: FIT_MAX_ZOOM, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
-      };
-      if (animate) requestAnimationFrame(() => { if (!cy.destroyed()) fit(); });
-      else fit();
+      const w = cameraWidth(cy), h = cy.height(), bw = box.x2 - box.x1, bh = box.y2 - box.y1;
+      if (w <= 0 || h <= 0 || bw <= 0 || bh <= 0) return;
+      const zoom = Math.max(cy.minZoom(), Math.min(FIT_MAX_ZOOM, cy.maxZoom(), (w - 2 * padding) / bw, (h - 2 * padding) / bh));
+      cy.viewport({ zoom, pan: { x: (w - zoom * (box.x1 + box.x2)) / 2, y: (h - zoom * (box.y1 + box.y2)) / 2 } });
     };
+    const box = cy.scratch('_gbFlow')?.bounds;
+    if (box) {
+      go(box, controlsRef.current === false ? 30 : FIT_PAD);
+      return;
+    }
     if (!viewRef.current.planes || platesRef.current.length === 0) {
       /* **Framing has one basis: the visible nodes.**
        *
@@ -1204,7 +1369,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
        * and "did the previous step have exits" has nothing to do with "how should this step be framed": the previous scene leaked into this one.
        * One basis makes framing a pure function of the visible set. */
       // Padding must leave room for the top-left toolbar row (36 high + 12 margin), or nodes at the top hide under the search box.
-      if (vis.length) go(vis, compactRef.current ? 24 : FIT_PAD);
+      if (vis.length) go(vis.boundingBox(), controlsRef.current === false ? 24 : FIT_PAD);
       return;
     }
     const nb = vis.boundingBox();
@@ -1212,7 +1377,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     for (const p of platesRef.current) for (const [x, y] of p.points) {
       x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y);
     }
-    go({ x1, y1, x2, y2, w: x2 - x1, h: y2 - y1 }, compactRef.current ? 24 : FIT_PAD);
+    go({ x1, y1, x2, y2 }, controlsRef.current === false ? 24 : FIT_PAD);
   }, [visibleNodes]);
 
   /** What to spotlight: the host's spotlighted classes (`emphasis`) override search hits; the rest dims (same as hover) and their
@@ -1224,7 +1389,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     let ids = resolvedRef.current.hits;
     const hot = hotLayerRef.current;
     if (hot) {
-      // A hovered layer name wins over search and emphasis while it lasts: that layer, and the edges inside it.
+      // A highlighted layer wins over search and emphasis while it lasts: that layer, and the edges inside it.
       const lid = (id: string) => layerOfRef.current.get(id) ?? profileRef.current.layers[0]?.id;
       ids = new Set();
       cy.nodes().forEach((n: any) => { if (lid(n.id()) === hot) ids.add(n.id()); });
@@ -1241,20 +1406,38 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     painterRef.current?.spotlight(ids.size ? new Set([...ids].filter((id) => !left.has(id))) : null);
   }, []);
 
-  /** Raise the flat coordinates to fraction `t`: positions and layer plates. A single-layer graph has none of this and returns as is. */
-  const projectAt = useCallback((raw: Positions, t: number): { positions: Positions; plates: Plate[] } => {
-    const layers = profileRef.current.layers;
+  const spotlightLayer = useCallback((layer: string | null) => {
+    if (hotLayerRef.current === layer) return;
+    hotLayerRef.current = layer;
+    setHotLayer(layer);
+    respot();
+  }, [respot]);
+
+  const planeGeometry = useRef<{
+    raw: Positions; layers: GraphProfile['layers']; membership: Map<string, string>;
+    selection: string; dims: typeof dimsRef.current; sample: ReturnType<typeof preparePlanes>;
+  } | null>(null);
+  const projectAt = useCallback((raw: Positions, t: number, selected = viewRef.current.layers): { positions: Positions; plates: Plate[] } => {
+    const layers = profileRef.current.layers, membership = layerOfRef.current, dims = dimsRef.current;
     if (layers.length < 2) return { positions: { ...raw }, plates: [] };
-    // Filtered by source: plates only enclose what is visible (see frame in planes.ts).
-    const frame = isNarrowing(viewRef.current) ? resolvedRef.current.visible : null;
-    return projectPlanes(raw, layerOfRef.current, layers, {}, t, frame);
+    const selection = JSON.stringify(selected ?? null);
+    let geometry = planeGeometry.current;
+    if (!geometry || geometry.raw !== raw || geometry.layers !== layers || geometry.membership !== membership || geometry.dims !== dims || geometry.selection !== selection) {
+      geometry = { raw, layers, membership, dims, selection,
+        sample: preparePlanes(raw, membership, layers, {}, null, dims, selected && new Set(selected)) };
+      planeGeometry.current = geometry;
+    }
+    return geometry.sample(t);
   }, []);
   const showPlates = useCallback((plates: Plate[], alpha: number) => {
     platesRef.current = plates;
     plateAlphaRef.current = alpha;
     setPlates(plates);
     setPlateAlpha(alpha);
-  }, []);
+    if (hotLayerRef.current && (alpha <= 0.01 || !plates.some((p) => p.layer === hotLayerRef.current))) {
+      spotlightLayer(null);
+    }
+  }, [spotlightLayer]);
 
   /* ── Visibility: every action of a view switch lives here, never touching the instance or the element set ────────── */
   const applyView = useCallback((opts?: { fit?: boolean }) => {
@@ -1273,7 +1456,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       /* Hide by kind. With a painter present it owns this (display untouched, being brought out is instant, see mute in paint.ts);
        * without a painter (compare columns, readability field off) there is no "brought out", so hide by kind directly. */
       const hn = new Set(v.hiddenNodeKinds ?? []), he = new Set(v.hiddenEdgeKinds ?? []);
-      const byPainter = !diffRef.current && readableRef.current;
+      const byPainter = !diffRef.current;
       if (!byPainter && hn.size) cy.nodes().forEach((n: any) => { if (hn.has(n.data('kind'))) n.style('display', 'none'); });
       kindOffRef.current = hideEdgesByKind(cy, byPainter ? new Set() : hn, byPainter ? new Set() : he, kindOffRef.current);
       painterRef.current?.mute(byPainter ? [...hn] : [], byPainter ? [...he] : []);
@@ -1288,65 +1471,15 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     });
     respot();
 
-    /* When stacked, a source change makes plates close in / open up (coordinates stay, only the plates change). */
+    /* Keep plates in sync with the selected stack. */
     if (v.planes && planeTRef.current > 0 && Object.keys(rawRef.current).length) {
       showPlates(litPlates(projectAt(rawRef.current, planeTRef.current).plates, shownIn(v)), plateAlphaRef.current);
     }
 
-    // Strategy: global coordinates are the anchor. Entering a subview "tightens" the visible part once (no random init:
-    // positions stay recognizable but are no longer sparse); leaving restores the global coordinates.
     const vis = visibleNodes(cy);
-    const visEdges = vis.edgesWith(vis);
-    /* **No tightening in diff**: tightening only applies to the main instance (right column), while the mirror lays down the
-     * global `baseRef` coordinates. One tightening and the columns disagree, and "both columns share one set of coordinates" is the whole value of two columns. */
-    const wantTighten = isNarrowing(v) && !v.planes && vis.length > 1 && vis.length <= TIGHTEN_MAX
-      && !diffRef.current;
-    if (wantTighten) {
-      try {
-        // Two kinds of subview, two ways to tighten:
-        //  · structure remains (edges or nesting) → force layout, **no random init**, positions stay recognizable.
-        //  · structure was filtered away (e.g. "axiom layer only" leaves a pile of unconnected nodes) → no relative
-        //    arrangement to keep and force cannot pull it together, so lay it out as a grid.
-        const structureless = visEdges.length === 0 && vis.filter((n: any) => !n.isChildless()).length === 0;
-        const seed = vis.length <= SEED_MAX;
-        if (!structureless && seed) {
-          // The subgraph is "cut out" of the global layout, nodes are often separated by large hidden areas and it looks
-          // empty. First scale the seed coordinates down to the proper density by node count, then let force resolve overlaps:
-          // the relative arrangement (the "still recognizable" part) is kept and the holes are gone.
-          const bb = vis.boundingBox();
-          const want = Math.sqrt(vis.length) * NODE_PITCH;
-          const k = want / Math.max(1, bb.w, bb.h);
-          if (k < 1) {
-            // Careful not to name the center cy: in this scope cy is the cytoscape instance.
-            const mx = bb.x1 + bb.w / 2, my = bb.y1 + bb.h / 2;
-            cy.batch(() => vis.forEach((n: any) => {
-              const p = n.position();
-              n.position({ x: mx + (p.x - mx) * k, y: my + (p.y - my) * k });
-            }));
-          }
-        }
-        // animate must be false: a layout on a **subset** like `eles.layout()` silently does nothing in cytoscape when
-        // animated. Land synchronously + animate the viewport instead: looks the same, behaves deterministically.
-        vis.union(visEdges).layout(structureless
-          ? { name: 'grid', fit: false, animate: false, avoidOverlap: true, condense: true }
-          : {
-            name: 'fcose', quality: 'default', randomize: !seed, animate: false, fit: false,
-            nodeSeparation: 45, idealEdgeLength: 60, nodeRepulsion: 8000,
-            packComponents: true, tile: true, tilingPaddingVertical: 8, tilingPaddingHorizontal: 8,
-          }).run();
-        tightenedRef.current = true;
-        if (opts?.fit !== false) fitAll(cy, vis, true);
-        return;
-      } catch { /* the subset layout rejects this combination; fall back to global coordinates */ }
-    }
-    if (tightenedRef.current) {
-      cy.batch(() => {
-        cy.nodes(':childless').forEach((n: any) => { const p = baseRef.current[n.id()]; if (p) n.position(p); });
-      });
-      tightenedRef.current = false;
-    }
+    if (!busyRef.current) visibleFrameRef.current = frameIds(vis);
     if (opts?.fit !== false) fitAll(cy, vis);
-  }, [fitAll, visibleNodes, respot, projectAt, showPlates]);
+  }, [fitAll, visibleNodes, respot, projectAt, showPlates, frameIds]);
 
   /** Note "someone just touched it": breathing only runs while nobody does; this is the only criterion. */
   const touchInteraction = useCallback(() => { lastInteractionRef.current = Date.now(); }, []);
@@ -1403,13 +1536,9 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const drawLabels = useCallback((cy: any) => {
     const lane = laneOf(cy);
     const cv = lane.canvas.current;
-    if (!cv) return;
-    /* **Size follows the container, with CSS size in pixels.** It used to be CSS `width:100%`: when the container narrowed (inspector
-     * sliding out) the browser first **squashed the previous bitmap horizontally** and only snapped back on the next redraw. Nodes are in
-     * cytoscape's layer (fixed pixels, not squashed), text and the selection ring in this one (squashed), so in the 200 ms the inspector
-     * opens or closes, text crept left frame by frame and it looked like "the picture shifted". With fixed pixels this layer is only cropped, not moved a pixel. */
-    const host = cv.parentElement;
-    const w = host?.clientWidth ?? cv.clientWidth, h = host?.clientHeight ?? cv.clientHeight;
+    if (!cv || !cy || cy.destroyed()) return;
+    // Follow the renderer's committed size. While the host resizes, both bitmaps keep the same pixel scale.
+    const { width: w, height: h } = cy.size();
     const dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -1419,38 +1548,10 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (!readableRef.current || !cy || cy.destroyed()) return;
     const th = themeRef.current;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    /* Selection ring: drawn on the text layer, so it stays prominent when hover dims cytoscape's layer. Selection is "identity"
-     * and does not share a channel with "attention". A soft glow + a solid ring, closing in from outside on entrance. Ring
-     * first, text after, so text stays on top. */
-    const now = performance.now();
-    cy.nodes(':selected').forEach((n: any) => {
-      if (!n.visible()) return;
-      const t0 = ringsRef.current.get(n.id()) ?? 0;
-      const k = Math.min(1, (now - t0) / RING_IN_MS);
-      const e = 1 - Math.pow(1 - k, 3);
-      const pad = RING_GAP + RING_IN_FROM * (1 - e);
-      ctx.beginPath();
-      if (n.isParent()) {
-        const bb = n.renderedBoundingBox({ includeLabels: false });
-        ctx.roundRect(bb.x1 - pad, bb.y1 - pad, bb.w + pad * 2, bb.h + pad * 2, 10);
-      } else {
-        const p = n.renderedPosition();
-        ctx.arc(p.x, p.y, n.renderedOuterWidth() / 2 + pad, 0, Math.PI * 2);
-      }
-      ctx.strokeStyle = th.selected;
-      ctx.globalAlpha = 0.22 * e;
-      ctx.lineWidth = RING_WIDTH * 3.5;
-      ctx.stroke();
-      ctx.globalAlpha = e;
-      ctx.lineWidth = RING_WIDTH;
-      ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
     for (const [id, s] of lane.book.current) {
       if (s.o <= 0) continue;
       const ele = cy.$id(id);
@@ -1471,19 +1572,6 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     }
     ctx.globalAlpha = 1;
   }, [fitLabel]);
-
-  /** The selection ring's short entrance: redraw every frame, stop when done. */
-  const runRing = useCallback((cy: any) => {
-    if (ringRafRef.current != null) return;
-    const step = () => {
-      ringRafRef.current = null;
-      if (cy.destroyed()) return;
-      drawLabels(cy);
-      const now = performance.now();
-      if ([...ringsRef.current.values()].some((t0) => now - t0 < RING_IN_MS)) ringRafRef.current = requestAnimationFrame(step);
-    };
-    ringRafRef.current = requestAnimationFrame(step);
-  }, [drawLabels]);
 
   /** Fade loop: each frame nudges every label's opacity toward its verdict and redraws if anything changed; stops when all arrive.
    *  Opacity is continuous: a verdict changed midway turns back from midway instead of jumping to the start. */
@@ -1518,9 +1606,8 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    * `bias`, so breathing is not a separate animation, it just lets the inequality flip now and then.
    */
   const replanLabels = useCallback((cy: any, breathing = false) => {
-    if (!readableRef.current || cy.destroyed()) return;
-    const el = containerRef.current;
-    const w = el?.clientWidth ?? 0, h = el?.clientHeight ?? 0;
+    if (cy.destroyed()) return;
+    const { width: w, height: h } = cy.size();
     if (!w || !h) return;
     const t0 = performance.now();
     const lane = laneOf(cy);
@@ -1542,7 +1629,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
         label, fontPx, w: measureLabel(label, fontPx, n.selected()),
         // In box mode a container is an area that should hold text; only points are obstacles.
         obstacle: n.isChildless(),
-        side: book.get(id)?.next ?? book.get(id)?.side,
+        side: book.get(id)?.next ?? book.get(id)?.side ?? n.data('flowLabelSide'),
         // The selected and the hovered one: name always shown. Search hits only get a bonus (see below): forcing hundreds of hits
         // would pile into a heap, the same problem as a large hovered cluster.
         pinned: n.selected() || id === hovered || n.hasClass('gb-preview'),
@@ -1577,7 +1664,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    *  no re-verdict: labels follow nodes via cytoscape's render event. Frozen or not is checked **when this frame actually runs**:
    *  one scheduled at the curtain runs after the show is over, and that is the one re-verdict. */
   const scheduleReadability = useCallback((cy: any) => {
-    if (!readableRef.current || readabilityRafRef.current != null) return;
+    if (readabilityRafRef.current != null) return;
     readabilityRafRef.current = requestAnimationFrame(() => {
       readabilityRafRef.current = null;
       if (cyRef.current !== cy || cy.destroyed() || labelsFrozen()) return;
@@ -1601,7 +1688,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   /**
    * Hover: focus one element plus its hop: for a node that is the node, its neighbors and connected edges; for an edge, the edge and both ends.
    * Focused names are always shown and lose all translucency; the rest **dims only slightly** (selected nodes too: they stand out
-   * through the ring on the text layer). How it plays on screen is in paint.ts: the whole graph times an opacity, the hop drawn again
+   * through the selection halo). How it plays on screen is in paint.ts: the whole graph times an opacity, the hop drawn again
    * on top, no element style changed. **Browse mode only**: diff columns are two instances, and dimming one column would break
    * "unchanged things are the same pixel in both columns" (and drawing there is not paint.ts's business anyway).
    */
@@ -1610,7 +1697,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     if (cy.destroyed() || !painter) return;
     painter.hover(diffRef.current ? null : target, !fade);
     // The forced set changed: re-verdict right away (no rAF wait), so labels follow the hand.
-    if (readableRef.current && !diffRef.current && !labelsFrozen()) replanLabels(cy);
+    if (!diffRef.current && !labelsFrozen()) replanLabels(cy);
   }, [labelsFrozen, replanLabels]);
 
   const emphasisKey = JSON.stringify(emphasis ?? null);
@@ -1618,44 +1705,51 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     const cy = cyRef.current;
     if (!cy || cy.destroyed() || diffRef.current) return;
     respot();
-    if (readableRef.current && !labelsFrozen()) replanLabels(cy);
+    if (!labelsFrozen()) replanLabels(cy);
   }, [emphasisKey, respot, labelsFrozen, replanLabels]);
 
-  /** Hover entry. Leaving does not clear at once: sweeping between nodes, the brief "nothing hovered" in between would flash the
-   *  dimming off and on. Wait a moment; moving onto a new element meanwhile switches straight to it. Hover is disabled while a scene plays. */
-  const setHover = useCallback((cy: any, target: any | null) => {
-    if (hoverOutRef.current != null) { clearTimeout(hoverOutRef.current); hoverOutRef.current = null; }
-    if (labelsFrozen()) { applyHover(cy, null, false); return; }
-    if (target) {
-      if (painterRef.current?.hoveredId() != null) { applyHover(cy, target); return; }
-      hoverOutRef.current = setTimeout(() => { hoverOutRef.current = null; applyHover(cy, target); }, HOVER_IN_MS);
-      return;
-    }
-    hoverOutRef.current = setTimeout(() => { hoverOutRef.current = null; applyHover(cy, null); }, HOVER_OUT_MS);
-  }, [labelsFrozen, applyHover]);
+  const cancelHoverTimer = useCallback(() => {
+    if (hoverTimerRef.current != null) clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = null;
+  }, []);
 
-  /** Touch preview persists after lift. Diff keeps both panes' opacity unchanged;
-   * only the touched element and its neighboring labels gain emphasis. */
-  const previewTouch = useCallback((cy: any, target: any | null) => {
-    if (hoverOutRef.current != null) { clearTimeout(hoverOutRef.current); hoverOutRef.current = null; }
-    if (labelsFrozen()) target = null;
-    cy.batch(() => {
-      cy.$('.gb-preview, .gb-preview-hop').removeClass('gb-preview gb-preview-hop');
-      if (diffRef.current || !readableRef.current) {
-        target?.addClass('gb-preview');
-        if (target) (target.isNode() ? target.closedNeighborhood() : target.connectedNodes()).addClass('gb-preview-hop');
+  const highlight = useCallback((cy: any, target: PreviewTarget | null, touch: boolean) => {
+    cancelHoverTimer();
+    const apply = () => {
+      hoverTimerRef.current = null;
+      if (cy.destroyed()) return;
+      // A scene can start or a plate can disappear while waiting for mouse dwell.
+      const frozen = labelsFrozen();
+      const hit = frozen ? null : target;
+      const layer = typeof hit === 'string' && plateAlphaRef.current > 0.01 &&
+        platesRef.current.some((p) => p.layer === hit) ? hit : null;
+      spotlightLayer(layer);
+      const element = hit && typeof hit !== 'string' && !hit.removed() ? hit : null;
+      if (touch) {
+        cy.batch(() => {
+          cy.$('.gb-preview, .gb-preview-hop').removeClass('gb-preview gb-preview-hop');
+          if (element && diffRef.current) {
+            element.addClass('gb-preview');
+            (element.isNode() ? element.closedNeighborhood() : element.connectedNodes()).addClass('gb-preview-hop');
+          }
+        });
+        if (diffRef.current) { replanLabels(cy); drawLabels(cy); return; }
       }
-    });
-    if (!diffRef.current && readableRef.current) applyHover(cy, target);
-    else { replanLabels(cy); drawLabels(cy); }
-  }, [labelsFrozen, applyHover, replanLabels, drawLabels]);
+      applyHover(cy, element, !frozen);
+    };
+    // Touch explores immediately. A mouse dwells on its first target and gets a
+    // grace period over gaps. Once focused, every kind of target switches directly.
+    const focused = hotLayerRef.current != null || painterRef.current?.hoveredId() != null;
+    if (touch || labelsFrozen() || (target != null && focused)) apply();
+    else hoverTimerRef.current = setTimeout(apply, target == null ? HOVER_OUT_MS : HOVER_IN_MS);
+  }, [cancelHoverTimer, labelsFrozen, spotlightLayer, applyHover, replanLabels, drawLabels]);
 
   /** Idle breathing: a self-rescheduling setTimeout chain, not a permanent RAF loop. When nobody is watching the cost is
    *  "compute once every few seconds", not "compute every frame". The same discipline as "no permanent animation" for the
    *  diff overlay in style.ts, kept a cheaper way: a low-frequency timer instead of a frame loop, yielding at once to any
    *  interaction or scene. */
   const armBreath = useCallback((cy: any) => {
-    if (!readableRef.current || breathTimerRef.current != null) return;
+    if (breathTimerRef.current != null) return;
     const tick = () => {
       breathTimerRef.current = null;
       const live = cyRef.current;
@@ -1681,10 +1775,9 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     if (cy && !cy.destroyed()) cy.style(sheetFor(!!diffRef.current));
     const m = mirrorRef.current;
     if (m && !m.destroyed()) m.style(sheetFor(true));
-    // Node size changed, so label anchors move; the readability field toggled, so who draws text changes. Either way, re-verdict once.
-    if (cy && !cy.destroyed()) { if (readable) scheduleReadability(cy); else drawLabels(cy); }
-  }, [lookProfile.nodePalette, lookProfile.edgePalette, lookProfile.nodeSize, lookProfile.edgeWidth, lookProfile.placeholderFlags, theme, nodeScale,
-    readable, sheetFor, scheduleReadability, drawLabels]);
+    if (cy && !cy.destroyed()) scheduleReadability(cy);
+  }, [lookProfile.nodePalette, lookProfile.edgePalette, lookProfile.nodeSize, lookProfile.edgeWidth, theme, nodeScale,
+    sheetFor, scheduleReadability]);
 
   /* Semantic edge strength: one redraw only. */
   useEffect(() => { painterRef.current?.repaint(); }, [semanticOpacity]);
@@ -1727,8 +1820,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     const { visible } = resolvedRef.current;
     const filtering = isFiltering(viewRef.current);
     m.batch(() => {
-      /* **During a tween coordinates belong to the frame loop.** `syncMirror` is called on mirror mount, view change and container
-       * resize, and all of those happen during a switch; `baseRef` then still holds the previous round's target coordinates,
+      /* **During a tween coordinates belong to the frame loop.** `syncMirror` is called on mirror mount and view changes, including during a switch; `baseRef` then still holds the previous round's target coordinates,
        * and writing them would yank the moving left column back to the previous frame. */
       if (!busyRef.current) {
         m.nodes(':childless').forEach((n: any) => { const p = baseRef.current[n.id()]; if (p) n.position(p); });
@@ -1750,11 +1842,10 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     });
     if (cy && !cy.destroyed()) {
       syncingRef.current = true;
-      m.viewport({ zoom: cy.zoom(), pan: { ...cy.pan() } });
+      m.viewport(readViewport(cy));
       syncingRef.current = false;
     }
-    /* **No geometry published before the scene ends.** `syncMirror` is called on mirror mount, view change and container
-     * resize, and all of those happen during a switch. What gets measured then is half-done ("new elements still piled at the
+    /* **No geometry published before the scene ends.** `syncMirror` is called on mirror mount and view changes, including during a switch. What gets measured then is half-done ("new elements still piled at the
      * origin, old ones at the previous frame"); publishing it would paste the glows just taken down back onto a moving graph.
      * The curtain's `syncMirror` runs after `markBusy(false)`, so it still publishes. */
     if (!busyRef.current) setPastGeom(measureDiffGeom(m, leftPastRef.current));
@@ -1768,37 +1859,70 @@ export default function GraphCanvas(props: GraphCanvasProps) {
    *
    * Only leaves are poured: compound parent boxes are derived by cytoscape from their children, so boxes growing / reshaping /
    * merging come for free. */
-  /** Element → detail panel. Clicking a node and clicking a diff halo take the same path; do not write it twice. */
-  const selectEle = useCallback((el: any) => {
-    if (!el || el.empty?.()) return;
-    const d = el.data();
-    if (d.id === VIRTUAL_ROOT) return;
-    setSelected({
-      id: d.id, label: d.label, kind: d.kind, layer: d.layer, origin: d.origin,
-      container: builtRef.current.containers.has(d.id),
-      flags: (el.classes() as string[]).filter((c) => !['gb-node', 'flat', 'container', 'gb-hit', 'gb-preview', 'gb-preview-hop', d.kind].includes(c)),
-      detail: d.detail ?? null,
-    });
+  /** Someone moved the camera mid-flight (wheel, drag, another search): stop right there, the hand beats the animation. */
+  const cancelFly = useCallback(() => {
+    if (flyRef.current != null) { cancelAnimationFrame(flyRef.current); flyRef.current = null; }
   }, []);
 
-  /** Native mouse selection belongs to Cytoscape; touch selects explicitly.
-   * Both diff panes share one inspector, so a touch selection replaces either pane's ring. */
-  const selectTouch = useCallback((target: any | null) => {
-    for (const cy of [cyRef.current, mirrorRef.current]) {
-      if (cy && !cy.destroyed()) cy.$(':selected').unselect();
-    }
-    target?.select();
-    if (target) selectEle(target); else setSelected(null);
-  }, [selectEle]);
+  const flyViewport = useCallback((cy: any, goal: Viewport) => {
+    cancelFly();
+    const view = readViewport(cy);
+    if (view.zoom === goal.zoom && view.pan.x === goal.pan.x && view.pan.y === goal.pan.y) return;
+    if (!resolveSpec(animateRef.current)) { cy.viewport(goal); return; }
+    // Use one coordinate frame throughout, even while the drawer is resizing the canvas.
+    const w = cameraWidth(cy) || 1, h = cy.height() || 1;
+    const path = zoomPath(toRect(view, w, h), toRect(goal, w, h));
+    const duration = Math.min(FLY_MS.max, Math.max(FLY_MS.min, path.S * FLY_MS_PER_S));
+    const start = performance.now();
+    const frame = (now: number) => {
+      flyRef.current = null;
+      if (cy.destroyed()) return;
+      const k = Math.min(1, (now - start) / duration);
+      cy.viewport(k === 1 ? goal : toView(path.at(easeInOut(k)), w, h));
+      if (k < 1) flyRef.current = requestAnimationFrame(frame);
+    };
+    flyRef.current = requestAnimationFrame(frame);
+  }, [cancelFly]);
+
+  const closeDetails = useCallback(() => {
+    const camera = trailRef.current[0]?.returnView;
+    cancelFly();
+    setTrail([]);
+    const cy = cyRef.current;
+    if (camera && cy && !cy.destroyed()) flyViewport(cy, camera);
+  }, [cancelFly, flyViewport]);
+
+  // The inspector owns one identity in the same namespace as the two canvases.
+  // Only actual selection changes paint rings; hover and touch previews stay local.
+  const selectEle = useCallback((el: any | null, frame = false) => {
+    if (!el || el.empty?.() || el.id() === VIRTUAL_ROOT) { closeDetails(); return; }
+    const past = el.cy() === mirrorRef.current;
+    const ui = controlsRef.current;
+    const returnView = trailRef.current[0]?.returnView ?? (ui && ui.detailPanel !== false ? readViewport(el.cy()) : undefined);
+    const item: InspectTarget = el.isNode() ? { node: el.id(), past }
+      : { edge: { source: el.data('source'), target: el.data('target'), kind: el.data('kind') }, past };
+    setTrail([{ item, returnView }]);
+    if (frame) flyToRef.current(item);
+  }, [closeDetails]);
+  const syncSelection = useCallback((cy: any, item?: InspectTarget) => {
+    if (!cy || cy.destroyed()) return;
+    const match = item && inspectionElement(cy, item);
+    cy.batch(() => {
+      cy.$(':selected').difference(match || cy.collection()).unselect();
+      if (match?.length && match.visible()) match.select();
+    });
+  }, []);
+  const targetRef = useRef(target); targetRef.current = target;
+  useEffect(() => {
+    syncSelection(cyRef.current, target);
+    syncSelection(mirrorRef.current, target);
+  }, [target, liveCy, syncSelection]);
 
   const cancelFrames = useCallback(() => {
     const tw = tweenRef.current;
     if (tw) { cancelAnimationFrame(tw.raf); clearTimeout(tw.safety); tweenRef.current = null; }
   }, []);
-  /** Someone moved the camera mid-flight (wheel, drag, another search): stop right there, the hand beats the animation. */
-  const cancelFly = useCallback(() => {
-    if (flyRef.current != null) { cancelAnimationFrame(flyRef.current); flyRef.current = null; }
-  }, []);
+
 
 
   /**
@@ -1881,7 +2005,8 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     cy: any, union: Positions,
     /** @param cameraPlaced the transition already placed the camera; the caller **must not fit again**: another fit is
      *  one extra jump at the end. */
-    after?: (cameraPlaced: boolean) => void,
+    after: (cameraPlaced: boolean) => void,
+    returnView: Viewport | null,
   ) => {
     const spec = resolveSpec(animateRef.current);
     const delta = pendingRef.current;
@@ -1954,17 +2079,17 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       presence: delta ? presenceOf(cy, marksRef.current) : undefined,
     };
 
-    const tooBig = !!spec && Object.keys(union).length > spec.maxNodes;
-    // No animation in a subview: applyView is about to "tighten" the visible part (a subset layout), and both would
-    // fight over the same coordinates, last write wins. Viewing one layer is not a subview (see isNarrowing).
-    const filtering = isNarrowing(viewRef.current);
+    const framing = [cameraWidth(cy), cy.height(), !!diffRef.current, planeKey(viewRef.current)].join('|');
+    const sameFraming = framingRef.current === framing;
+    framingRef.current = framing;
+    const tooBig = !!spec && Object.keys(union).length > MAX_ANIMATED_NODES;
     // If the page is in the background, land directly: rAF is suspended there, nobody watches, and the animation would stall midway.
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
     // Empty delta = the data did not change, only the coordinates did ("Recompute" does this). That is still a real move and
     // should play too. It used to land directly here, making Recompute the only teleporting action of all, while it is the one
     // with the biggest moves.
-    if (!spec || tooBig || filtering || hidden) {
+    if (!spec || tooBig || hidden) {
       onTransitionRef.current?.({
         ...planTransition(delta, dispRef.current, union, planOpts).report,
         layoutMs: layoutMsRef.current, animated: false,
@@ -1972,7 +2097,10 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       collectLeft();
       armed.disarm();
       disarmMirror();
-      settleTo(cy, union, () => after?.(false));
+      settleTo(cy, union, () => {
+        if (returnView) cy.viewport(returnView);
+        after(!!returnView);
+      });
       forgetLeft();
       return;
     }
@@ -1988,8 +2116,18 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     const dropMarks = () => { setDiffGeom(EMPTY_GEOM); setPastGeom(EMPTY_GEOM); };
 
     const t = planTransition(delta, dispRef.current, union, planOpts);
-    onTransitionRef.current?.({ ...t.report, layoutMs: layoutMsRef.current, animated: t.worth });
-    if (!t.worth) { collectLeft(); armed.disarm(); disarmMirror(); settleTo(cy, union, () => after?.(false)); forgetLeft(); return; }
+    const movingCamera = returnView && (Math.abs(returnView.zoom - cy.zoom()) > 1e-6
+      || Math.hypot(returnView.pan.x - cy.pan().x, returnView.pan.y - cy.pan().y) > 0.5);
+    const animated = t.worth || !!movingCamera;
+    onTransitionRef.current?.({ ...t.report, layoutMs: layoutMsRef.current, animated });
+    if (!animated) {
+      collectLeft(); armed.disarm(); disarmMirror();
+      // A translated copy also keeps a user-panned or zoomed view. Initial layout
+      // and changes of pane size or view still need their own framing.
+      settleTo(cy, union, () => after(sameFraming || !!returnView));
+      forgetLeft();
+      return;
+    }
     if (diffRef.current) dropMarks();
 
     /* ── The camera rides **the same timeline** as the nodes ──────────────────────────────────
@@ -2000,25 +2138,27 @@ export default function GraphCanvas(props: GraphCanvasProps) {
      * zoom/pan, then restore everything. Excluding the leavers is the key: the union's bounding box is a ring bigger than the
      * new version, and framing the union leaves a big empty area (the "shrinking into a corner" feeling).
      * Borrowing fitAll beats computing from bounding boxes: the visible set, 2.5D plates and padding all live there. */
-    const cam = () => ({ zoom: cy.zoom(), pan: { ...cy.pan() } });
-    const v0 = cam();
+    const v0 = readViewport(cy);
     const leftBefore = leftRef.current;
     applyPositions(cy, union, false);
-    leftRef.current = new Set();          // only affects what visibleNodes returns, display untouched
+    leftRef.current = leftBefore;        // past scenes' exits never return to this scene's framing
     fitAll(cy);
-    const vU = cam();                     // union framing: includes the half about to vanish
-    leftRef.current = t.leaving;
-    fitAll(cy);
-    const v1 = cam();                     // new version framing
+    const vU = readViewport(cy);                     // union framing: includes the half about to vanish
+    leftRef.current = new Set([...leftBefore, ...t.leaving]);
+    if (!returnView) fitAll(cy);
+    const v1 = returnView ?? readViewport(cy);       // destination in the new layout
     leftRef.current = leftBefore;
-    applyPositions(cy, sampleTransition(t, 0).pos, false);
+    const startPositions = sampleTransition(t, 0).pos;
+    applyPositions(cy, startPositions, false);
+    const mirror = mirrorNow();
+    if (mirror) applyPositions(mirror.m, startPositions, false);
     cy.viewport(v0);
 
     /* The camera moves the **framing box**, not the two numbers zoom/pan.
      *   ① zoom is multiplicative; linear interpolation runs visibly fast / slow midway, while the box half-width interpolated geometrically is even.
      *   ② pan is coupled with zoom; interpolating each separately makes the picture slide oddly while zooming.
      * Converted to "center + half-width", the center goes linear and the half-width geometric, independent of each other. */
-    const W = cy.width() || 1, H = cy.height() || 1;
+    const W = cameraWidth(cy) || 1, H = cy.height() || 1;
     /* **When "open" does not happen there is no union framing to pass through.**
      *
      * The camera is the sum of two legs: `(rU−r0)·open + (r1−rU)·close`. Only when both finish is the sum `r1−r0`.
@@ -2043,7 +2183,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       const settled: Positions = { ...union };
       for (const id of t.leaving) { const q = dispRef.current[id]; if (q) settled[id] = q; }
       // The camera already reached v1 during the scene; this only lands it exactly. **Nobody may fit again.**
-      settleTo(cy, settled, () => { cy.viewport(v1); after?.(true); });
+      settleTo(cy, settled, () => { cy.viewport(v1); after(true); });
       forgetLeft();
     };
 
@@ -2122,36 +2262,45 @@ export default function GraphCanvas(props: GraphCanvasProps) {
 
   /* ── Layout: measure sizes → engine (instant on a cache hit) → pour coordinates → apply the view ─────────── */
   const requestLayout = useCallback(async (cy: any, force = false) => {
-    /* **Measure the graph itself, not its current look.** Node size is a look knob; if it went into sizes, the same data would
-     * solve to different layouts at different slider positions. So swap to the 1× stylesheet, measure, restore; all synchronous,
-     * with no frame showing "how it looked while measuring". On-screen text is on another layer and never comes in here. */
-    const scaled = !diffRef.current && nodeScaleRef.current !== 1;
-    if (scaled) cy.style(sheetFor(false, 1));
-    /* The reskin channel is covering the old skin's width and height (frame 0 is the previous frame). Layout needs the **new skin's**
-     * size; measuring the old one, the same data switched from different previous versions would solve differently. So remove before
-     * measuring and put back after; all synchronous, no frame drawn at the new size. */
-    const sizeProps = SKIN_SIZE_PROPS.join(' ');
-    const worn: [any, Record<string, string>][] = [];
-    for (const g of armedRef.current?.skins ?? []) {
-      if (!SKIN_SIZE_PROPS.some((p) => g.props.split(' ').includes(p))) continue;
-      g.eles.forEach((el: any) => {
-        worn.push([el, Object.fromEntries(SKIN_SIZE_PROPS.map((p) => [p, el.style(p)]))]);
-      });
-    }
-    // Sizes must be measured with everything visible: hidden nodes measure 0×0.
-    // (cytoscape caches label sizes; one no-op display toggle forces a recompute.)
-    cy.batch(() => {
-      for (const [el] of worn) el.removeStyle(sizeProps);
-      cy.nodes().style('display', 'none'); cy.nodes().removeStyle('display');
-    });
     const dims: Record<string, { w: number; h: number }> = {};
-    cy.nodes(':childless').forEach((n: any) => {
-      const d = n.layoutDimensions({ nodeDimensionsIncludeLabels: true });
-      dims[n.id()] = { w: d.w, h: d.h };
-    });
-    dimsRef.current = dims;
-    if (scaled) cy.style(sheetFor(false));
-    if (worn.length) cy.batch(() => { for (const [el, v] of worn) el.style(v); });
+    if (!flow) {
+      /* **Measure the graph itself, not its current look.** Node size is a look knob; if it went into sizes, the same data would
+       * solve to different layouts at different slider positions. So swap to the 1× stylesheet, measure, restore; all synchronous,
+       * with no frame showing "how it looked while measuring". On-screen text is on another layer and never comes in here. */
+      const scaled = !diffRef.current && nodeScaleRef.current !== 1;
+      if (scaled) cy.style(sheetFor(false, 1));
+      /* The reskin channel is covering the old skin's width and height (frame 0 is the previous frame). Layout needs the **new skin's**
+       * size; measuring the old one, the same data switched from different previous versions would solve differently. So remove before
+       * measuring and put back after; all synchronous, no frame drawn at the new size. */
+      const sizeProps = SKIN_SIZE_PROPS.join(' ');
+      const worn: [any, Record<string, string>][] = [];
+      for (const g of armedRef.current?.skins ?? []) {
+        if (!SKIN_SIZE_PROPS.some((p) => g.props.split(' ').includes(p))) continue;
+        g.eles.forEach((el: any) => {
+          worn.push([el, Object.fromEntries(SKIN_SIZE_PROPS.map((p) => [p, el.style(p)]))]);
+        });
+      }
+      // Sizes must be measured with everything visible: hidden nodes measure 0×0.
+      // (cytoscape caches label sizes; one no-op display toggle forces a recompute.)
+      const hiddenBeforeMeasure = cy.nodes().filter((n: any) => n.style('display') === 'none');
+      cy.batch(() => {
+        for (const [el] of worn) el.removeStyle(sizeProps);
+        cy.nodes().style('display', 'none'); cy.nodes().removeStyle('display');
+      });
+      cy.nodes(':childless').forEach((n: any) => {
+        const d = n.layoutDimensions({ nodeDimensionsIncludeLabels: true });
+        // Bounding-box subtraction introduces position-dependent floating-point dust. Keep repeated measurements
+        // of the same skin identical, without losing meaningful label size (1/64 of a graph unit).
+        const size = { w: Math.round(d.w * 64) / 64, h: Math.round(d.h * 64) / 64 };
+        dims[n.id()] = size;
+        const old = dimsRef.current[n.id()];
+        if (!old || old.w !== size.w || old.h !== size.h) framingRef.current = '';
+      });
+      dimsRef.current = dims;
+      if (scaled) cy.style(sheetFor(false));
+      if (worn.length) cy.batch(() => { for (const [el, v] of worn) el.style(v); });
+      hiddenBeforeMeasure.style('display', 'none');
+    }
     /* **Hide the past half again right after measuring.** The "show everything, then undo" above makes cytoscape recompute
      * label sizes (hidden nodes measure 0×0), at the cost of clearing all display values, which wipes the hiding done on mount.
      * It is restored here, before the first await: from the union mounting to the curtain, not a single frame of the right
@@ -2177,7 +2326,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
 
     /** This version's own coordinates. Order as in the `layout` prop: full preset → local cache → solve (fresh / continue).
      *  Browse and compare's new side **use the same function**: same version, same source, so toggling compare moves no node on the new side.
-     *  "Relayout" (force) skips all three and deliberately takes no seed: with one it would converge back to what is on screen, as if not pressed. */
+     *  "Relayout" (force) skips saved coordinates and rebuilds the sector seed in the engine. */
     const ownLayout = async (els: CyElement[]): Promise<{ positions: Positions; source: LayoutInfo['source'] }> => {
       const ids = placedIdsOf(els);
       const preset = presetRef.current;
@@ -2186,9 +2335,11 @@ export default function GraphCanvas(props: GraphCanvasProps) {
         for (const id of ids) positions[id] = { x: preset[id].x, y: preset[id].y };
         return { positions, source: 'preset' };
       }
+      /* Data changes can continue from current flat coordinates. Re-layout rebuilds sectors from the graph,
+       * not from the previous force result; numbered siblings keep their sectors but resample their angular offsets. */
       let known: Positions | undefined;
       if (!force && layoutModeRef.current === 'continue') {
-        const all = { ...preset, ...rawRef.current };
+        const all = { ...preset, ...(rawFlowRef.current ? {} : rawRef.current) };
         known = {};
         for (const id of ids) if (all[id]) known[id] = all[id];
         if (!Object.keys(known).length) known = undefined;
@@ -2227,14 +2378,15 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       let layerOf: Map<string, string>;
       /** Where browse mode's coordinates came from (reported to onLayout); diff does not report, left empty. */
       let layoutSource: LayoutInfo['source'] | null = null;
+      const flowAfter = flow && placeFlow(cy, flow);
       if (dl) {
         const sides = diffSidesRef.current ?? unionSides(dl);
-        const bEls = buildElements(sides.before, profile);
-        const aEls = buildElements(sides.after, profile);
-        const rb = await computeLayout({ ...common, elements: bEls.elements });
+        const bEls = buildForView(sides.before);
+        const aEls = flowVersion ?? buildElements(sides.after, profile);
+        const rb = flowBefore ?? await computeLayout({ ...common, elements: bEls.elements });
         if (runRef.current !== run || cyRef.current !== cy) return;
         // The new side uses exactly the same source as browsing this version (preset / cache / layoutMode), see `ownLayout`.
-        const ra = await ownLayout(aEls.elements);
+        const ra = flowAfter ?? await ownLayout(aEls.elements);
         if (runRef.current !== run || cyRef.current !== cy) return;
         /* Each fusion step is a **local relaxation**, not another force run.
          *
@@ -2249,7 +2401,13 @@ export default function GraphCanvas(props: GraphCanvasProps) {
         const solve: DiffSolve = async (side, seed, iterations, fixed) => {
           const els = side === 'before' ? bEls : aEls;
           const ids = els.elements.filter((el) => !el.data.source).map((el) => el.data.id as string);
-          return relaxOverlaps(seed, relaxNodes(ids, dims, fixed), iterations);
+          const geometry = side === 'before' ? flowBefore : flowAfter;
+          const nodes = relaxNodes(ids, dims, fixed);
+          if (geometry) for (const n of nodes) {
+            const box = geometry.ink.get(n.id);
+            if (box) { n.w = box.x2 - box.x1; n.h = box.y2 - box.y1; }
+          }
+          return relaxOverlaps(seed, nodes, iterations);
         };
         /* **In a single column rounds are always 0.** Fusion assumes "only in old" and "only in new" never share a frame,
          * which is why they may occupy the same area; in a single column both are drawn, the assumption fails, and fusion would
@@ -2264,8 +2422,17 @@ export default function GraphCanvas(props: GraphCanvasProps) {
          * Both instances get **the same** coordinates; the only difference between columns is "who is visible". So framing has one
          * basis too (the union), and the columns line up. */
         positions = { ...fused.past, ...fused.now };
+        if (flowAfter && flowBefore) {
+          const box: Bounds = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
+          includeFlowAt(box, flowBefore, fused.past);
+          includeFlowAt(box, flowAfter, fused.now);
+          if (Number.isFinite(box.x1)) flowAfter.bounds = box;
+        }
         layerOf = new Map([...bEls.layerOf, ...aEls.layerOf]);
         onDiffLayoutRef.current?.({ steps: fused.steps, layoutMs: Math.round(performance.now() - t0) });
+      } else if (flowAfter) {
+        positions = flowAfter.positions;
+        layerOf = built.layerOf;
       } else {
         /* **Layout solves "the new version itself", not the union.**
          *
@@ -2313,21 +2480,47 @@ export default function GraphCanvas(props: GraphCanvasProps) {
        * ③ comes **after** ②. The other way round, leavers would first get a "sit nearby" spot near the centroid,
        * and ②'s fill would never get its turn: fading in place would become teleporting to the centroid and then fading. */
       const stay = [...leaving].filter((id) => !positions[id] && dispRef.current[id]);
-      seatOrphans(positions, built);
+      // The retained union also contains exits from past scenes. They are neither layout nodes nor arrivals.
+      // Current exits keep their previous screen coordinates below, without expanding the flat layer bounds.
+      seatOrphans(positions, built, new Set([...leftRef.current, ...leaving]));
       /* What the solve gives is flat; it is raised by the current view (one layer / all) to the right fraction before going to the
        * transition. ②'s fill comes after this: the previous frame already is screen coordinates and must not be projected again. */
+      forgetInspectionViews();
       rawRef.current = positions;
+      rawFlowRef.current = !!flow;
       layerOfRef.current = layerOf;
       const t = viewRef.current.planes ? 1 : 0;
-      const placed = projectAt(positions, t);
+      const placed = t ? projectAt(positions, t) : { positions: { ...positions }, plates: [] };
+      if (t && viewRef.current.layers) placed.positions = { ...positions, ...placed.positions };
+      // Register after projection, before mixing exits into the target. Shift the
+      // old world and counter-shift its camera atomically: frame zero stays at the
+      // same screen pixels and every endpoint (including plates and diff) stays canonical.
+      const previous = dispRef.current;
+      const before: Positions = Object.create(null), after: Positions = Object.create(null);
+      for (const id of visibleFrameRef.current) if (previous[id]) before[id] = previous[id];
+      const target = diffSidesRef.current?.after ?? model;
+      for (const id of frameIds(visibleNodes(cy))) {
+        if (target.index.has(id) && placed.positions[id]) after[id] = placed.positions[id];
+      }
+      const shift = frameTranslation(before, after);
+      if (shift.x || shift.y) {
+        for (const [id, p] of Object.entries(previous)) previous[id] = { x: p.x + shift.x, y: p.y + shift.y };
+        cy.panBy({ x: -shift.x * cy.zoom(), y: -shift.y * cy.zoom() });
+      }
       for (const id of stay) placed.positions[id] = dispRef.current[id];
       planeTRef.current = t;
-      planeKeyRef.current = planeKey(viewRef.current);
+      projectedViewRef.current = viewRef.current;
       layerAlphaRef.current = new Map();
       baseRef.current = placed.positions;
-      tightenedRef.current = false;
       showPlates(litPlates(placed.plates, shownIn(viewRef.current)), t);
       setProg(null);
+      const bookmark = !scope.active && props.restoreCamera.current;
+      const anchor = bookmark && after[bookmark.id];
+      const returnView = anchor && bookmark ? { zoom: bookmark.zoom, pan: {
+        x: cameraWidth(cy) / 2 + bookmark.dx - anchor.x * bookmark.zoom,
+        y: cy.height() / 2 + bookmark.dy - anchor.y * bookmark.zoom,
+      } } : null;
+      if (bookmark) props.restoreCamera.current = null;
       playTransition(cy, placed.positions, (cameraPlaced) => {
         // Curtain, gate opens. The queued one plays now (the prop did not change, so pull the trigger ourselves).
         markBusy(false);
@@ -2336,18 +2529,24 @@ export default function GraphCanvas(props: GraphCanvasProps) {
         // On the path that played, the camera is already at v1, so **no fit here**: another fit is one extra jump
         // after the curtain. Only the path that did not play (landing directly) sets the camera here.
         applyView({ fit: !cameraPlaced });
-        sightRef.current = sightKey(viewRef.current);
-        if (plateAlphaRef.current > 0 || diffRef.current) setViewport({ zoom: cy.zoom(), pan: { ...cy.pan() } });
+        const destination = props.destination.current;
+        if (destination && !scope.active) {
+          props.destination.current = null;
+          setTrail([{ item: destination, returnView: readViewport(cy) }]);
+          flyToRef.current(destination);
+        }
+        sightRef.current = planeKey(viewRef.current);
+        if (plateAlphaRef.current > 0 || diffRef.current) setViewport(readViewport(cy));
         syncMirror();
         // A relayout was owed during the scene: pay it now (a data switch takes priority, it relays out by itself). A layer switch rides along.
         if (!missedRef.current && owedLayoutRef.current) { flushOwedRef.current?.(); return; }
         // The view changed (one layer / all) during the scene: play that part now.
-        if (planeKeyRef.current !== planeKey(viewRef.current)) playPlanesRef.current?.(cy);
+        if (planeKey(projectedViewRef.current) !== planeKey(viewRef.current)) playPlanesRef.current?.(cy);
         // After the show, re-verdict labels once and fade to the new verdict. If the camera did not move there is no viewport event, so call it ourselves.
         scheduleReadability(cy);
         const want = pendingPickRef.current;
         if (want) { pendingPickRef.current = null; pickRef.current(want); }
-      });
+      }, returnView);
     } catch (err) {
       // A crashed layout must still open the gate, or this canvas never accepts new data again.
       pendingRef.current = null;
@@ -2363,33 +2562,33 @@ export default function GraphCanvas(props: GraphCanvasProps) {
        * that overlay belongs to it now. */
       if (runRef.current === run) setProg(null);
     }
-  }, [built, pool, profile, applyView, playTransition, markBusy, sheetFor, scheduleReadability, projectAt, showPlates]);
+  }, [built, buildForView, flow, flowBefore, flowVersion, pool, profile, model, scope.active, applyView, playTransition, markBusy, sheetFor, scheduleReadability, projectAt, showPlates, frameIds, visibleNodes, forgetInspectionViews]);
 
   /* ── Layers: raise, flatten, switch layer ─────────────────────────────────────────
    *
-   * There is only one set of coordinates (flat); one layer and all are the same affine map run partway (`projectAt(raw, t)`),
-   * so nothing is recomputed or rebuilt here, just three things following the same moment:
-   *   position  t from one end to the other, projected every frame
+   * Three things follow the same moment:
+   *   position  from the displayed coordinates to the newly projected stack
    *   presence  the incoming layer brightens 0 → 1, the outgoing one dims 1 → 0 (an edge takes the darker of its ends)
    *   camera    the framing box from now to the end (end = visible set under the new view + plates)
    * Plate opacity is t. Switching again midway continues from the current t and brightness, never backwards. */
   const playPlanes = useCallback((cy: any) => {
+    forgetInspectionViews();
     if (planeTweenRef.current != null) { cancelAnimationFrame(planeTweenRef.current); planeTweenRef.current = null; }
     cancelFly();
     const v = viewRef.current;
-    const prevKey = planeKeyRef.current;
-    planeKeyRef.current = planeKey(v);
-    sightRef.current = sightKey(v);
+    const previous = projectedViewRef.current;
+    projectedViewRef.current = v;
+    sightRef.current = planeKey(v);
     const raw = rawRef.current;
     const t0 = planeTRef.current, t1 = v.planes ? 1 : 0;
-    const end = projectAt(raw, t1);
-    const shownBefore = prevKey.split('|')[1];
-    const before = shownBefore ? new Set(shownBefore.split(',')) : null;
+    const before = previous?.layers ? new Set(previous.layers) : null;
     const after = v.layers?.length ? new Set(v.layers) : null;
+    const end = projectAt(raw, t1, t1 ? v.layers : previous?.layers ?? null);
+    if (!t1) end.positions = raw;
     const layers = profileRef.current.layers.map((l) => l.id);
     const a0 = new Map(layers.map((l) => [l, layerAlphaRef.current.get(l) ?? (!before || before.has(l) ? 1 : 0)]));
     const a1 = new Map(layers.map((l) => [l, !after || after.has(l) ? 1 : 0]));
-    const endPlates = litPlates(end.plates, (l) => a1.get(l) ?? 1);
+    const endPlates = t1 ? end.plates : [];
     const insts = [cy, mirrorRef.current].filter((x) => x && !x.destroyed());
 
     /* The incoming layer goes on stage first (display), brightness from 0. Without that its bounding box cannot be measured
@@ -2450,10 +2649,10 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       showPlates(endPlates, t1);
     };
 
-    // Subview (tightened coordinates), animation off, page in the background: land directly.
+    // Land directly when animation is disabled or the page is in the background.
     const spec = resolveSpec(animateRef.current);
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    if (!spec || hidden || isNarrowing(v) || !Object.keys(raw).length) {
+    if (!spec || hidden || !Object.keys(raw).length) {
       finish();
       applyView();
       syncMirror();
@@ -2462,14 +2661,21 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     }
 
     // End framing: place at the end, measure once, put back as it was. Same frame, never seen on screen.
-    const W = cy.width() || 1, H = cy.height() || 1;
-    const v0: Viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+    const W = cameraWidth(cy) || 1, H = cy.height() || 1;
+    const v0 = readViewport(cy);
     const from = { ...dispRef.current };
     const platesBefore = platesRef.current;
+    const startPlates = t0 === 0 && t1 ? projectAt(raw, 0).plates : platesBefore;
+    const starts = new Map(startPlates.map(p => [p.layer, p]));
+    const ends = new Map(end.plates.map(p => [p.layer, p]));
+    const platePairs = [...new Set([...starts.keys(), ...ends.keys()])].map(id => {
+      const a = starts.get(id), b = ends.get(id);
+      return [a ?? b!, b ?? a!] as const;
+    });
     cy.batch(() => groups[0].leaves.forEach((n: any) => { const q = end.positions[n.id()]; if (q) n.position(q); }));
     platesRef.current = endPlates;
     fitAll(cy);
-    const v1: Viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+    const v1 = readViewport(cy);
     platesRef.current = platesBefore;
     cy.batch(() => groups[0].leaves.forEach((n: any) => { const q = from[n.id()]; if (q) n.position(q); }));
     cy.viewport(v0);
@@ -2482,14 +2688,23 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       const k = Math.min(1, (now - start) / PLANE_MS);
       const e = easeInOut(k);
       const t = t0 + (t1 - t0) * e;
-      const at = projectAt(raw, t);
-      place(at.positions);
+      const mix = (a: number, b: number) => a + (b - a) * e;
+      const pair = (a: [number, number], b: [number, number]): [number, number] => [mix(a[0], b[0]), mix(a[1], b[1])];
+      const positions: Positions = Object.create(null);
+      for (const [id, dest] of Object.entries(end.positions)) {
+        const start = from[id] ?? dest;
+        positions[id] = { x: mix(start.x, dest.x), y: mix(start.y, dest.y) };
+      }
+      place(positions);
       planeTRef.current = t;
       const al = alphaAt(e);
       layerAlphaRef.current = al;
       paintAlpha(al);
-      showPlates(litPlates(at.plates, (l) => al.get(l) ?? 1), t);
-      cy.viewport(toView(lerpRect(r0, r1, e), cy.width() || W, cy.height() || H));
+      const plates = platePairs.map(([a, b]) => ({
+        ...b, points: b.points.map((p, i) => pair(a.points[i], p)), anchor: pair(a.anchor, b.anchor),
+      }));
+      showPlates(litPlates(plates, (l) => al.get(l) ?? 1), t);
+      cy.viewport(toView(lerpRect(r0, r1, e), cameraWidth(cy) || W, cy.height() || H));
       if (k < 1) { planeTweenRef.current = requestAnimationFrame(frame); return; }
       finish();
       applyView({ fit: false });
@@ -2498,63 +2713,61 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       scheduleReadability(cy);
     };
     planeTweenRef.current = requestAnimationFrame(frame);
-  }, [projectAt, showPlates, fitAll, applyView, syncMirror, scheduleReadability, cancelFly]);
+  }, [projectAt, showPlates, fitAll, applyView, syncMirror, scheduleReadability, cancelFly, forgetInspectionViews]);
   playPlanesRef.current = playPlanes;
 
-  /** Fly to a node: far ones pull back first and then push in (see zoomPath in camera.ts), landing at a size where the label fits.
-   *  `around` = frame it and its hop (double click): the whole hop fits on screen with a margin, but it never pushes in beyond
-   *  "the label fits", so a lone node is not shoved to full screen. */
-  const flyTo = useCallback((id: string, around = false) => {
-    const cy = cyRef.current;
-    if (!cy || cy.destroyed() || busyRef.current || planeTweenRef.current != null) return;
-    const n = cy.$id(id);
-    if (n.empty() || !n.visible()) return;
+  /** Frame the inspected object in the exposed part of its own pane. Both diff panes share the resulting viewport. */
+  const flyTo = useCallback((item: InspectTarget, preview = false) => {
     cancelFly();
-    const W = cy.width() || 1, H = cy.height() || 1;
-    const p = n.position();
-    let cx = p.x, cyy = p.y;
-    let z1 = Math.min(cy.maxZoom(), Math.max(cy.zoom(), FLY_ZOOM));
-    if (around) {
-      const hood = n.closedNeighborhood('node').filter((x: any) => x.visible() && x.id() !== VIRTUAL_ROOT);
-      const bb = hood.boundingBox({ includeLabels: false });
-      cx = (bb.x1 + bb.x2) / 2; cyy = (bb.y1 + bb.y2) / 2;
-      const PAD = 60;
-      const fit = Math.min((W - 2 * PAD) / Math.max(bb.w, 1), (H - 2 * PAD) / Math.max(bb.h, 1));
-      z1 = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), FLY_ZOOM * 1.5, fit));
-    }
-    const a = toRect({ zoom: cy.zoom(), pan: cy.pan() }, W, H);
-    const b = { cx, cy: cyy, hw: W / (2 * z1) };
-    if (!resolveSpec(animateRef.current)) { cy.viewport(toView(b, W, H)); return; }
-    const path = zoomPath(a, b);
-    const dur = Math.min(FLY_MS.max, Math.max(FLY_MS.min, path.S * FLY_MS_PER_S));
-    const start = performance.now();
-    const frame = (now: number) => {
+    const cy = item.past && mirrorRef.current ? mirrorRef.current : cyRef.current;
+    if (!cy || cy.destroyed()) return;
+    const startFlight = () => {
       flyRef.current = null;
-      if (cyRef.current !== cy || cy.destroyed()) return;
-      const k = Math.min(1, (now - start) / dur);
-      // Measure the canvas every frame: the detail panel may open mid-flight and narrow the canvas; the framing box is in graph coordinates, so the center still matches.
-      cy.viewport(toView(path.at(easeInOut(k)), cy.width() || W, cy.height() || H));
-      if (k < 1) flyRef.current = requestAnimationFrame(frame);
+      if (cy.destroyed()) return;
+      const stage = stageRef.current;
+      const drawer = stage?.nextElementSibling;
+      // Measure after the opening animation: the side panel changes the pane width,
+      // while the bottom sheet covers part of a canvas whose size never changes.
+      if (busyRef.current || planeTweenRef.current != null || drawer?.getAnimations().some(a => a.playState === 'running')) {
+        flyRef.current = requestAnimationFrame(startFlight);
+        return;
+      }
+      const el = inspectionElement(cy, item);
+      if (!el.length || !el.visible()) return;
+      const W = cameraWidth(cy), H = cy.height();
+      const pane = cy.container().getBoundingClientRect();
+      const top = Math.max(0, (stage?.querySelector('.gb-bar')?.getBoundingClientRect().bottom ?? pane.top) - pane.top);
+      const bottom = drawer && getComputedStyle(drawer).position === 'absolute'
+        ? Math.min(H, drawer.getBoundingClientRect().top - pane.top) : H;
+      if (W <= 0 || bottom <= top) return;
+      const node = el.isNode();
+      const shown = (n: any) => n.visible() && n.id() !== VIRTUAL_ROOT &&
+        (diffRef.current || !painterRef.current?.hidden(n.id()));
+      const nodes = !node ? el.connectedNodes() : preview ? el :
+        el.connectedEdges('.contains').filter((e: any) => e.visible()).connectedNodes().filter(shown).union(el);
+      const bb = { ...nodes.boundingBox({ includeLabels: false, includeOverlays: false, includeUnderlays: false }) };
+      const frame = node && !preview && cy.scratch('_gbFrameBounds')?.(el.id());
+      if (frame) include(bb, frame);
+      const goal = inspectionViewport(readViewport(cy), bb, W, top, bottom, cy.minZoom(), cy.maxZoom(),
+        preview ? 'preview' : node ? 'node' : 'edge');
+      if (goal) flyViewport(cy, goal);
     };
-    flyRef.current = requestAnimationFrame(frame);
-  }, [cancelFly]);
+    flyRef.current = requestAnimationFrame(startFlight);
+  }, [cancelFly, flyViewport]);
 
   const flyToRef = useRef(flyTo); flyToRef.current = flyTo;
 
   /* ── Instance lifecycle: rebuild only when the element set really changed ─────────────────────────── */
   useEffect(() => {
-    if (!containerRef.current) return;
+    // The compare solver needs both independently measured versions before seating either pane.
+    if (!containerRef.current || (diff && flow && !flowBefore)) return;
     let cy: any = null;
     let ro: ResizeObserver | null = null;
     let detach: (() => void) | null = null;
     let cancelled = false;
     (async () => {
-      // fcose is only for subview tightening (applyView); whole-graph layout runs in layout/.
-      const [{ default: cytoscape }, { default: fcose }, { default: coseBilkent }] = await Promise.all([
-        import('cytoscape'), import('cytoscape-fcose'), import('cytoscape-cose-bilkent'),
-      ]);
+      const { default: cytoscape } = await import('cytoscape');
       if (cancelled || !containerRef.current) return;
-      cytoscape.use(fcose as any); cytoscape.use(coseBilkent as any);
       cy = cytoscape({
         container: containerRef.current,
         elements: built.elements,
@@ -2562,7 +2775,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
         // The real layout runs in requestLayout below (sizes first); preset only keeps this frame from flying around.
         layout: { name: 'preset' },
         // We take over the wheel ourselves (see below), so cytoscape's default "wheel = zoom" is off.
-        userZoomingEnabled: false, minZoom: 0.02, maxZoom: 4,
+        userZoomingEnabled: false, minZoom: rawView.flow ? 1e-8 : 0.02, maxZoom: 4,
       });
 
       // A changed element set is a new instance: every node in it piles at (0,0) and the camera resets to
@@ -2573,6 +2786,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       // channels that need no coordinates (presence, look) get their base points right here. The union contains every element
       // of the previous version, so coordinates are complete; after this block the picture is the last frame before the switch, and a slow layout only lingers longer.
       const prevView = prevViewportRef.current;
+      const restoringCamera = !scope.active && !!props.restoreCamera.current;
       if (prevView) cy.viewport(prevView);
       seatFromLastFrame(cy, dispRef.current, (q) => built.parentOf.get(q));
       /* **Frame 0 in place.** Positions are already laid back from the previous frame; the "presence" and "look" channels are
@@ -2583,74 +2797,71 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       /* Painter: in browse mode nodes and edges are drawn by paint.ts (cytoscape still owns data, style, layout and transitions).
        * Same switch as the text layer: when we draw text we draw nodes and edges too; in diff columns or with the readability field
        * off everything is cytoscape as is. Asked every frame, so flipping the switch takes effect without rebuilding. */
+      const layers = flow ? installFlowFrames(cy, flowTree(built.elements), () => themeRef.current.canvas,
+        id => painterRef.current?.dimOf(id) ?? 1) : undefined;
       painterRef.current = installPainter(cy, {
-        active: () => !diffRef.current && readableRef.current,
+        layers,
+        active: () => !diffRef.current,
         theme: () => themeRef.current,
         semanticOpacity: () => semanticOpacityRef.current,
         nodeScale: () => nodeScaleRef.current,
       });
       // Hidden kinds apply right away: waiting for applyView would draw them through the whole layout + transition.
-      if (!diffRef.current && readableRef.current) {
+      if (!diffRef.current) {
         painterRef.current.mute(viewRef.current.hiddenNodeKinds ?? [], viewRef.current.hiddenEdgeKinds ?? []);
       }
       // Third channel: labels drawn from the ledger. The text layer survives rebuilds and so does the ledger, so this frame's text is
       // the previous frame's; after that each cytoscape redraw redraws the text (nodes move, text sticks to them).
       drawLabels(cy);
       cy.on('render', () => drawLabels(cy));
+      cy.on('resize', () => scheduleReadability(cy));
 
-      /* Frame everything the first time the canvas gets a size; later size changes (inspector opening, window resize) **do not move
-       * the camera**: same zoom, same pan; the canvas's top-left did not move, so the graph does not move a pixel. Only when the selected
-       * node would be covered does it shift just enough to show it.
-       *
-       * Without a selection it used to be "the point at the center stays at the center", so opening and closing were asymmetric: click a
-       * node to open the inspector (selected, no move), click empty space to close (selection gone first, centered, shifts right by half
-       * an inspector); a few rounds and the graph walked off screen. One rule, symmetric open and close, so nothing accumulates. */
+      // Cytoscape debounces bitmap resizing. Only the camera needs the live exposed width while dragging.
       let lastW = 0, lastH = 0;
       const refit = () => {
         const el = containerRef.current;
         if (!el) return;
-        const w = el.clientWidth, h = el.clientHeight;
+        const w = cameraWidth(cy), h = el.clientHeight;
         if (w === 0 || h === 0 || (w === lastW && h === lastH)) return;
         const first = lastW === 0;
         lastW = w; lastH = h;
-        const pan = cy.pan();
-        cy.resize();
-        if (first) { fitAll(cy); return; }
+        if (first) {
+          // A rebuilt instance already inherited its camera. The pending layout
+          // owns the next fit once it has real coordinates.
+          if (!prevView && !restoringCamera && !busyRef.current) {
+            cy.resize(); // The container may have been hidden at mount.
+            fitAll(cy);
+          }
+          return;
+        }
         const sel = cy.nodes(':selected').filter((n: any) => n.visible());
         if (!sel.length) return;
         const x = sel[0].renderedPosition().x, margin = 72;
-        if (x > w - margin) cy.pan({ x: pan.x - (x - (w - margin)), y: pan.y });
-        // The text layer follows the new size at once, without waiting for cytoscape's next render.
-        drawLabels(cy);
+        if (x > w - margin) cy.panBy({ x: w - margin - x, y: 0 });
       };
       ro = new ResizeObserver(refit);
       ro.observe(containerRef.current);
+      if (stageRef.current) ro.observe(stageRef.current);
 
       // Select / deselect: the forced-label set changed, re-verdict.
-      cy.on('select', 'node', (evt: any) => { ringsRef.current.set(evt.target.id(), performance.now()); runRing(cy); });
-      cy.on('unselect', 'node', (evt: any) => { ringsRef.current.delete(evt.target.id()); drawLabels(cy); });
+      installSelectionHalo(cy, () => themeRef.current.selected, () => !diffRef.current);
       cy.on('select unselect', 'node', () => scheduleReadability(cy));
       /* The synthetic virtual root (called Overview by default) is not data and has no details. It used to be selectable: a
        * selection ring appeared but the inspector did not open, which looked broken. Now it is not selectable; clicking it is clicking empty space. */
       cy.$id(VIRTUAL_ROOT).unselectify();
       detach = installGraphInput(cy, containerRef.current!, {
-        interact: touchInteraction, cancelFly, selectTouch,
-        select: (target) => target ? selectEle(target) : setSelected(null),
-        hover: (target) => setHover(cy, target),
-        preview: (target) => previewTouch(cy, target),
-        // The first click opens the inspector: let its new width settle before framing.
-        focus: (id) => requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (!cy.destroyed()) flyToRef.current(id, true);
-        })),
+        interact: touchInteraction, cancelFly, select: selectEle,
+        hover: (target) => highlight(cy, target, false),
+        preview: (target) => highlight(cy, target, true),
       });
       cy.on('viewport', () => {
         // Layer plates and diff halos are "overlays drawn in graph coordinates"; if present they must follow (including while plates fade out).
-        if (plateAlphaRef.current > 0 || diffRef.current) setViewport({ zoom: cy.zoom(), pan: { ...cy.pan() } });
+        if (plateAlphaRef.current > 0 || diffRef.current) setViewport(readViewport(cy));
         // The mirror follows. `syncingRef` is the loop guard: the mirror syncs back too.
         const m = mirrorRef.current;
         if (m && !m.destroyed() && !syncingRef.current) {
           syncingRef.current = true;
-          m.viewport({ zoom: cy.zoom(), pan: { ...cy.pan() } });
+          m.viewport(readViewport(cy));
           syncingRef.current = false;
         }
         // The label channel follows the viewport: zoom / pan / programmatic fit / the camera in a transition all come in through here;
@@ -2662,9 +2873,9 @@ export default function GraphCanvas(props: GraphCanvasProps) {
       cyRef.current = cy;
       // New data usually invalidates the selection. Edits are the exception: the edited node is the one in hand, the detail panel should not blink away.
       const keep = keepSelRef.current;
-      keepSelRef.current = null;
-      if (keep && cy.$id(keep).nonempty()) cy.$id(keep).select();
-      else setSelected(null);
+      keepSelRef.current = undefined;
+      if (keep) syncSelection(cy, keep);
+      else setTrail([]);
       setLiveCy(cy);
       onReady?.(cy);
       // A new instance's first layout counts as "playing" too: changes needing relayout that arrive meanwhile queue behind it instead of competing.
@@ -2675,21 +2886,21 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     return () => {
       cancelled = true;
       cancelFrames();
-      if (cy && !cy.destroyed()) prevViewportRef.current = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+      if (cy && !cy.destroyed()) prevViewportRef.current = readViewport(cy);
       if (readabilityRafRef.current != null) { cancelAnimationFrame(readabilityRafRef.current); readabilityRafRef.current = null; }
       if (settleTimerRef.current != null) { clearTimeout(settleTimerRef.current); settleTimerRef.current = null; }
       if (breathTimerRef.current != null) { clearTimeout(breathTimerRef.current); breathTimerRef.current = null; }
-      if (hoverOutRef.current != null) { clearTimeout(hoverOutRef.current); hoverOutRef.current = null; }
+      cancelHoverTimer();
       if (planeTweenRef.current != null) { cancelAnimationFrame(planeTweenRef.current); planeTweenRef.current = null; }
       cancelFly();
       painterRef.current?.dispose(); painterRef.current = null;
       ro?.disconnect(); detach?.(); cy?.destroy(); cyRef.current = null;
+      spotlightLayer(null);
     };
-    // The only dependency is built, and built only changes with model / profile.
-    // Layers / sources / search / focus are not among them, so they never come here to rebuild the instance.
+    // Rebuild for changed elements or a new reference layout.
     // `!!diff` is a boolean: rebuild only when **entering or leaving diff mode** (the stylesheet gains or loses a layer);
     // a different delta does not count: then the model changed too, and built handles it.
-  }, [built, profile, !!diff]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [built, profile, !!diff, flowBefore]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── The left column mirror ────────────────────────────────────────────────────────
    * Independent of the main instance's lifecycle because it can be toggled at any time without rebuilding the main one… but the stylesheet and
@@ -2698,7 +2909,6 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   useEffect(() => {
     if (!diff || !pastBuilt || !mirrorElRef.current) return;
     let m: any = null;
-    let ro: ResizeObserver | null = null;
     let detach: (() => void) | null = null;
     let cancelled = false;
     (async () => {
@@ -2709,30 +2919,32 @@ export default function GraphCanvas(props: GraphCanvasProps) {
         elements: pastBuilt.elements,
         style: sheetFor(true),
         layout: { name: 'preset' },
-        userZoomingEnabled: false, minZoom: 0.02, maxZoom: 4,
+        userZoomingEnabled: false, minZoom: rawView.flow ? 1e-8 : 0.02, maxZoom: 4,
       });
       /* **Frame 0 coordinates.** Same reason as when the main instance mounts, and the left column needs it more: its ids get
        * renamed by matching, and none of the old names in `baseRef` match. */
       seatFromLastFrame(m, dispRef.current, (q) => pastBuilt.parentOf.get(q));
       mirrorRef.current = m;
+      if (pastFlow) {
+        setMeasuredPast(placeFlow(m, pastFlow));
+        installFlowFrames(m, pastFlow, () => themeRef.current.canvas, () => 1);
+      }
+      installSelectionHalo(m, () => themeRef.current.selected);
+      syncSelection(m, targetRef.current);
       // Clicking a node on the left takes the same path as on the right: there is one detail panel.
       m.$id(VIRTUAL_ROOT).unselectify();
       detach = installGraphInput(m, mirrorElRef.current, {
-        interact: touchInteraction, cancelFly, selectTouch,
-        select: (target) => target ? selectEle(target) : setSelected(null),
-        preview: (target) => previewTouch(m, target),
+        interact: touchInteraction, cancelFly, select: selectEle,
+        preview: (target) => highlight(m, target, true),
       });
       // Drag / zoom on the left and the right follows (the main instance's viewport event brings the overlay along).
       m.on('viewport', () => {
         const cy = cyRef.current;
         if (!cy || cy.destroyed() || syncingRef.current) return;
         syncingRef.current = true;
-        cy.viewport({ zoom: m.zoom(), pan: { ...m.pan() } });
+        cy.viewport(readViewport(m));
         syncingRef.current = false;
       });
-      const el = mirrorElRef.current;
-      ro = new ResizeObserver(() => { if (!m.destroyed()) { m.resize(); syncMirror(); } });
-      ro.observe(el);
       syncMirror();
       // Text: redrawn with its own column; judged once on mount.
       m.on('render', () => drawLabels(m));
@@ -2746,9 +2958,10 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     })();
     return () => {
       cancelled = true;
-      ro?.disconnect(); detach?.();
+      detach?.();
       if (m && !m.destroyed()) m.destroy();
       mirrorRef.current = null;
+      if (pastFlow) setMeasuredPast(null);
       mirrorLabelsRef.current = new Map();
     };
   }, [pastBuilt, profile, !!diff, selectEle, syncMirror, armMirror, drawLabels, scheduleReadability]);
@@ -2757,17 +2970,17 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   useEffect(() => { syncMirror(); }, [resolved, syncMirror]);
 
   /* The view changed. Three cases, three paths, none rebuilds or relays out:
-   *   · the view changed (one layer / all) → play an affine (playPlanes). If a scene is playing, wait and play it at the curtain.
+   *   · the view changed (one layer / all) → animate the layer projection (playPlanes). If a scene is playing, wait and play it at the curtain.
    *   · the visible set changed (focus, source) → toggle display, reframe.
    *   · only the search term changed → toggle highlights, **camera stays**: a camera jump per keystroke is unusable. */
   useEffect(() => {
     const cy = cyRef.current;
     const live = cy && !cy.destroyed() && Object.keys(rawRef.current).length > 0;
-    if (live && planeKey(view) !== planeKeyRef.current) {
+    if (live && !view.flow && planeKey(view) !== planeKey(projectedViewRef.current)) {
       if (!busyRef.current) playPlanes(cy);
       return;
     }
-    const sight = sightKey(view);
+    const sight = planeKey(view);
     applyView({ fit: sight !== sightRef.current });
     sightRef.current = sight;
     if (cy && !cy.destroyed()) scheduleReadability(cy);
@@ -2789,7 +3002,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     owedLayoutRef.current = null;
     if (owed) layoutNow(owed.force);
   };
-  /* "Relayout" in the canvas menu: solve the same data again from a random start and animate as usual. Not in diff (that has fusion knobs). */
+  /* "Relayout": discard cached coordinates and solve from the forest's sector seed. Not in diff (that has fusion knobs). */
   const relayout = useCallback(() => { if (!diffRef.current) layoutNow(true); }, [layoutNow]);
   /* `layout` / `layoutMode` changed: fetch coordinates again in order (preset → cache → solve) and animate as usual. They used to be
    * read only on the next data switch: setting layout to null got no reaction at all. Same in compare mode: the new side uses the same source. */
@@ -2820,7 +3033,7 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     if (!cy || !el) return;
     cancelFly();
     cy.animate({
-      zoom: { level: cy.zoom() * (dir === 1 ? 1.4 : 1 / 1.4), renderedPosition: { x: el.clientWidth / 2, y: el.clientHeight / 2 } },
+      zoom: { level: cy.zoom() * (dir === 1 ? 1.4 : 1 / 1.4), renderedPosition: { x: cameraWidth(cy) / 2, y: el.clientHeight / 2 } },
       duration: 180, easing: 'ease-out-cubic',
     });
   }, [cancelFly]);
@@ -2829,30 +3042,12 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     if (!cy) return;
     cancelFly();
     // Fit to window flies too, no jump: measure the end and take the same path.
-    const W = cy.width() || 1, H = cy.height() || 1;
-    const v0: Viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+    const v0 = readViewport(cy);
     fitAll(cy);
-    const v1: Viewport = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+    const v1 = readViewport(cy);
     cy.viewport(v0);
-    if (!resolveSpec(animateRef.current)) { cy.viewport(v1); return; }
-    const path = zoomPath(toRect(v0, W, H), toRect(v1, W, H));
-    const dur = Math.min(FLY_MS.max, Math.max(FLY_MS.min, path.S * FLY_MS_PER_S));
-    const start = performance.now();
-    const frame = (now: number) => {
-      flyRef.current = null;
-      if (cyRef.current !== cy || cy.destroyed()) return;
-      const k = Math.min(1, (now - start) / dur);
-      cy.viewport(toView(path.at(easeInOut(k)), cy.width() || W, cy.height() || H));
-      if (k < 1) flyRef.current = requestAnimationFrame(frame);
-    };
-    flyRef.current = requestAnimationFrame(frame);
-  }, [fitAll, cancelFly]);
-
-  const controls = useMemo(() => {
-    const out = {} as Record<ControlId, boolean>;
-    for (const c of ALL_CONTROLS) out[c] = props.controls?.[c] ?? true;
-    return out;
-  }, [props.controls]);
+    flyViewport(cy, v1);
+  }, [fitAll, cancelFly, flyViewport]);
 
   /* ── Search: the entries in the dropdown ──────────────────────────────────────────────
    * Hits are already ranked by similarity (`searchNodes`). The dropdown lists the first few, each with where it hangs (the nearest two
@@ -2861,34 +3056,33 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const query = view.query?.trim() ?? '';
   const search = useMemo(() => {
     if (!query) return null;
-    const idx = indexModel(renderModel);
-    const left = leftRef.current;
-    const hits = [...resolved.hits].filter((id) => !left.has(id));
+    const idx = indexModel(model);
+    const hits = [...resolved.hits].filter((id) => model.index.has(id));
     const results: SearchResult[] = hits.slice(0, SEARCH_LIST).map((id) => {
-      const n = renderModel.index.get(id)!;
+      const n = model.index.get(id)!;
       const path = idx.ancestorsOf(id).slice(0, 2).reverse()
-        .map((a) => renderModel.index.get(a)?.label).filter((x): x is string => !!x);
+        .map((a) => model.index.get(a)?.label).filter((x): x is string => !!x);
       return { id, label: n.label, path, kind: n.kind ? profile.kindLabels[n.kind] ?? n.kind : undefined };
     });
     const elsewhere: { layer: string; label: string; count: number }[] = [];
     if (layersHere.length > 1 && view.layers) {
       const here = new Set(view.layers ?? []);
       const count = new Map<string, number>();
-      for (const id of searchNodes(renderModel, query)) {
-        if (left.has(id)) continue;
-        const l = renderModel.index.get(id)?.layer ?? profile.layers[0].id;
+      for (const id of searchNodes(model, query)) {
+        const l = model.index.get(id)?.layer ?? profile.layers[0].id;
         if (!here.has(l)) count.set(l, (count.get(l) ?? 0) + 1);
       }
       for (const l of layersHere) if (count.get(l.id)) elsewhere.push({ layer: l.id, label: l.label, count: count.get(l.id)! });
     }
     return { results, total: hits.length, elsewhere };
-  }, [query, resolved, renderModel, profile, layersHere, view.planes, view.layers]);
+  }, [query, resolved, model, profile, layersHere, view.planes, view.layers]);
   /** The color dot in the list: ask the canvas what color this node is right now (palette and reskins included). */
-  const colorOf = useCallback((id: string): string | undefined => {
-    const cy = cyRef.current;
-    if (!cy || cy.destroyed()) return undefined;
-    const n = cy.$id(id);
-    return n.nonempty() ? n.style('background-color') : undefined;
+  const colorOf = useCallback((id: string, past = false): string | undefined => {
+    for (const cy of past ? [mirrorRef.current, cyRef.current] : [cyRef.current, mirrorRef.current]) {
+      if (!cy || cy.destroyed()) continue;
+      const n = cy.$id(id);
+      if (n.nonempty()) return n.style('background-color');
+    }
   }, []);
   /** Arrow keys to preview: light it and its hop up like a hover, the camera flies there. null = close the preview. */
   const preview = useCallback((id: string | null) => {
@@ -2896,17 +3090,8 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     if (!cy || cy.destroyed()) return;
     const n = id ? cy.$id(id) : null;
     applyHover(cy, n && n.nonempty() ? n : null);
-    if (id) flyTo(id);
+    if (id) flyTo({ node: id }, true);
   }, [applyHover, flyTo]);
-  /** Hover a layer name in 2.5D: spotlight that layer (null = leave). */
-  const hoverLayer = useCallback((layer: string | null) => {
-    hotLayerRef.current = layer;
-    setHotLayer(layer);
-    const cy = cyRef.current;
-    if (!cy || cy.destroyed() || diffRef.current) return;
-    respot();
-    if (readableRef.current && !labelsFrozen()) replanLabels(cy);
-  }, [respot, labelsFrozen, replanLabels]);
   /** Enter / click an entry: select it (ring + detail panel), fly there, close search. */
   const pick = useCallback((id: string) => {
     const cy = cyRef.current;
@@ -2914,61 +3099,112 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     const n = cy.$id(id);
     if (n.empty()) return;
     applyHover(cy, null);
-    cy.$(':selected').unselect();
-    n.select();
-    selectEle(n);
-    flyTo(id);
+    selectEle(n, true);
     setView({ query: '' });
-  }, [applyHover, flyTo, selectEle, setView]);
+  }, [applyHover, selectEle, setView]);
   pickRef.current = pick;
-
-  /* The model changed (usually right after an edit): the detail panel follows the new content, and closes if the selection is gone. */
+  const navigate = useCallback((destination?: InspectTarget) => {
+    const path = trailRef.current;
+    const next = destination ?? path.at(-2)?.item;
+    if (!next) return;
+    if (scope.active && !hasTarget(next.past && diffSides ? diffSides.before : scope.local, next)) {
+      scope.leaveFor(next);
+      return;
+    }
+    const cy = cyRef.current;
+    const stable = cy && !cy.destroyed() && !busyRef.current && planeTweenRef.current == null;
+    if (destination) {
+      const returnView = stable ? readViewport(cy) : undefined;
+      setTrail([...path, { item: next, returnView }]);
+      flyTo(next);
+    } else {
+      setTrail(path.slice(0, -1));
+      const camera = path.at(-1)?.returnView;
+      if (stable && camera) flyViewport(cy, camera);
+      else flyTo(next);
+    }
+  }, [flyTo, flyViewport, scope, diffSides]);
   useEffect(() => {
-    if (diff) return;
-    setSelected((s) => {
-      const n = s && model.index.get(s.id);
-      if (!s || !n) return null;
-      return {
-        ...s, label: n.label, kind: n.kind ?? '', layer: n.layer, detail: n.data ?? null,
-        flags: n.flags ?? [], container: model.nodes.some((x) => x.parent === n.id),
-      };
-    });
-    setEditing((e) => (e?.what === 'node' && e.id && !model.index.has(e.id) ? null : e));
-  }, [model]); // eslint-disable-line react-hooks/exhaustive-deps
+    setEditing(e => e?.what === 'node' && e.id && !editingModel.index.has(e.id) ? null : e);
+  }, [editingModel]);
   useEffect(() => { if (!editable) setEditing(null); }, [editable]);
 
   /** One op from the edit panel: validate, then hand to the host. */
   const submitEdit = useCallback((input: EditOp) => {
     // Filtering by a source: the new node goes into that source, or it would be filtered out and invisible right after creation.
-    const only = view.origins?.length === 1 ? view.origins[0] : undefined;
-    const op: EditOp = input.op === 'addNode' && only && !input.origin ? { ...input, origin: only } : input;
-    const err = checkEdit(model, op);
+    const only = scope.origins?.length === 1 ? scope.origins[0] : undefined;
+    const op: EditOp = (input.op === 'addNode' || input.op === 'addEdge') && only && !input.origin ? { ...input, origin: only } : input;
+    const err = checkEdit(editingModel, op) ?? props.validateEdit?.(op);
     if (err) return err;
-    if (op.op === 'addNode') pendingPickRef.current = op.id;
-    else if (op.op === 'removeNode') setSelected(null);
-    else keepSelRef.current = selected?.id ?? null;
+    let path = trail;
+    if (op.op === 'addNode' && !(editing?.what === 'node' && editing.id)) {
+      pendingPickRef.current = op.id;
+      path = [];
+    } else if (op.op === 'removeNode') {
+      path = [];
+    } else if (op.op === 'updateEdge' || op.op === 'removeEdge') {
+      path = trail.flatMap((visit): InspectionVisit[] => {
+        const { item } = visit;
+        if (!('edge' in item) || !sameEdge(item.edge, op.edge)) return [visit];
+        if (op.op === 'removeEdge') return [];
+        const { source, target, kind } = { ...op.edge, ...op.set };
+        return [{ ...visit, item: { ...item, edge: { source, target, kind } } }];
+      });
+    }
+    keepSelRef.current = path.at(-1)?.item;
+    if (path !== trail) setTrail(path);
     onEditRef.current?.(op);
     return null;
-  }, [model, selected, view.origins]);
+  }, [editing, editingModel, trail, scope.origins, props.validateEdit]);
   const startAdd = useCallback((what: 'node' | 'edge') => {
-    setEditing(what === 'node' ? { what, parent: selected?.id ?? null } : { what, source: selected?.id });
-  }, [selected]);
+    setEditing(what === 'node' ? { what, parent: selected?.id ?? scope.subtree ?? null } : { what, source: selected?.id });
+  }, [selected, scope.subtree]);
   const editPanel = editing && (
     <EditPanel
-      target={editing} model={model} onSubmit={submitEdit} renderEditor={renderEditor} colorOf={colorOf}
-      onCancel={() => setEditing(null)} onRetarget={setEditing}
+      target={editing} model={editingModel} onSubmit={submitEdit} renderEditor={renderEditor} colorOf={colorOf}
+      onCancel={() => setEditing(null)} kindLabels={profile.kindLabels}
     />
   );
+
+  // Camera and label animation can re-render the canvas every frame. The document
+  // (including host markdown) only needs rebuilding when its contents or look change.
+  const details = useMemo(() => detailPanel && (currentSubject || oldSubject) ? (
+    <ObjectDetails key={target && ('node' in target ? 'node:' + target.node : 'edge:' + edgeKey(target.edge))}
+      before={oldSubject} after={currentSubject} delta={diff} spec={profile.detail} kindLabels={profile.kindLabels}
+      onClose={closeDetails} onBack={trail.length > 1 ? () => navigate() : undefined}
+      scope={scope}
+      membership={scope.active && target && 'node' in target && diff ? (
+        !currentSubject && scope.after.index.has(target.node) ? strings.leftScope :
+        !oldSubject && fullPast?.index.has(target.node) ? strings.enteredScope : undefined) : undefined}
+      onPick={navigate} renderText={renderText} colorOf={colorOf}
+      onEdit={editable && currentSubject && target ? () => setEditing('node' in target
+        ? { what: 'node', id: target.node } : { what: 'edge', edge: target.edge }) : undefined}
+      markdownFor={side => ({
+        resolveUrl: resolveUrl && side.originalNode ? u => resolveUrl(u, side.originalNode!) : undefined,
+        onNodeLink: id => {
+          const node = side === oldSubject ? diff?.resolved.get(id) ?? id : id;
+          if (side.model.index.has(node)) navigate({ node, past: side === oldSubject });
+        },
+      })}
+    />
+  ) : null, [detailPanel, currentSubject, oldSubject, target, diff, profile, trail, navigate, closeDetails,
+    renderText, colorOf, editable, resolveUrl, lookProfile, theme, liveCy, scope, strings, fullPast]);
 
   /* Keyboard: `/` or ⌘K to the search box, `+` `-` to zoom, `0` to fit. Only for **this** canvas: the pointer is over it or
    * focus is inside it. Otherwise the keys belong to the host (its own ⌘K palette, another canvas on the page). */
   useEffect(() => {
-    if (compact) return;
+    if (bare) return;
     const onKey = (e: KeyboardEvent) => {
       const root = stageRef.current?.parentElement;
       const el = document.activeElement as HTMLElement | null;
       if (!root || !(root.contains(el) || root.matches(':hover'))) return;
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if (e.key === 'Escape' && !e.defaultPrevented && !typing && !editing && target && detailPanel &&
+        !root.querySelector('[role="dialog"]')) {
+        e.preventDefault();
+        closeDetails();
+        return;
+      }
       const mod = e.metaKey || e.ctrlKey;
       if ((mod && e.key.toLowerCase() === 'k') || (!typing && !mod && e.key === '/')) {
         if (!searchInputRef.current) return;
@@ -2986,18 +3222,19 @@ export default function GraphCanvas(props: GraphCanvasProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compact, zoomBy, fit]);
+  }, [bare, zoomBy, fit, closeDetails, detailPanel, editing, target]);
 
-  if (model.nodes.length === 0 && model.errors.length === 0) {
+  const caption = note ?? (bare ? strings.stats(stats.nodes, stats.edges) : null);
+  if (!scope.active && model.nodes.length === 0 && model.errors.length === 0) {
     return (
       <StringsContext.Provider value={strings}>
-        <div className={`gb-root ${className ?? ''}`} style={rootStyle}>
+        <ZoomBoundary className={`gb-root ${className ?? ''}`} style={rootStyle}>
           <div className="gb-empty">
             <div>{emptyMessage ?? strings.empty}</div>
             {editable && !editing && <button className="gb-link" onClick={() => startAdd('node')}>{strings.addNode}</button>}
           </div>
           {editPanel}
-        </div>
+        </ZoomBoundary>
       </StringsContext.Provider>
     );
   }
@@ -3009,170 +3246,163 @@ export default function GraphCanvas(props: GraphCanvasProps) {
   const platesOn = !panes && plates.length > 0 && plateAlpha > 0.01;
   return (
     <StringsContext.Provider value={strings}>
-    <div className={`gb-root ${className ?? ''}`} style={rootStyle}>
+    <EdgeMarks.Provider value={edgeMarks}>
+    <ZoomBoundary className={`gb-root ${className ?? ''}`} style={rootStyle}>
       <div className="gb-stage" ref={stageRef} style={{ background: theme.canvas }}>
-        {/* Plates must render **before** the canvas: both are absolute inset:0, DOM order is stacking order,
-            and after it they would cover the graph. Opacity follows how far the layers have risen. */}
-        {platesOn && (
-          <svg className="gb-planes" style={{ opacity: plateAlpha }}>
-            <g transform={`translate(${viewport.pan.x},${viewport.pan.y}) scale(${viewport.zoom})`}>
-              {plates.map((p) => {
-                const c = plateColors(theme, p.color);
-                // Translucent, so where one floor overlaps another both still read; the hovered layer's plate deepens.
-                return (
-                  <polygon
-                    key={p.layer} opacity={(p.alpha ?? 1) * (hotLayer && hotLayer !== p.layer ? 0.45 : 1)}
-                    points={p.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                    fill={p.color} fillOpacity={hotLayer === p.layer ? 0.16 : 0.07}
-                    stroke={c.stroke} strokeWidth={(hotLayer === p.layer ? 3 : 2) / viewport.zoom}
+        <div className="gb-scene">
+          {/* Plates must render **before** the canvas: both are absolute inset:0, DOM order is stacking order,
+              and after it they would cover the graph. Opacity follows how far the layers have risen. */}
+          {platesOn && (
+            <svg className="gb-planes" style={{ opacity: plateAlpha }}>
+              <g transform={`translate(${viewport.pan.x},${viewport.pan.y}) scale(${viewport.zoom})`}>
+                {plates.map((p) => {
+                  const c = plateInk(p.color);
+                  // Translucent, so where one floor overlaps another both still read; the hovered layer's plate deepens.
+                  return (
+                    <g key={p.layer} opacity={p.alpha}>
+                      <polygon
+                        data-gb-layer={p.layer} pointerEvents="visiblePainted" opacity={hotLayer && hotLayer !== p.layer ? 0.45 : 1}
+                        points={p.points.map(([x, y]) => `${x},${y}`).join(' ')}
+                        fill={c.ink} fillOpacity={hotLayer === p.layer ? 0.16 : 0.07}
+                        stroke={c.stroke} strokeWidth={hotLayer === p.layer ? 3 : 2} vectorEffect="non-scaling-stroke"
+                      />
+                    </g>
+                  );
+                })}
+              </g>
+            </svg>
+          )}
+          {/* Diff marks are drawn **under** the canvas and must come **before** it (both are absolute
+              inset:0, DOM order is stacking order). The light shows from behind the primitives, so the diff covers not one pixel of
+              the user's primitives. Reasons at the top of DiffOverlay.tsx. */}
+          {/* **Both branches need a key.** Without one they are both same-level `div`s and React reuses the DOM node
+              in place, changing only className, while that node is occupied by cytoscape as its container (it puts a
+              canvas inside and writes its own inline styles on it). After reuse React puts two columns into the same node,
+              fighting cytoscape for the same DOM, and **the whole stage goes blank**. The key forces an unmount and rebuild,
+              and the instance effects rerun with it. */}
+          {panes ? (
+            /* Left = before, right = now, sharing one set of coordinates and one viewport: "unchanged things are the same
+               screen pixel in both columns" is the whole value of two columns. */
+            <div className="gb-panes" key="panes">
+              <div className="gb-pane">
+                {!prog && (
+                  <DiffOverlay
+                    delta={diff!} geom={pastGeom} renderedOnly={!!pastFlow} viewport={viewport} only={diffOnly}
+                    side="past"
+                    // Nodes filtered out by the view take their marks with them, or a ring of light with no owner would float in empty space.
+                    visible={filtering ? resolved.visible : null}
                   />
-                );
-              })}
-            </g>
-          </svg>
-        )}
-        {/* Diff marks are drawn **under** the canvas and must come **before** it (both are absolute
-            inset:0, DOM order is stacking order). The light shows from behind the primitives, so the diff covers not one pixel of
-            the user's primitives. Reasons at the top of DiffOverlay.tsx. */}
-        {/* **Both branches need a key.** Without one they are both same-level `div`s and React reuses the DOM node
-            in place, changing only className, while that node is occupied by cytoscape as its container (it puts a
-            canvas inside and writes its own inline styles on it). After reuse React puts two columns into the same node,
-            fighting cytoscape for the same DOM, and **the whole stage goes blank**. The key forces an unmount and rebuild,
-            and the instance effects rerun with it. */}
-        {panes ? (
-          /* Left = before, right = now, sharing one set of coordinates and one viewport: "unchanged things are the same
-             screen pixel in both columns" is the whole value of two columns. */
-          <div className="gb-panes" key="panes">
-            <div className="gb-pane">
-              {!prog && (
-                <DiffOverlay
-                  delta={diff!} geom={pastGeom} viewport={viewport} only={diffOnly}
-                  side="past"
-                  // Nodes filtered out by the view take their marks with them, or a ring of light with no owner would float in empty space.
-                  visible={filtering ? resolved.visible : null}
-                />
-              )}
-              <div ref={mirrorElRef} className="gb-canvas" />
-              <canvas ref={mirrorCanvasRef} className="gb-labels" />
-              <div className="gb-pane-tag">{diff!.labels.before} · {strings.past}</div>
+                )}
+                <div ref={mirrorElRef} className="gb-canvas" />
+                <canvas ref={mirrorCanvasRef} className="gb-labels" />
+                {scope.active && !diff!.before.nodes.length && <div role="status" className="gb-absent">{scope.missing}</div>}
+                <div className="gb-pane-tag gb-glass gb-raised gb-round">{diff!.labels.before} · {strings.past}</div>
+              </div>
+              <div className="gb-pane">
+                {!prog && (
+                  <DiffOverlay
+                    delta={diff!} geom={diffGeom} renderedOnly={!!flow} viewport={viewport} only={diffOnly}
+                    side="now"
+                    visible={filtering ? resolved.visible : null}
+                  />
+                )}
+                <div ref={containerRef} className="gb-canvas" />
+                <canvas ref={labelCanvasRef} className="gb-labels" />
+                {scope.active && !diff!.after.nodes.length && <div role="status" className="gb-absent">{scope.missing}</div>}
+                <div className="gb-pane-tag gb-glass gb-raised gb-round gb-pane-now">{diff!.labels.after} · {strings.now}</div>
+              </div>
+              {/* Which way time flows. Centered on the seam between the columns, **purely indicative**: takes no events, no width.
+                  Built on a circle of radius 12.16: both sides of the 90° head are tangent to it, the shaft is its diameter and half the head's
+                  height; the shaft is long enough that shaft : head is the golden ratio, and its area centroid sits on the seam (box centered, nudged 1.5px right). */}
+              <div className="gb-flow" aria-hidden>
+                <svg viewBox="-32 -25 64 50"><path d="M-31.84,-12.16 H7.52 V-24.32 L31.84,0 L7.52,24.32 V12.16 H-31.84 Z" fill={theme.canvas} /></svg>
+              </div>
             </div>
-            <div className="gb-pane">
-              {!prog && (
-                <DiffOverlay
-                  delta={diff!} geom={diffGeom} viewport={viewport} only={diffOnly}
-                  side="now"
-                  visible={filtering ? resolved.visible : null}
-                />
-              )}
-              <div ref={containerRef} className="gb-canvas" />
-              <canvas ref={labelCanvasRef} className="gb-labels" />
-              <div className="gb-pane-tag gb-pane-now">{diff!.labels.after} · {strings.now}</div>
-            </div>
-            {/* Which way time flows. Centered on the seam between the columns, **purely indicative**: takes no events, no width.
-                Built on a circle of radius 12.16: both sides of the 90° head are tangent to it, the shaft is its diameter and half the head's
-                height; the shaft is long enough that shaft : head is the golden ratio, and its area centroid sits on the seam (box centered, nudged 1.5px right). */}
-            <div className="gb-flow" aria-hidden>
-              <svg viewBox="-32 -25 64 50"><path d="M-31.84,-12.16 H7.52 V-24.32 L31.84,0 L7.52,24.32 V12.16 H-31.84 Z" fill={theme.canvas} /></svg>
-            </div>
-          </div>
-        ) : (
-          <div ref={containerRef} className="gb-canvas" key="solo" />
-        )}
-        {/* The text layer: stacked above cytoscape, so text is always above every node. Takes no events.
-            The two diff columns each have one, in their own column. */}
-        {!panes && <canvas ref={labelCanvasRef} className="gb-labels" />}
-        {platesOn && (
-          <svg className="gb-plane-labels" style={{ opacity: plateAlpha }}>
-            <g transform={`translate(${viewport.pan.x},${viewport.pan.y}) scale(${viewport.zoom})`}>
-              {plates.map((p) => (
-                <text
-                  key={p.layer} opacity={p.alpha ?? 1} x={p.anchor[0]} y={p.anchor[1]}
-                  fontSize={22 / viewport.zoom} fill={plateColors(theme, p.color).text} fontWeight={700}
-                  stroke={theme.canvas} strokeWidth={4 / viewport.zoom} paintOrder="stroke"
-                  style={{ userSelect: 'none', pointerEvents: 'auto', cursor: 'default' }}
-                  onMouseEnter={() => hoverLayer(p.layer)} onMouseLeave={() => hoverLayer(null)}
-                >{p.label}</text>
-              ))}
-            </g>
-          </svg>
-        )}
-        {!compact && (
+          ) : (
+            <div ref={containerRef} className="gb-canvas" key="solo" />
+          )}
+          {/* The text layer: stacked above cytoscape, so text is always above every node. Takes no events.
+              The two diff columns each have one, in their own column. */}
+          {!panes && scope.active && !model.nodes.length && <div role="status" className="gb-absent">{scope.missing}</div>}
+          {!panes && <canvas ref={labelCanvasRef} className="gb-labels" />}
+          {platesOn && (
+            <svg className="gb-plane-labels" style={{ opacity: plateAlpha }}>
+              <g transform={`translate(${viewport.pan.x},${viewport.pan.y}) scale(${viewport.zoom})`}>
+                {plates.map((p) => (
+                  <text
+                    key={p.layer} data-gb-layer={p.layer} opacity={p.alpha ?? 1} x={p.anchor[0]} y={p.anchor[1]}
+                    fontSize={22 / viewport.zoom} fill={plateInk(p.color).text} fontWeight={700}
+                    stroke={theme.canvas} strokeWidth={4 / viewport.zoom} paintOrder="stroke"
+                    style={{ userSelect: 'none', pointerEvents: 'auto', cursor: 'default' }}
+                  >{p.label}</text>
+                ))}
+              </g>
+            </svg>
+          )}
+        </div>
+        {controls && (
           <Toolbar
             view={view} setView={setView}
-            layers={layersHere} origins={origins}
+            layers={layersHere} origins={scope.files} scope={scope}
             stats={stats}
             busy={!!prog} controls={controls}
             search={search} colorOf={colorOf} onPreview={preview} onPick={pick}
-            inputRef={searchInputRef} onAdd={editable ? startAdd : undefined}
-            onRelayout={controls.relayout && !diff ? relayout : undefined}
+            inputRef={searchInputRef} onAdd={editable && (!scope.active || model.nodes.length > 0) ? startAdd : undefined}
+            onRelayout={!diff ? relayout : undefined}
+            onRestructure={!diff ? onRestructure : undefined}
+            restructureContent={!diff ? restructureContent : undefined}
           />
         )}
-        {(note || model.errors.length > 0 || (legend && !compact)) && (
-          /* Bottom left: the host's caption (if any) on top, the legend below. Top left is tools, bottom right is the camera. */
-          <div className="gb-bl">
-            {((note && !(legend && !compact)) || model.errors.length > 0) && (
-              <div className="gb-note">
-                {!(legend && !compact) && note}
-                {model.errors.length > 0 && (
-                  // The names must appear on this line. Reporting only a number, "16 sources could not be parsed" sends people back to
-                  // try the files one by one, while locating them only takes printing the origin. The full list is in title.
-                  <span className="gb-warn" title={model.errors.map((e) => `${e.origin}: ${e.message}`).join('\n')}>
-                    {strings.parseErrors(model.errors.length,
-                      model.errors.slice(0, 2).map((e) => e.origin).join(', ') + (model.errors.length > 2 ? ', …' : ''))}
-                  </span>
-                )}
-              </div>
-            )}
-            {legend && !compact && (
-              <Legend
-                model={model} profile={lookProfile} theme={theme}
-                look={look} onLook={setLook} cy={liveCy} delta={diff}
-                hidden={{ nodes: view.hiddenNodeKinds ?? [], edges: view.hiddenEdgeKinds ?? [] }}
-                onToggle={(which, kind) => {
-                  const key = which === 'nodes' ? 'hiddenNodeKinds' : 'hiddenEdgeKinds';
-                  const cur = view[key] ?? [];
-                  setView({ [key]: cur.includes(kind) ? cur.filter((x) => x !== kind) : [...cur, kind] });
-                }}
-                onEmphasis={setLegendEmphasis}
-                onShowAll={() => setView({ hiddenNodeKinds: [], hiddenEdgeKinds: [] })}
-                collapsed={legendCollapsed} onCollapsed={setLegendCollapsed} caption={note}
-              />
-            )}
-          </div>
-        )}
-        {!compact && (
-          <ZoomDock
-            zoom={controls.zoom} onZoom={zoomBy} onFit={fit}
-            issues={showIssues ? issues : []} onPick={pick}
-          />
-        )}
+        <div className="gb-footer">
+          {(caption != null || model.errors.length > 0 || legend) && (
+            /* Bottom left: the host's caption (if any) on top, the legend below. Top left is tools, bottom right is the camera. */
+            <div className="gb-bl">
+              {((caption != null && !legend) || model.errors.length > 0) && (
+                <div className="gb-note gb-glass gb-raised gb-round">
+                  {!legend && caption}
+                  {model.errors.length > 0 && (
+                    // The names must appear on this line. Reporting only a number, "16 sources could not be parsed" sends people back to
+                    // try the files one by one, while locating them only takes printing the origin. The full list is in title.
+                    <span className="gb-warn" title={model.errors.map((e) => `${e.origin}: ${e.message}`).join('\n')}>
+                      {strings.parseErrors(model.errors.length,
+                        model.errors.slice(0, 2).map((e) => e.origin).join(', ') + (model.errors.length > 2 ? ', …' : ''))}
+                    </span>
+                  )}
+                </div>
+              )}
+              {legend && (
+                <Legend
+                  model={model} profile={lookProfile} theme={theme} flow={!!flow}
+                  look={look} onLook={setLook} cy={liveCy} delta={diff}
+                  hidden={{ nodes: view.hiddenNodeKinds ?? [], edges: view.hiddenEdgeKinds ?? [] }}
+                  onToggle={(which, kind) => {
+                    const key = which === 'nodes' ? 'hiddenNodeKinds' : 'hiddenEdgeKinds';
+                    const cur = view[key] ?? [];
+                    setView({ [key]: cur.includes(kind) ? cur.filter((x) => x !== kind) : [...cur, kind] });
+                  }}
+                  onEmphasis={setLegendEmphasis}
+                  onShowAll={() => setView({ hiddenNodeKinds: [], hiddenEdgeKinds: [] })}
+                  collapsed={legendCollapsed} onCollapsed={setLegendCollapsed} caption={note}
+                />
+              )}
+            </div>
+          )}
+          {controls && (
+            <ZoomDock
+              onZoom={zoomBy} onFit={fit}
+              checks={controls.issues !== false ? checks : undefined} report={props.issueReport} actions={props.issueActions}
+            />
+          )}
+        </div>
         {prog && (
           <div className="gb-mask">
-            <div><span className="gb-spin" />{prog.total > 0 ? strings.layingOut(prog.done, prog.total) : strings.preparing}</div>
-          </div>
-        )}
-        {compact && (
-          <div style={{ position: 'absolute', bottom: 4, left: 8, fontSize: 10.5, opacity: 0.6, pointerEvents: 'none' }}>
-            {strings.stats(stats.nodes, stats.edges)}
+            <div className="gb-glass gb-raised gb-round gb-loading"><span className="gb-spin" />{prog.total > 0 ? strings.layingOut(prog.done, prog.total) : strings.preparing}</div>
           </div>
         )}
       </div>
-      <Drawer>
-        {editPanel || (detailPanel && selected ? (
-          <DetailPanel
-            key={selected.id}
-            node={selected} spec={profile.detail} kindLabels={profile.kindLabels}
-            onClose={() => setSelected(null)} renderText={renderText}
-            onEdit={editable ? () => setEditing({ what: 'node', id: selected.id }) : undefined}
-            color={colorOf(selected.id)}
-            markdown={{
-              resolveUrl: resolveUrl ? (u) => { const n = model.index.get(selected.id); return n ? resolveUrl(u, n) : null; } : undefined,
-              onNodeLink: pick,
-            }}
-          />
-        ) : null)}
-      </Drawer>
-    </div>
+      {!bare && <Drawer key={props.scopeKey}>{editPanel || details}</Drawer>}
+    </ZoomBoundary>
+    </EdgeMarks.Provider>
     </StringsContext.Provider>
   );
 }

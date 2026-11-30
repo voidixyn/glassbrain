@@ -10,21 +10,22 @@
  * Everything else (layout algorithm, boxes / lines, folding depth) is not here: those are decided by developers in code. "Relayout"
  * is in ⋯ because "try another arrangement" is the viewer's own business: a host with only a canvas and no other UI should have it too.
  *
- * Each section can be turned off by the host (controls), because hosts often have an equivalent already: e.g. a platform's
- * file tree on the left is the "source / subgraph" selector, and another dropdown would make two sources of truth.
  * No view state is held here: it reads view and every change goes out through callbacks. It only remembers purely UI things
  * like "is the dropdown open, which entry is picked".
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import type { GraphIssue, LayerSpec } from '../profile';
+import { NodeDot, ObjectRef } from './ObjectRef';
+import { useId, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { renderMarkdown } from './markdown';
+import { checksText } from '../lint-report';
+import type { GraphChecks, LayerSpec } from '../profile';
 import { queryMarker, type GraphView } from '../view';
+import { ScrollArea } from './ScrollArea';
 import { useStrings } from './i18n';
 import { I, Icon } from './icons';
 import { usePanelPlacement } from './placement';
 
-export type ControlId = 'search' | 'origins' | 'layers' | 'relayout' | 'zoom';
-
-export const ALL_CONTROLS: ControlId[] = ['search', 'origins', 'layers', 'relayout', 'zoom'];
+export const ALL_CONTROLS = ['search', 'layers', 'flow', 'issues', 'legend', 'detailPanel'] as const;
+export type ControlId = (typeof ALL_CONTROLS)[number];
 
 export interface SearchResult { id: string; label: string; path: string[]; kind?: string }
 
@@ -43,81 +44,35 @@ function Hl({ text, re }: { text: string; re: RegExp | null }) {
   return <>{out}</>;
 }
 
-/* ── Layers: a row of layer names + a "stack" toggle ────────────────────────────────────
- * "Which layers" and "how they are arranged" are two things, so two controls, not one radio row:
- *   stack off  layer names are single select, a sliding backing points at the current layer (flat)
- *   stack on   layer names become multi-select, each lit (at least one stays), the selected ones stack as 2.5D
- * Layer order comes from the data; it is not adjustable here. */
-function LayerPicker({ layers, view, setView, disabled }: {
-  layers: LayerSpec[]; view: GraphView; setView: (patch: Partial<GraphView>) => void; disabled?: boolean;
+function ModeSwitch({ mode, layers, view, setView, busy }: Pick<ToolbarProps, 'layers' | 'view' | 'setView' | 'busy'> & {
+  mode: 'flow' | 'planes';
 }) {
   const t = useStrings();
-  const box = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
-  const stacked = !!view.planes;
-  const on = new Set(view.layers ?? layers.map((l) => l.id));
-  const single = stacked ? null : view.layers?.[0] ?? layers[0].id;
-  useLayoutEffect(() => {
-    const root = box.current;
-    if (!root || single == null) { setThumb(null); return; }
-    // Measures the buttons' positions relative to this row. Late fonts or late-injected stylesheets make the first measurement wrong, so remeasure whenever size changes.
-    const measure = () => {
-      const el = root.querySelector<HTMLButtonElement>(`button[data-v="${CSS.escape(single)}"]`);
-      if (!el) return;
-      const r = root.getBoundingClientRect(), e = el.getBoundingClientRect();
-      setThumb({ x: e.left - r.left - root.clientLeft + root.scrollLeft, w: e.width });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, [single, layers.length]);
-  // A faded edge is the only clue that a 36px-high pill continues sideways; show it only
-  // while there is content past that edge, so a fully visible row is not dimmed.
-  useLayoutEffect(() => {
-    const root = box.current;
-    if (!root) return;
-    const update = () => {
-      const max = root.scrollWidth - root.clientWidth;
-      setEdges({ left: root.scrollLeft > 1, right: root.scrollLeft < max - 1 });
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(root);
-    root.addEventListener('scroll', update, { passive: true });
-    return () => { ro.disconnect(); root.removeEventListener('scroll', update); };
-  }, [layers.length]);
-  const click = (id: string) => {
-    if (!stacked) { if (id !== single) setView({ layers: [id] }); return; }
-    if (on.has(id) && on.size === 1) return; // at least one layer stays
-    const next = layers.map((l) => l.id).filter((l) => (l === id ? !on.has(l) : on.has(l)));
-    setView({ layers: next });
-  };
-  return (
-    <div className={`gb-segm gb-layers${stacked ? ' is-multi' : ''}`} role={stacked ? 'group' : 'radiogroup'}>
-      <div className={`gb-layer-track${edges.left ? ' can-left' : ''}${edges.right ? ' can-right' : ''}`} ref={box}>
-        {thumb && <i className="gb-thumb" style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} />}
-        {layers.map((l) => {
-          const lit = stacked ? on.has(l.id) : l.id === single;
-          return (
-            <button
-              key={l.id} data-v={l.id} disabled={disabled} className={lit ? 'on' : ''}
-              {...(stacked ? { 'aria-pressed': lit } : { role: 'radio', 'aria-checked': lit })}
-              title={stacked ? t.stackLayer(l.label, lit) : t.viewLayer(l.label)}
-              onClick={() => click(l.id)}
-            >{l.label}</button>
-          );
+  const flow = mode === 'flow';
+  const pressed = !!view[mode];
+  const label = flow ? t.flow ?? 'Flow view' : t.stack;
+  const multi = layers.length > 1;
+  const ids = layers.map(l => l.id);
+  const on = new Set(view.layers ?? ids);
+  const toggleMode = () => setView({ flow: flow && !pressed, planes: !flow && !pressed, layers: pressed ? null : view.layers });
+
+  return <div className={`gb-mode-group gb-glass gb-raised gb-round${multi && pressed ? ' is-open' : ''}`} role="group" aria-label={label}>
+    {multi && <div className="gb-layer-reveal" aria-hidden={!pressed}>
+      <ScrollArea axis="x" className="gb-layer-track">
+        {layers.map(l => {
+          const selected = on.has(l.id);
+          const last = selected && on.size === 1;
+          return <button type="button" key={l.id} disabled={busy || !pressed || last} aria-pressed={selected}
+            title={last ? l.label : t.stackLayer(l.label, selected)}
+            onClick={() => setView({ layers: ids.filter(id => id === l.id ? !selected : on.has(id)) })}>{l.label}</button>;
         })}
-      </div>
-      <span className="gb-sep" aria-hidden />
-      <button
-        className={`gb-stack${stacked ? ' on' : ''}`} aria-pressed={stacked} disabled={disabled}
-        aria-label={t.stack} title={t.stackTip(stacked)}
-        onClick={() => setView(stacked ? { planes: false } : { planes: true, layers: null })}
-      ><Icon d={I.stack} /></button>
-    </div>
-  );
+      </ScrollArea>
+    </div>}
+    <button type="button" className="gb-mode" aria-label={label} title={flow ? label : t.stackTip(pressed)}
+      aria-pressed={pressed} disabled={busy || (!flow && !multi)} onClick={toggleMode}>
+      <span className="gb-tool-face"><Icon d={flow ? I.flow : I.stack} /></span>
+    </button>
+  </div>;
 }
 
 /** A popover that closes on an outside click or Esc, and flips to the side with room. */
@@ -141,6 +96,7 @@ function usePopover(prefer: typeof MENU_PLACE | typeof ISSUES_PLACE) {
 
 /* ── Search ──────────────────────────────────────────────────────────────── */
 function SearchBox(p: {
+  prefix?: ReactNode;
   query: string; setQuery: (q: string) => void;
   search: { results: SearchResult[]; total: number; elsewhere: { layer: string; label: string; count: number }[] } | null;
   colorOf: (id: string) => string | undefined;
@@ -181,9 +137,9 @@ function SearchBox(p: {
   const marker = queryMarker(q);
 
   return (
-    <div className={`gb-search${focused ? ' is-focus' : ''}${open ? ' is-open' : ''}`}>
-      <div className="gb-field">
-        <Icon d={I.search} />
+    <div className="gb-search">
+      <div className="gb-field gb-glass gb-raised gb-round">
+        {p.prefix ?? <Icon d={I.search} />}
         <input
           ref={p.inputRef} value={p.query} spellCheck={false} aria-label={t.search} placeholder={t.search}
           title={t.searchTip}
@@ -191,12 +147,12 @@ function SearchBox(p: {
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={onKey}
         />
         {p.query
-          ? <button className="gb-clear" aria-label={t.clearSearch} onMouseDown={(e) => e.preventDefault()} onClick={() => p.setQuery('')}><Icon d={I.x} size={14} /></button>
+          ? <button className="gb-clear" aria-label={t.clearSearch} onMouseDown={(e) => e.preventDefault()} onClick={() => p.setQuery('')}><Icon d={I.clear} size={14} /></button>
           : !focused && <kbd>/</kbd>}
       </div>
       {open && (
         // Pressing the mouse in the list does not take focus: the dropdown closes as soon as the input blurs, and the click would miss.
-        <div className="gb-drop" onMouseDown={(e) => e.preventDefault()}>
+        <div className="gb-drop gb-glass gb-raised gb-round" onMouseDown={(e) => e.preventDefault()}>
           {results.length > 0 ? (
             <ul role="listbox">
               {results.map((r, i) => (
@@ -205,11 +161,7 @@ function SearchBox(p: {
                   onMouseEnter={() => setActive(i)}
                   onClick={() => { previewing.current = false; p.onPick(r.id); p.inputRef.current?.blur(); }}
                 >
-                  <i className="gb-dot" style={{ background: p.colorOf(r.id) }} />
-                  <span className="gb-r-main">
-                    <span className="gb-r-label"><Hl text={r.label} re={marker} /></span>
-                    {r.path.length > 0 && <span className="gb-r-path">{r.path.join(' / ')}</span>}
-                  </span>
+                  <ObjectRef mark={<NodeDot color={p.colorOf(r.id)}/>} name={<Hl text={r.label} re={marker}/>} sub={r.path.join(' / ')}/>
                   {r.kind && <span className="gb-r-kind">{r.kind}</span>}
                 </li>
               ))}
@@ -239,18 +191,18 @@ function ViewMenu(p: { children: ReactNode; foot: ReactNode }) {
   return (
     <div className="gb-menu" ref={pop.ref}>
       <button
-        className={`gb-icon-btn${pop.open ? ' on' : ''}`} aria-label={t.more} aria-expanded={pop.open}
+        className="gb-icon-btn gb-glass gb-raised gb-round" aria-label={t.more} aria-expanded={pop.open}
         title={t.more} onClick={() => pop.setOpen(!pop.open)}
-      ><Icon d={I.more} /></button>
+      ><span className="gb-tool-face"><Icon d={I.more} /></span></button>
       {pop.open && (
         <div
-          ref={pop.panelRef} className="gb-panel" role="dialog"
+          ref={pop.panelRef} className="gb-panel gb-glass gb-raised gb-round" role="dialog"
           data-x={pop.placement?.align} data-y={pop.placement?.side}
           style={pop.placement
             ? { left: pop.placement.left, top: pop.placement.top, right: 'auto', bottom: 'auto' }
             : { visibility: 'hidden' }}
           // Close once chosen: an item clicked, or a value changed in a select. A popover is "go do one thing", and once done it should get out of the way.
-          onClick={(e) => { if ((e.target as HTMLElement).closest('.gb-menu-item')) pop.setOpen(false); }}
+          onClick={(e) => { if ((e.target as HTMLElement).closest('.gb-menu-item') && !(e.target as HTMLElement).closest('[data-menu-keep-open]')) pop.setOpen(false); }}
           onChange={(e) => { if ((e.target as HTMLElement).tagName === 'SELECT') pop.setOpen(false); }}
         >
           {p.children}
@@ -266,9 +218,11 @@ export interface ToolbarProps {
   setView: (patch: Partial<GraphView>) => void;
   layers: LayerSpec[];
   origins: string[];
+  scope: { active: boolean; subtree?: string | null; origins?: string[] | null; label: string;
+    change: (subtree: string | null, origins?: string[]) => void };
   stats: { nodes: number; edges: number };
   busy: boolean;
-  controls: Record<ControlId, boolean>;
+  controls: Partial<Record<ControlId, boolean>>;
   search: { results: SearchResult[]; total: number; elsewhere: { layer: string; label: string; count: number }[] } | null;
   colorOf: (id: string) => string | undefined;
   onPreview: (id: string | null) => void;
@@ -278,124 +232,125 @@ export interface ToolbarProps {
   onAdd?: (what: 'node' | 'edge') => void;
   /** "Relayout" in ⋯: another arrangement of the same data. Without it the item is absent. */
   onRelayout?: () => void;
+  /** "Re-structure" in ⋯: repair containment and ordering while preserving content. Without it the item is absent. */
+  onRestructure?: () => void;
+  restructureContent?: ReactNode;
 }
 
 export default function Toolbar(p: ToolbarProps) {
-  const { view, setView, controls } = p;
+  const { view, setView, controls: { search = true, layers = true, flow = true } } = p;
   const t = useStrings();
-  const shortOrigin = (o: string) => o.split('/').pop() ?? o;
-  const originPick = controls.origins && p.origins.length > 1;
-  const multi = controls.layers && p.layers.length > 1;
-  /** "In other layers" under search: unstacked, switch to that layer; stacked, add that layer to the stack. */
-  const showLayer = (l: string) => setView(view.planes ? { layers: [...(view.layers ?? []), l] } : { layers: [l] });
+  const originPick = p.origins.length > 1;
+  const token = p.scope.active && <span className="gb-token" title={p.scope.subtree ?? p.scope.origins?.join(', ')}>
+    <Icon d={p.scope.subtree ? I.tree : I.file} size={13}/><span>{p.scope.label}</span>
+    <button type="button" aria-label={t.exitScope} title={t.exitScope} onClick={() => p.scope.change(null)}><Icon d={I.x} size={12}/></button>
+  </span>;
+  const modeProps = { view, setView, layers: layers ? p.layers : [], busy: p.busy };
+  const hasMenu = !!(originPick || p.onAdd || p.onRelayout || p.onRestructure);
+  const toolCount = Number(flow) + Number(layers) + Number(hasMenu);
+  const showLayer = (l: string) => setView(view.planes || view.flow ? { layers: [...(view.layers ?? []), l] } : { layers: [l] });
 
   return (
-    <div className={`gb-bar${multi ? ' has-layers' : ''}`}>
-      {controls.search && (
-        <SearchBox
+    <div className="gb-bar" style={{ '--gb-tool-count': toolCount } as CSSProperties}>
+      {!search && token}
+      {search && (
+        <SearchBox prefix={token || undefined}
           query={view.query ?? ''} setQuery={(q) => setView({ query: q })}
           search={p.search} colorOf={p.colorOf} onPreview={p.onPreview} onPick={p.onPick}
           onLayer={showLayer} inputRef={p.inputRef}
         />
       )}
-      {multi && <LayerPicker layers={p.layers} view={view} setView={setView} disabled={p.busy} />}
-      {originPick && view.origins?.length === 1 && (
-        /* Filtering by source: the state is in plain sight, and one × returns to everything. */
-        <span className="gb-chip" title={view.origins[0]}>
-          <Icon d={I.file} size={13} />
-          <span>{shortOrigin(view.origins[0])}</span>
-          <button aria-label={t.allOrigins} title={t.allOrigins} onClick={() => setView({ origins: null })}><Icon d={I.x} size={12} /></button>
-        </span>
-      )}
-      {(originPick || p.onAdd || p.onRelayout) && (
-        <ViewMenu foot={t.stats(p.stats.nodes, p.stats.edges)}>
-          {originPick && (
-            <div className="gb-panel-sec">
-              <div className="gb-panel-h">{t.origins}</div>
-              <select
-                className="gb-select" value={view.origins?.length === 1 ? view.origins[0] : ''}
-                onChange={(e) => setView({ origins: e.target.value ? [e.target.value] : null })}
-              >
-                <option value="">{t.allOrigins}</option>
-                {p.origins.map((o) => <option key={o} value={o}>{shortOrigin(o)}</option>)}
-              </select>
-            </div>
-          )}
-          {p.onAdd && (
-            <div className="gb-panel-sec gb-menu-list">
-              <button className="gb-menu-item" onClick={() => p.onAdd!('node')} disabled={p.busy}>{t.addNode}</button>
-              <button className="gb-menu-item" onClick={() => p.onAdd!('edge')} disabled={p.busy}>{t.addEdge}</button>
-            </div>
-          )}
-          {p.onRelayout && (
-            <div className="gb-panel-sec gb-menu-list">
-              <button className="gb-menu-item" onClick={p.onRelayout} disabled={p.busy}>{t.relayout}</button>
-            </div>
-          )}
-        </ViewMenu>
-      )}
+      {toolCount > 0 && <div className="gb-tools">
+        {flow && <ModeSwitch mode="flow" {...modeProps} />}
+        {layers && <ModeSwitch mode="planes" {...modeProps} />}
+        {hasMenu && (
+          <ViewMenu foot={t.stats(p.stats.nodes, p.stats.edges)}>
+            {originPick && (
+              <div className="gb-panel-sec">
+                <div className="gb-panel-h">{t.origins}</div>
+                <div className="gb-select-wrap">
+                  <select
+                    className="gb-select" aria-label={t.origins} value={p.scope.origins?.length === 1 ? p.scope.origins[0] : ''}
+                    onChange={(e) => p.scope.change(null, e.target.value ? [e.target.value] : undefined)}
+                  >
+                    <option value="">{t.allOrigins}</option>
+                    {p.origins.map((o) => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+            {p.onAdd && (
+              <div className="gb-panel-sec gb-menu-list">
+                <button className="gb-menu-item" onClick={() => p.onAdd!('node')} disabled={p.busy}>{t.addNode}</button>
+                <button className="gb-menu-item" onClick={() => p.onAdd!('edge')} disabled={p.busy}>{t.addEdge}</button>
+              </div>
+            )}
+            {(p.onRelayout || p.onRestructure) && (
+              <div className="gb-panel-sec gb-menu-list">
+                {p.onRelayout && <button className="gb-menu-item" onClick={p.onRelayout} disabled={p.busy}>{t.relayout}</button>}
+                {p.onRestructure && <button className="gb-menu-item" data-menu-keep-open={p.restructureContent ? true : undefined} onClick={p.onRestructure} disabled={p.busy}>{p.scope.active ? t.restructureFull : t.restructure}</button>}
+                {p.restructureContent}
+              </div>
+            )}
+          </ViewMenu>
+        )}
+      </div>}
     </div>
   );
 }
 
 /* ── Bottom right: the camera, plus the validation badge ─────────────────────────────────────────── */
 
-const GROUP_CAP = 100;
-
-/**
- * Validation: a number that is always big is wallpaper, so
- *   · the badge reports only the most important level: the error count if there are errors (red), otherwise the warning count (faint);
- *   · the panel first lists "what, how many" per category, and a category opens to show items; clicking an item with a node flies there.
- */
-function Issues({ issues, onPick }: { issues: GraphIssue[]; onPick: (id: string) => void }) {
-  const t = useStrings();
-  const pop = usePopover(ISSUES_PLACE);
-  const groups = useMemo(() => {
-    const by = new Map<string, { name: string; error: boolean; items: GraphIssue[] }>();
-    for (const it of issues) {
-      const name = it.group ?? it.kind;
-      const g = by.get(name) ?? by.set(name, { name, error: false, items: [] }).get(name)!;
-      g.items.push(it);
-      if (it.level === 'error') g.error = true;
+function MarkdownReport({ text, actions }: { text: string; actions?: ReactNode }) {
+  return <div onCopy={event => {
+    const selection = event.currentTarget.ownerDocument.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    if (!event.currentTarget.contains(range.commonAncestorContainer)) return;
+    if (range.toString() === event.currentTarget.textContent) {
+      event.clipboardData.setData('text/plain', text);
+      event.preventDefault();
     }
-    return [...by.values()].sort((a, b) => +b.error - +a.error || b.items.length - a.items.length);
-  }, [issues]);
-  const errors = issues.filter((i) => i.level === 'error').length;
-  const warns = issues.length - errors;
-  const target = (it: GraphIssue) => it.nodeId ?? it.edge?.source;
+  }}>{actions ? <>
+    <div className="gb-report-header"><b>{text.split('\n',1)[0].replace(/^# /,'')}</b><span>{actions}</span></div>
+    {renderMarkdown(text.slice(text.indexOf('\n')+1))}
+  </> : renderMarkdown(text)}</div>;
+}
+
+function Issues({ checks, report, actions }: { checks: GraphChecks; report?: string; actions?: ReactNode }) {
+  const t = useStrings();
+  const panelId = useId();
+  const pop = usePopover(ISSUES_PLACE);
+  const countCategories = (rows: GraphChecks['lint']) => new Set(rows.map(i => i.level + ':' + i.kind)).size;
+  const lintGroups = countCategories(checks.lint);
+  const reviewGroups = checks.review && countCategories(checks.review);
+  const groups = lintGroups + (reviewGroups ?? 0);
+  const issues = checks.review ? checks.lint.concat(checks.review) : checks.lint;
+  const errors = issues.filter(i => i.level === 'error').length;
+  const warns = issues.filter(i => i.level === 'warn').length;
+  const infos = issues.length - errors - warns;
+  const summary = [t.issuesTitle(errors, warns, infos, groups), t.issuesTip(errors, warns, infos)].filter(Boolean).join(' · ');
+  const title = reviewGroups === undefined ? summary : summary + '\n' + t.issuesBySource(reviewGroups, lintGroups);
   return (
     <div className="gb-menu" ref={pop.ref}>
       <button
-        className={`gb-pill ${errors ? 'gb-err' : 'gb-hint'}`} onClick={() => pop.setOpen(!pop.open)} aria-expanded={pop.open}
-        title={t.issuesTip(errors, warns)}
+        className="gb-icon-btn gb-glass gb-raised gb-round" onClick={() => pop.setOpen(!pop.open)} aria-expanded={pop.open}
+        aria-haspopup="dialog" aria-controls={pop.open ? panelId : undefined} title={title} aria-label={title}
       >
-        <Icon d={I.warn} size={14} /> {errors || warns}
+        <span className="gb-tool-face" aria-hidden="true">
+          <Icon d={I.checks} size={18} />
+          {groups > 0 && <span className="gb-check-badge">{groups > 99 ? '99+' : groups}</span>}
+        </span>
       </button>
       {pop.open && (
         <div
-          ref={pop.panelRef} className="gb-panel gb-issues" role="dialog"
+          ref={pop.panelRef} id={panelId} className="gb-panel gb-glass gb-raised gb-round gb-issues" role="dialog" aria-label={title}
           data-x={pop.placement?.align} data-y={pop.placement?.side}
           style={pop.placement
             ? { left: pop.placement.left, top: pop.placement.top, right: 'auto', bottom: 'auto' }
             : { visibility: 'hidden' }}
         >
-          <div className="gb-panel-h">{t.issuesTitle(errors, warns)}</div>
-          {groups.map((g) => (
-            <details key={g.name} open={groups.length === 1}>
-              <summary className={g.error ? 'is-err' : ''}><span>{g.name}</span><b>{g.items.length}</b></summary>
-              <ul>
-                {g.items.slice(0, GROUP_CAP).map((it, i) => {
-                  const id = target(it);
-                  return (
-                    <li key={i} className={id ? 'is-link' : ''} onClick={id ? () => { onPick(id); pop.setOpen(false); } : undefined}>
-                      {it.message}
-                    </li>
-                  );
-                })}
-                {g.items.length > GROUP_CAP && <li className="gb-more">{t.moreItems(g.items.length - GROUP_CAP)}</li>}
-              </ul>
-            </details>
-          ))}
+          <ScrollArea className="gb-issues-body"><MarkdownReport text={checksText(checks, report)} actions={checks.review ? undefined : actions} /></ScrollArea>
         </div>
       )}
     </div>
@@ -403,21 +358,20 @@ function Issues({ issues, onPick }: { issues: GraphIssue[]; onPick: (id: string)
 }
 
 export function ZoomDock(p: {
-  zoom: boolean; onZoom: (dir: 1 | -1) => void; onFit: () => void;
-  issues: GraphIssue[]; onPick: (id: string) => void;
+  onZoom: (dir: 1 | -1) => void; onFit: () => void;
+  checks?: GraphChecks; report?: string; actions?: ReactNode;
 }) {
   const t = useStrings();
-  if (!p.zoom && !p.issues.length) return null;
+  const checks = p.checks;
+  const showChecks = checks && (checks.lint.length > 0 || checks.review !== undefined || !!p.report);
   return (
     <div className="gb-dock">
-      {p.issues.length > 0 && <Issues issues={p.issues} onPick={p.onPick} />}
-      {p.zoom && (
-        <div className="gb-group" title={t.cameraTip}>
-          <button aria-label={t.zoomOut} title={t.zoomOut} onClick={() => p.onZoom(-1)}><Icon d={I.minus} /></button>
-          <button aria-label={t.zoomIn} title={t.zoomIn} onClick={() => p.onZoom(1)}><Icon d={I.plus} /></button>
-          <button aria-label={t.fit} title={t.fit} onClick={p.onFit}><Icon d={I.fit} /></button>
-        </div>
-      )}
+      {showChecks && <Issues checks={checks} report={p.report} actions={p.actions} />}
+      <div className="gb-group gb-glass gb-raised gb-round" title={t.cameraTip}>
+        <button aria-label={t.zoomOut} title={t.zoomOut} onClick={() => p.onZoom(-1)}><Icon d={I.minus} /></button>
+        <button aria-label={t.zoomIn} title={t.zoomIn} onClick={() => p.onZoom(1)}><Icon d={I.plus} /></button>
+        <button aria-label={t.fit} title={t.fit} onClick={p.onFit}><Icon d={I.fit} /></button>
+      </div>
     </div>
   );
 }

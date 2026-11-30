@@ -1,0 +1,174 @@
+{
+  "name": "Agent stack — pass 1 skeleton",
+  "nodes": [
+    {
+      "id": "root",
+      "label": "Agent stack",
+      "kind": "root",
+      "children": [
+        {
+          "id": "harness",
+          "label": "Harness / runtime",
+          "kind": "component",
+          "children": [
+            { "id": "loop", "label": "Agent loop", "kind": "component" },
+            { "id": "context", "label": "Context assembly", "kind": "component" },
+            { "id": "tool-router", "label": "Tool router", "kind": "component" },
+            { "id": "a2a-client", "label": "A2A client", "kind": "component" }
+          ]
+        },
+        {
+          "id": "models",
+          "label": "Models",
+          "kind": "layer",
+          "children": [
+            { "id": "llm", "label": "LLM inference", "kind": "model" },
+            { "id": "model-api", "label": "Provider model API", "kind": "model" }
+          ]
+        },
+        {
+          "id": "tools",
+          "label": "Tools",
+          "kind": "layer",
+          "children": [
+            { "id": "tool-schema", "label": "Tool schema", "kind": "tool" },
+            { "id": "local-tools", "label": "Local tools", "kind": "tool" },
+            { "id": "mcp-tools", "label": "MCP tools", "kind": "tool" }
+          ]
+        },
+        {
+          "id": "protocols",
+          "label": "Protocols",
+          "kind": "layer",
+          "children": [
+            {
+              "id": "mcp",
+              "label": "MCP",
+              "kind": "protocol",
+              "children": [
+                { "id": "mcp-participants", "label": "Host / client / server", "kind": "component" },
+                {
+                  "id": "mcp-primitives",
+                  "label": "Server primitives",
+                  "kind": "component",
+                  "children": [
+                    { "id": "mcp-prim-tools", "label": "Tools", "kind": "primitive" },
+                    { "id": "mcp-prim-resources", "label": "Resources", "kind": "primitive" },
+                    { "id": "mcp-prim-prompts", "label": "Prompts", "kind": "primitive" }
+                  ]
+                },
+                {
+                  "id": "mcp-client-features",
+                  "label": "Client features",
+                  "kind": "component",
+                  "children": [
+                    { "id": "mcp-elicitation", "label": "Elicitation", "kind": "primitive" },
+                    { "id": "mcp-deprecated", "label": "Deprecated features", "kind": "primitive" }
+                  ]
+                },
+                {
+                  "id": "mcp-transports",
+                  "label": "Transports",
+                  "kind": "component",
+                  "children": [
+                    { "id": "mcp-stdio", "label": "stdio", "kind": "transport" },
+                    { "id": "mcp-streamable-http", "label": "Streamable HTTP", "kind": "transport" }
+                  ]
+                },
+                { "id": "mcp-discovery", "label": "Discovery", "kind": "component" }
+              ]
+            },
+            {
+              "id": "a2a",
+              "label": "A2A",
+              "kind": "protocol",
+              "children": [
+                { "id": "a2a-participants", "label": "Client / remote agent", "kind": "component" },
+                { "id": "a2a-card", "label": "Agent Card", "kind": "component" },
+                {
+                  "id": "a2a-objects",
+                  "label": "Data model",
+                  "kind": "component",
+                  "children": [
+                    { "id": "a2a-task", "label": "Task", "kind": "object" },
+                    { "id": "a2a-message", "label": "Message", "kind": "object" },
+                    { "id": "a2a-part", "label": "Part", "kind": "object" },
+                    { "id": "a2a-artifact", "label": "Artifact", "kind": "object" }
+                  ]
+                },
+                {
+                  "id": "a2a-ops",
+                  "label": "Operations",
+                  "kind": "component",
+                  "children": [
+                    { "id": "a2a-send", "label": "SendMessage", "kind": "component" },
+                    { "id": "a2a-stream", "label": "SendStreamingMessage", "kind": "component" },
+                    { "id": "a2a-task-ops", "label": "Task operations", "kind": "component" },
+                    { "id": "a2a-push", "label": "Push notifications", "kind": "component" },
+                    { "id": "a2a-extended-card", "label": "Extended Agent Card", "kind": "component" }
+                  ]
+                },
+                {
+                  "id": "a2a-bindings",
+                  "label": "Protocol bindings",
+                  "kind": "component",
+                  "children": [
+                    { "id": "a2a-jsonrpc", "label": "JSON-RPC", "kind": "transport" },
+                    { "id": "a2a-grpc", "label": "gRPC", "kind": "transport" },
+                    { "id": "a2a-httpjson", "label": "HTTP+JSON/REST", "kind": "transport" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "spec-check",
+          "label": "Spec check",
+          "kind": "layer",
+          "children": [
+            {
+              "id": "corr-role",
+              "label": "Role separation",
+              "kind": "correction",
+              "children": [
+                { "id": "corr-mcp-a2a", "label": "MCP is not A2A", "kind": "correction" },
+                { "id": "corr-a2a-replaces", "label": "A2A does not replace MCP", "kind": "correction" }
+              ]
+            },
+            {
+              "id": "corr-exec",
+              "label": "Execution and control",
+              "kind": "correction",
+              "children": [
+                { "id": "corr-tool-exec", "label": "Model does not execute tools", "kind": "correction" },
+                { "id": "corr-client-features", "label": "Roots, sampling, logging deprecated", "kind": "correction" }
+              ]
+            },
+            {
+              "id": "corr-version",
+              "label": "Version and discovery drift",
+              "kind": "correction",
+              "children": [
+                { "id": "corr-mcp-state", "label": "MCP is stateless now", "kind": "correction" },
+                { "id": "corr-a2a-card", "label": "Agent Card path and shape", "kind": "correction" },
+                { "id": "corr-mcp-transport", "label": "Streamable HTTP, not HTTP+SSE", "kind": "correction" },
+                { "id": "corr-a2a-bindings", "label": "A2A has three bindings", "kind": "correction" }
+              ]
+            },
+            {
+              "id": "corr-scope",
+              "label": "Primitive and scope drift",
+              "kind": "correction",
+              "children": [
+                { "id": "corr-mcp-primitives", "label": "MCP is not tools-only", "kind": "correction" },
+                { "id": "corr-model-context", "label": "Model is not the context store", "kind": "correction" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": []
+}

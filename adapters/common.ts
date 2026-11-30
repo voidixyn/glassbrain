@@ -1,6 +1,6 @@
 /* adapters · shared pieces
  *
- * An adapter = another tool's output → glassbrain's own `{nodes, edges}` (what parsePhysical reads) + a profile
+ * An adapter = another tool's output → flat runtime records + a profile. `adapt` materializes native children fragments
  * as JSON (the same shape as `_profile.json`). Pure functions, no file system: input is {path, text},
  * so files dropped in a browser, a folder the CLI reads and a version taken from git all go through the same code.
  *

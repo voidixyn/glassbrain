@@ -1,0 +1,77 @@
+{
+ "nodes": [
+  {
+   "id": "r1",
+   "label": "R1",
+   "children": [
+    {
+     "id": "a",
+     "kind": "thing",
+     "children": [
+      {
+       "id": "b"
+      },
+      {
+       "id": "c"
+      }
+     ]
+    },
+    {
+     "id": "d",
+     "kind": "thing",
+     "children": [
+      {
+       "id": "z1"
+      },
+      {
+       "id": "z2"
+      }
+     ]
+    },
+    {
+     "id": "y",
+     "kind": "thing"
+    }
+   ]
+  },
+  {
+   "id": "r2",
+   "kind": "other",
+   "children": [
+    {
+     "id": "d",
+     "label": "D again"
+    }
+   ]
+  },
+  {
+   "id": "x"
+  },
+  {
+   "id": "e",
+   "data": {
+    "children": []
+   }
+  },
+  {
+   "id": "lonely"
+  }
+ ],
+ "edges": [
+  {
+   "source": "a",
+   "target": "b",
+   "kind": "uses"
+  },
+  {
+   "source": "a",
+   "target": "b",
+   "kind": "uses"
+  },
+  {
+   "source": "a",
+   "target": "nowhere",
+   "kind": "calls"
+  }
+ ]
+}

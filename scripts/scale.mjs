@@ -95,7 +95,10 @@ for (const n of sizes) {
 for (const f of files) pages.push({ name: path.basename(f), src: f });
 for (const p of pages) {
   p.html = path.join(work, `${pages.indexOf(p)}.html`);
-  p.info = execFileSync('node', [CLI, 'view', p.src, '--no-open', '--out', p.html], { encoding: 'utf8' }).split('\n')[0];
+  execFileSync('node', [CLI, 'view', p.src, '--out', p.html]);
+  const report = JSON.parse(execFileSync('node', [CLI, 'lint', p.src, '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const { nodes, edges } = report.versions.at(-1);
+  p.info = `${nodes} nodes, ${edges} edges`;
 }
 
 const server = http.createServer((req, res) => {
@@ -191,7 +194,7 @@ try {
     const r = await run(inPage);
     await send('HeapProfiler.collectGarbage');
     const heap = await run(() => performance.memory?.usedJSHeapSize ?? 0);
-    results.push({ name: p.name, data: p.info.split(': ')[1], ...r, heap: Math.round(heap / 1048576) });
+    results.push({ name: p.name, data: p.info, ...r, heap: Math.round(heap / 1048576) });
     await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/close/${id}`);
   }
 } finally {

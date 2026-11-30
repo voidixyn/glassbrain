@@ -1,0 +1,16 @@
+{
+ "nodes": [
+  {
+   "id": "a",
+   "kind": "different",
+   "children": [
+    {
+     "id": "c"
+    },
+    {
+     "id": "b"
+    }
+   ]
+  }
+ ]
+}

@@ -1,46 +1,34 @@
 {
- "nodePalette": {
-  "chapter": "#64748b",
-  "concept": "#2563eb",
-  "mechanism": "#16a34a",
-  "non-obvious": "#d97706",
-  "misconception": "#dc2626"
- },
- "edgePalette": {
-  "depends-on": "#64748b",
-  "causes": "#d97706",
-  "corrects": "#dc2626"
- },
- "placeholderFlags": [
-  "stub"
- ],
- "demo": {
-  "order": 5,
-  "description": {
-   "en": "How an LLM agent works, explained from first principles by an agent",
-   "zh": "agent 从第一性原理讲 LLM agent 是怎么工作的"
+  "nodePalette": {
+    "workflow": "#111827",
+    "stage": "#6366f1",
+    "tool": "#0ea5e9",
+    "state": "#f59e0b",
+    "decision": "#a855f7",
+    "failure": "#ef4444",
+    "recovery": "#10b981"
   },
-  "source": {
-   "en": "Real output of one prompt: [explain how agents work, from first principles](data/demo/how-agents-work/RUN.md#prompt).",
-   "zh": "一段 prompt 的真实结果：[从第一性原理讲清 agent 怎么工作](data/demo/how-agents-work/RUN.md#prompt)。"
+  "edgePalette": {
+    "then": "#94a3b8",
+    "uses": "#0ea5e9",
+    "on-error": "#ef4444",
+    "retry": "#f59e0b",
+    "fallback": "#8b5cf6",
+    "recovers": "#10b981",
+    "mutates": "#ec4899",
+    "verifies": "#14b8a6"
+  },
+  "appearance": {
+    "defaultView": "sector"
+  },
+  "demo": {
+    "order": 5,
+    "description": {
+      "en": "A calendar agent’s decisions from prompt to invite",
+      "zh": "跟随日历助手预约会议，查看工具状态、失败分支和恢复步骤。"
+    },
+    "prompt": {
+      "en": "Using `npx glassbrain` to trace the state changes and failure branches inside each tool call, walk me through a calendar agent booking a meeting from prompt to invite, tracing each decision, timeout, retry and recovery with concrete examples."
+    }
   }
- },
- "detail": {
-  "line": [
-   {
-    "key": "angle",
-    "label": "ANGLE"
-   }
-  ]
- },
- "kindLabels": {
-  "chapter": "Chapter",
-  "concept": "Concept",
-  "mechanism": "Mechanism",
-  "non-obvious": "Non-obvious",
-  "misconception": "Misconception",
-  "depends-on": "depends on",
-  "causes": "causes",
-  "corrects": "corrects"
- }
 }

@@ -45,7 +45,10 @@ export function runLayoutJob(job: LayoutJob): Promise<LayoutJobResult> {
   return new Promise((resolve, reject) => {
     // Bad elements make the constructor throw: that is a rejection the pools pass on, never a promise left hanging.
     let cy: any;
-    try { cy = cytoscape({ headless: true, styleEnabled: true, elements: job.elements, style: GEOMETRY_STYLE }); }
+    // Headless defaults to the "null" layout, which resets every supplied position to (0, 0).
+    // Preserve the sector/continuation seed before constructing the force layout in both browser and worker paths.
+    try { cy = cytoscape({ headless: true, styleEnabled: true, elements: job.elements, style: GEOMETRY_STYLE,
+      layout: { name: 'preset', fit: false } }); }
     catch (err) { reject(err); return; }
     /**
      * **This Promise must settle, no matter what.**

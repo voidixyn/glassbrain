@@ -1,51 +1,80 @@
 {
- "nodePalette": {
-  "method": "#2563eb",
-  "survey": "#16a34a",
-  "benchmark": "#e63b7a",
-  "author": "#9ca3af",
-  "institution": "#ffc677"
- },
- "edgePalette": {
-  "cites": "#9ca3af",
-  "extends": "#2563eb",
-  "authored-by": "#d1d5db",
-  "evaluates-on": "#e63b7a"
- },
- "kindLabels": {
-  "method": "Method paper",
-  "survey": "Survey",
-  "benchmark": "Benchmark / dataset",
-  "cites": "cites",
-  "extends": "builds on",
-  "evaluates-on": "evaluates on",
-  "authored-by": "first author"
- },
- "demo": {
-  "order": 6,
-  "description": {
-   "en": "RAG and agent memory research, 2017–2026: papers, labs, benchmarks (web-verified)",
-   "zh": "RAG 与 agent 记忆的研究脉络，2017–2026：论文、机构、基准（联网核实）"
+  "nodePalette": {
+    "root": "#111827",
+    "theme": "#db2777",
+    "group": "#9ca3af",
+    "paper": "#2563eb",
+    "method": "#059669",
+    "benchmark": "#d97706",
+    "environment": "#65a30d",
+    "eval": "#be123c",
+    "protocol": "#7c3aed",
+    "survey": "#0891b2",
+    "concept": "#475569"
   },
-  "source": {
-   "en": "Real output of one prompt: [trace RAG and agent memory research on the web](data/demo/citations/RUN.md#prompt).",
-   "zh": "一段 prompt 的真实结果：[联网梳理 RAG 与 agent 记忆的研究脉络](data/demo/citations/RUN.md#prompt)。"
+  "edgePalette": {
+    "introduces": "#2563eb",
+    "uses": "#64748b",
+    "extends": "#16a34a",
+    "builds-on": "#14b8a6",
+    "supersedes": "#dc2626",
+    "evaluated-on": "#f59e0b",
+    "benchmark-for": "#a16207",
+    "surveys": "#8b5cf6",
+    "informs": "#475569",
+    "enables": "#ec4899",
+    "complements": "#c026d3",
+    "compares-with": "#0891b2",
+    "motivates": "#f97316"
+  },
+  "kindLabels": {
+    "root": "Root",
+    "theme": "Theme",
+    "group": "Group",
+    "paper": "Paper",
+    "method": "Method",
+    "benchmark": "Benchmark",
+    "environment": "Environment",
+    "eval": "Evaluation framework",
+    "protocol": "Protocol",
+    "survey": "Survey",
+    "concept": "Concept"
+  },
+  "detail": {
+    "line": [
+      {
+        "key": "year",
+        "label": "Year"
+      },
+      {
+        "key": "venue",
+        "label": "Venue"
+      },
+      {
+        "key": "authors",
+        "label": "Authors"
+      },
+      {
+        "key": "arxiv",
+        "label": "arXiv"
+      },
+      {
+        "key": "link",
+        "label": "Link"
+      }
+    ]
+  },
+  "appearance": {
+    "defaultView": "layers"
+  },
+  "demo": {
+    "order": 6,
+    "description": {
+      "en": "RAG and agent memory papers through 2022 and 2026",
+      "zh": "按两个截止年份查看 RAG 和智能体记忆研究。"
+    },
+    "prompt": {
+      "en": "Using `npx glassbrain`, trace RAG and agent memory research through 2022 and again through 2026, linking the original papers to their methods, benchmarks and follow-ups."
+    }
   }
- },
- "detail": {
-  "line": [
-   {
-    "key": "year",
-    "label": "YEAR"
-   },
-   {
-    "key": "venue",
-    "label": "VENUE"
-   },
-   {
-    "key": "url",
-    "label": "LINK"
-   }
-  ]
- }
 }

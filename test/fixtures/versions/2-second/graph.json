@@ -1,1 +1,32 @@
-{"nodes":[{"id":"a","label":"A"},{"id":"b","label":"B","parent":"a"},{"id":"d","label":"D","parent":"a"},{"id":"c","label":"C","parent":"d","note":"moved"}],"edges":[{"source":"b","target":"d","kind":"uses"}]}
+{
+ "nodes": [
+  {
+   "id": "a",
+   "label": "A",
+   "children": [
+    {
+     "id": "b",
+     "label": "B"
+    },
+    {
+     "id": "d",
+     "label": "D",
+     "children": [
+      {
+       "id": "c",
+       "label": "C",
+       "note": "moved"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "source": "b",
+   "target": "d",
+   "kind": "uses"
+  }
+ ]
+}

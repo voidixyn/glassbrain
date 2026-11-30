@@ -6,7 +6,7 @@ Issues and pull requests are welcome. A few things make them land faster.
 
 ```bash
 npm ci
-npm run verify        # typecheck → build → package check → tests; CI runs the same
+npm run verify        # typecheck, build, test and check the package
 npm run demo          # demo/dist/index.html, open it directly (no server)
 ```
 
@@ -23,9 +23,11 @@ local Chrome: set `CHROME=/path/to/chrome` if it is not at the macOS default loc
 |---|---|
 | `src/` | the library: model, profile, diff, transitions, layout, the React canvas |
 | `adapters/` | other tools' formats → glassbrain JSON (pure functions, one file each) |
-| `cli/` | `npx glassbrain`: view, diff, validate, convert |
-| `demo/` | the demo page, a host app built on the library |
-| `skills/` | agent skills |
+| `cli/` | Command parsing, file I/O and the standalone viewer. Commands include view, diff, lint, fix, tree and convert. |
+| `demo/` | the example explorer and the Markdown comparison page |
+| `src/prompts/` | Shared CLI and viewer templates. Start with `helpText`, `treeText`, `lintText` or `fixText` in the matching file. Lint and fix use the same severity and code. Edit `text` for wording, follow `check` for detection and `apply` for the actual repair. |
+| `src/diagnostics/` | Graph checks, shape measurements, tree traversal and repair operations. |
+| `docs/guides/` | advanced graph-writing guides |
 | `schema/` | JSON Schema for graph files and `_profile.json` |
 | `docs/` | the [guide](docs/guide.md), the [CLI reference](docs/cli.md) and [how it works](docs/design.md) |
 

@@ -28,3 +28,8 @@ test('node: links are links only when the host provides onNodeLink', () => {
   assert.doesNotMatch(html('[a](node:p:board)'), /<a /);
   assert.match(html('[a](node:p:board)', { onNodeLink: () => {} }), /<a href="#" class="gb-md-node">a<\/a>/);
 });
+
+test('a nested repair list can contain a fenced example with a blank line', () => {
+  const out = html('- **rule**\n  - Inspect\n\n    ```sh\n    echo first\n\n    echo second\n    ```\n  - Done\n- Next');
+  assert.match(out, /<strong>rule<\/strong><ul><li>Inspect<pre><code>echo first\n\necho second<\/code><\/pre><\/li><li>Done<\/li><\/ul><\/li><li>Next<\/li>/);
+});

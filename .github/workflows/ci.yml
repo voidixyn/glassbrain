@@ -20,4 +20,13 @@ jobs:
           npm pack --silent
           mkdir -p /tmp/smoke && tar -xzf glassbrain-*.tgz -C /tmp/smoke
           cd /tmp/smoke/package && npm i --silent --omit=dev --no-package-lock
-          node dist/cli/glassbrain.js validate "$GITHUB_WORKSPACE/data/demo/boards"
+          for run in "$GITHUB_WORKSPACE"/data/demo/*/RUN.md; do
+            for pass in "$(dirname "$run")"/*/; do
+              case "$(basename "$(dirname "$run")")" in
+                graphify-flask|mcp-wiki) node dist/cli/glassbrain.js convert "$pass" ;;
+                *) node dist/cli/glassbrain.js lint "$pass" ;;
+              esac
+            done
+          done
+          node dist/cli/glassbrain.js lint "$GITHUB_WORKSPACE/data/demo/glassbrain-src"
+      - run: npm run demo:public

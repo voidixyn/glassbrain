@@ -1,14 +1,14 @@
 /* Editing: applying one op to the model is a pure function; the things the UI constrains (id, which parent, both ends) are checked here. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEdit, applyEdits, buildModel, checkEdit, defineProfile, EN, validateStructure } from '../dist/internal.js';
+import { applyEdit, applyEdits, checkNativeEdit, buildModel, checkEdit, defineProfile, EN, validateStructure } from '../dist/internal.js';
 import { ZH_CN } from '../examples/strings-zh.ts';
 
 const base = () => buildModel(
   [
     { id: 'a', label: 'A', origin: 'x.json', layer: 'req' },
     { id: 'a1', label: 'A1', parent: 'a', origin: 'x.json', layer: 'req' },
-    { id: 'b', label: 'B', origin: 'y.json', layer: 'req', flags: ['unfilled'] },
+    { id: 'b', label: 'B', origin: 'y.json', layer: 'req', data: { verified: false } },
   ],
   [{ source: 'a1', target: 'b', kind: 'dep' }],
 );
@@ -34,7 +34,7 @@ test('create: id is required and unique; origin and layer follow its parent; the
   assert.throws(() => applyEdit(m, { op: 'addNode', id: 'a', set: {} }), /id-taken/);
 });
 
-test('update: hanging under itself or its own descendant is a cycle; move to the top level; layer is recomputed from fields by the profile, flags stay', () => {
+test('update: hanging under itself or its own descendant is a cycle; move to the top level; layer is recomputed from fields by the profile, metadata stays', () => {
   const m = base();
   assert.equal(checkEdit(m, { op: 'updateNode', id: 'a', set: { parent: 'a' } }), 'cycle');
   assert.equal(checkEdit(m, { op: 'updateNode', id: 'a', set: { parent: 'a1' } }), 'cycle');
@@ -45,7 +45,7 @@ test('update: hanging under itself or its own descendant is a cycle; move to the
   const ruled = applyEdit(m, { op: 'updateNode', id: 'b', set: { kind: 'rule', label: 'B!' } }, LAYERED);
   assert.equal(ruled.index.get('b').layer, 'rule');
   assert.equal(ruled.index.get('b').label, 'B!');
-  assert.deepEqual(ruled.index.get('b').flags, ['unfilled'], 'derived flags are not the editor\'s business; they are recomputed on the next parse');
+  assert.deepEqual(ruled.index.get('b').data, { verified: false });
 });
 
 test('remove: only leaves, and the edges attached to it go with it', () => {
@@ -66,6 +66,24 @@ test('edges: both ends must exist, no self-loops, no duplicates; removal matches
   assert.equal(more.edges[1].origin, 'x.json', 'an edge takes the origin of its source');
   assert.equal(checkEdit(m, { op: 'removeEdge', edge: { source: 'a1', target: 'b' } }), 'no-edge', 'with the wrong kind it is not this edge');
   assert.equal(applyEdit(more, { op: 'removeEdge', edge: { source: 'a1', target: 'b', kind: 'dep' } }).edges.length, 1);
+});
+
+test('editing an edge changes its identity in place and preserves its source metadata', () => {
+  const ref = { source: 'a1', target: 'b', kind: 'dep' };
+  const data = { ...ref, from: 'a1', to: 'b', label: 'old', note: 'keep' };
+  const original = { ...ref, label: 'old', weight: 2, origin: 'x.json', data };
+  const other = { source: 'a', target: 'b', kind: 'dep' };
+  const m = buildModel(base().nodes, [original, other]);
+  const change = set => ({ op: 'updateEdge', edge: ref, set });
+  assert.equal(checkEdit(m, change({ source: 'a' })), 'edge-exists');
+  assert.equal(checkEdit(m, change({ target: 'a1' })), 'self-loop');
+  assert.equal(checkEdit(m, change({ source: 'missing' })), 'no-endpoint');
+  assert.equal(checkEdit(m, { ...change({}), edge: { ...ref, kind: 'missing' } }), 'no-edge');
+  const next = applyEdit(m, change({ source: 'b', target: 'a', kind: '', label: '' }));
+  assert.deepEqual(next.edges, [{ source: 'b', target: 'a', weight: 2, origin: 'x.json',
+    data: { source: 'b', target: 'a', from: 'b', to: 'a', note: 'keep' } }, other]);
+  assert.deepEqual(m.edges[0].data, { ...ref, from: 'a1', to: 'b', label: 'old', note: 'keep' });
+  assert.equal(applyEdit(m, change({ label: 'renamed' })).edges[0].label, 'renamed');
 });
 
 test('patch replay: ops that cannot apply are skipped without stopping', () => {
@@ -121,4 +139,28 @@ test('an edge is identified by both ends + kind: duplicates are reported by vali
   assert.deepEqual(dup[0].edge, { source: 'a', target: 'b' });
   const next = applyEdit(m, { op: 'removeEdge', edge: { source: 'a', target: 'b', kind: 'dep' } });
   assert.deepEqual(next.edges.map((e) => e.kind), ['ref']);
+});
+
+test('order edits preserve explicit numbers, reject conflicts, and clear on root moves', () => {
+  const m = buildModel([{id:'r',label:'R'},{id:'a',label:'A',parent:'r',order:1},{id:'b',label:'B',parent:'r',order:2}],[]);
+  assert.equal(checkEdit(m,{op:'updateNode',id:'a',set:{order:2}}),'order-invalid');
+  for(const order of [0,-1,Infinity,NaN]) assert.equal(checkEdit(m,{op:'updateNode',id:'a',set:{order}}),'order-invalid');
+  const changed=applyEdit(m,{op:'updateNode',id:'a',set:{order:1.5}});
+  assert.equal(changed.index.get('a').order,1.5);assert.equal(m.index.get('a').order,1);
+  assert.equal(applyEdit(changed,{op:'updateNode',id:'a',set:{order:null}}).index.get('a').order,undefined);
+  assert.equal(applyEdit(changed,{op:'updateNode',id:'a',set:{parent:null}}).index.get('a').order,2);
+});
+
+test('native edits reject a second root and allow sibling ordering', () => {
+  const m = buildModel([{id:'r',label:'R'},{id:'a',label:'A',parent:'r',order:1},{id:'b',label:'B',parent:'r',order:2}],[]);
+  assert.equal(checkNativeEdit(m,{op:'updateNode',id:'a',set:{order:null}}),null);
+  assert.equal(checkNativeEdit(m,{op:'updateNode',id:'a',set:{parent:null}}),'multiple-roots');
+  assert.equal(checkNativeEdit(m,{op:'updateNode',id:'a',set:{order:1.5}}),null);
+});
+
+test('native ids are identities, no longer parsed as parent/order tokens', () => {
+  const m = base();
+  for (const id of ['a name','name@domain','a'.repeat(81)]) assert.equal(checkNativeEdit(m,{op:'addNode',id,set:{parent:'a'}}),null);
+  for (const id of ['', '   ']) assert.equal(checkNativeEdit(m,{op:'addNode',id,set:{parent:'a'}}),'id-empty');
+
 });

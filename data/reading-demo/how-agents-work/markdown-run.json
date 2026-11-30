@@ -1,0 +1,7 @@
+{
+  "model": "deepseek/deepseek-flash",
+  "session": "ses_dd3b811feffeb9YrpMRoijb4Rf",
+  "prompt": "\"In a detailed Markdown document, walk me through a calendar agent booking a meeting from prompt to invite, tracing each decision, timeout, retry and recovery with concrete examples.\"",
+  "reply": "Created `calendar-agent-booking-trace.md`. It includes the full prompt-to-invite trace, decision log, timeout and retry budgets, lost-write reconciliation, partial invite recovery, and concrete failure scenarios for parsing, contacts, availability, DST, duplicate confirms, and token expiry.",
+  "file": "calendar-agent-booking-trace.md"
+}

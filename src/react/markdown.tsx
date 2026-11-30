@@ -36,7 +36,7 @@ function href(url: string, o: MarkdownOptions): { kind: 'ext' | 'node'; url: str
 }
 
 /** Inline: images, links, inline code, bold, italic. One pass; whichever matches first wins. */
-const INLINE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_/g;
+const INLINE = /\\(?<escaped>[!-/:-@\[-`{-~])|!\[(?<alt>[^\]]*)\]\((?<image>[^)\s]+)(?:\s+"[^"]*")?\)|\[(?<label>[^\]]+)\]\((?<link>[^)\s]+)(?:\s+"[^"]*")?\)|(?<!`)(?<ticks>`+)(?!`)(?<code>[\s\S]*?)(?<!`)\k<ticks>(?!`)|\*\*(?<bold>(?:\\.|[^*\\])+)\*\*|__(?<strong>[^_]+)__|\*(?<italic>[^*\s][^*]*)\*|_(?<em>[^_\s][^_]*)_/g;
 
 function inline(text: string, o: MarkdownOptions, key: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -44,23 +44,27 @@ function inline(text: string, o: MarkdownOptions, key: string): ReactNode[] {
   for (const m of text.matchAll(INLINE)) {
     if (m.index! > last) out.push(text.slice(last, m.index));
     const k = `${key}.${i++}`;
-    if (m[2] !== undefined) {
-      const h = href(m[2], o);
+    const token = m.groups!;
+    if (token.escaped !== undefined) out.push(token.escaped);
+    else if (token.image !== undefined) {
+      const h = href(token.image, o);
       if (h?.kind === 'ext') {
-        out.push(<img key={k} className="gb-md-img" src={h.url} alt={m[1]} loading="lazy"
+        out.push(<img key={k} className="gb-md-img" src={h.url} alt={token.alt} loading="lazy"
           onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />);
-      } else if (m[1]) out.push(<span key={k} className="gb-md-alt">{m[1]}</span>);
-    } else if (m[4] !== undefined) {
-      const h = href(m[4], o);
-      const label = inline(m[3], o, k);
+      } else if (token.alt) out.push(<span key={k} className="gb-md-alt">{token.alt}</span>);
+    } else if (token.link !== undefined) {
+      const h = href(token.link, o);
+      const label = inline(token.label, o, k);
       if (h?.kind === 'ext') out.push(<a key={k} href={h.url} target="_blank" rel="noreferrer noopener">{label}</a>);
       else if (h?.kind === 'node' && o.onNodeLink) {
         const id = h.url;
         out.push(<a key={k} href="#" className="gb-md-node" onClick={(e) => { e.preventDefault(); o.onNodeLink!(id); }}>{label}</a>);
       } else out.push(<span key={k}>{label}</span>);
-    } else if (m[5] !== undefined) out.push(<code key={k}>{m[5]}</code>);
-    else if (m[6] !== undefined || m[7] !== undefined) out.push(<strong key={k}>{inline(m[6] ?? m[7], o, k)}</strong>);
-    else out.push(<em key={k}>{inline(m[8] ?? m[9], o, k)}</em>);
+    } else if (token.code !== undefined) {
+      const value = token.code;
+      out.push(<code key={k}>{/^ .* $/.test(value) && /[^ ]/.test(value) ? value.slice(1, -1) : value}</code>);
+    } else if (token.bold !== undefined || token.strong !== undefined) out.push(<strong key={k}>{inline(token.bold ?? token.strong, o, k)}</strong>);
+    else out.push(<em key={k}>{inline(token.italic ?? token.em, o, k)}</em>);
     last = m.index! + m[0].length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -70,9 +74,13 @@ function inline(text: string, o: MarkdownOptions, key: string): ReactNode[] {
 /** Blocks: headings, lists, code blocks, quotes, paragraphs. Blank lines separate paragraphs. */
 export function renderMarkdown(src: string, o: MarkdownOptions = {}): ReactNode {
   const lines = src.replace(/\r\n?/g, '\n').split('\n');
+  return <div className="gb-md">{renderBlocks(lines, o)}</div>;
+}
+
+function renderBlocks(lines: string[], o: MarkdownOptions): ReactNode[] {
   const blocks: ReactNode[] = [];
   let para: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let list: { ordered: boolean; indent: number; items: { label: string; body: string[] }[] } | null = null;
   let n = 0;
   const flushPara = () => {
     if (para.length) blocks.push(<p key={n++}>{inline(para.join(' '), o, `p${n}`)}</p>);
@@ -80,17 +88,23 @@ export function renderMarkdown(src: string, o: MarkdownOptions = {}): ReactNode 
   };
   const flushList = () => {
     if (!list) return;
-    const items = list.items.map((it, j) => <li key={j}>{inline(it, o, `l${n}.${j}`)}</li>);
+    const items = list.items.map((it, j) => <li key={j}>{inline(it.label, o, `l${n}.${j}`)}{renderBlocks(it.body, o)}</li>);
     blocks.push(list.ordered ? <ol key={n++}>{items}</ol> : <ul key={n++}>{items}</ul>);
     list = null;
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const t = line.trim();
-    if (t.startsWith('```')) {
+    if (list && (!t || line.startsWith(' '.repeat(list.indent)))) {
+      list.items[list.items.length - 1].body.push(line.slice(list.indent));
+      continue;
+    }
+    const fence = /^(`{3,})([^`]*)$/.exec(t);
+    if (fence) {
       flushPara(); flushList();
       const body: string[] = [];
-      for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++) body.push(lines[i]);
+      const closing = new RegExp('^\\s{0,3}`{' + fence[1].length + ',}\\s*$');
+      for (i++; i < lines.length && !closing.test(lines[i]); i++) body.push(lines[i]);
       blocks.push(<pre key={n++}><code>{body.join('\n')}</code></pre>);
       continue;
     }
@@ -98,7 +112,7 @@ export function renderMarkdown(src: string, o: MarkdownOptions = {}): ReactNode 
     const h = /^(#{1,6})\s+(.*)$/.exec(t);
     if (h) {
       flushPara(); flushList();
-      blocks.push(<div key={n++} className={`gb-md-h gb-md-h${Math.min(h[1].length, 3)}`}>{inline(h[2], o, `h${n}`)}</div>);
+      blocks.push(<div key={n++} role="heading" aria-level={h[1].length} className={`gb-md-h gb-md-h${Math.min(h[1].length, 3)}`}>{inline(h[2], o, `h${n}`)}</div>);
       continue;
     }
     const li = /^([-*+]|\d+[.)])\s+(.*)$/.exec(t);
@@ -106,8 +120,10 @@ export function renderMarkdown(src: string, o: MarkdownOptions = {}): ReactNode 
       flushPara();
       const ordered = /\d/.test(li[1]);
       if (list && list.ordered !== ordered) flushList();
-      if (!list) list = { ordered, items: [] };
-      list.items.push(li[2]);
+      const indent = line.length - line.trimStart().length + li[0].length - li[2].length;
+      if (!list) list = { ordered, indent, items: [] };
+      else list.indent = indent;
+      list.items.push({ label: li[2], body: [] });
       continue;
     }
     if (t.startsWith('>')) {
@@ -115,12 +131,11 @@ export function renderMarkdown(src: string, o: MarkdownOptions = {}): ReactNode 
       blocks.push(<blockquote key={n++}>{inline(t.replace(/^>\s?/, ''), o, `q${n}`)}</blockquote>);
       continue;
     }
-    if (list && /^\s{2,}/.test(line)) { list.items[list.items.length - 1] += ` ${t}`; continue; }
     flushList();
     para.push(t);
   }
   flushPara(); flushList();
-  return <div className="gb-md">{blocks}</div>;
+  return blocks;
 }
 
 /** Inline only (for list items and short fields). */

@@ -9,7 +9,7 @@ test('GraphCanvas supplies dark controls without host CSS, for populated and emp
   for (const nodes of [[], [{ id: 'one', label: 'One' }]]) {
     const html = renderToStaticMarkup(createElement(GraphCanvas, { model: buildModel(nodes, []), theme: DARK_THEME }));
     assert.match(html, /color-scheme:dark/);
-    assert.match(html, /--gb-default-panel:#0f172ae6/);
+    assert.match(html, /--gb-default-panel:#1d2537/);
     assert.match(html, /--gb-default-panel2:#0f172a/);
     assert.match(html, /--gb-default-text:#e2e8f0/);
     assert.doesNotMatch(html, /(?:[";])--gb-panel:/, 'public variables stay available to inherited host overrides');
@@ -19,7 +19,7 @@ test('GraphCanvas supplies dark controls without host CSS, for populated and emp
 test('control defaults follow custom canvas lightness and reset when switching back to light', () => {
   const model = buildModel([], []);
   const render = (theme: typeof LIGHT_THEME) => renderToStaticMarkup(createElement(GraphCanvas, { model, theme }));
-  assert.match(render({ ...LIGHT_THEME, canvas: '#121212', nodeText: '#eeeeee' }), /--gb-default-panel:#121212e6/);
+  assert.match(render({ ...LIGHT_THEME, canvas: '#121212', nodeText: '#eeeeee' }), /--gb-default-panel:#202020/);
   assert.match(render({ ...LIGHT_THEME, canvas: '#121212', nodeText: '#eeeeee' }), /--gb-default-text:#eeeeee/);
   const light = render(LIGHT_THEME);
   assert.match(light, /color-scheme:light/);

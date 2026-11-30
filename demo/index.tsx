@@ -7,31 +7,38 @@
  * one line, longer ones go in tooltips. The card's corner switches it to the same settings as code: every prop is listed, defaults faint, changed
  * ones bright, the line that just changed flashes, and clicking a line pops up that prop's control under it.
  *
- * This page **does not make decisions for developers**: no invisible rules like "switch layout automatically while editing". The one exception is that a dataset
- * may give initial values for the look knobs in `demo.view` of its `_profile.json` (those lines show lit in the code).
+ * This page **does not make decisions for developers**: no invisible rules like "switch layout automatically while editing". The dataset supplies its opening view in
+ * `appearance.defaultView` and optional look settings in `demo.view`.
  *
  * The shape of the data is in ../data/demo/README.md: one folder = one complete KG input, and the folder name
  * is the label. Adding data needs no change to the code here.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  applyEdits, toPhysical, type EditOp, DEFAULT_ANIMATE, DEFAULT_DIFF_LAYOUT, defineProfile, diffModels, GraphCanvas,
+  applyEdits, changeCount, checkNativeEdit, toPhysical, type EditOp, DEFAULT_ANIMATE, DEFAULT_DIFF_LAYOUT, diffModels, GraphCanvas, validateModelBySource,
   DARK_THEME, LIGHT_THEME, parseSources, clearLayoutCache, ALL_CONTROLS, EN, defaultProfile, renderInline,
-  type GraphStrings, type GraphTheme,
+  type GraphCanvasProps, type GraphStrings, type GraphTheme,
   type ControlId, type GraphDelta, type GraphLook, type GraphModel, type GraphProfile, type GraphView, type LayoutInfo,
   type Positions, type TransitionReport,
 } from 'glassbrain';
 import { ZH_CN } from '../examples/strings-zh';
+import { StepButton } from '../viewer/controls';
+import { ScrollArea } from '../src/react/ScrollArea';
+import { ignoreOf, inspectGraph, openingView, profileFromJson } from '../cli/model';
 import { HOST } from './host';
+import { Conversation, FormatSwitch, MarkdownFile, GraphFile, graphFile, type GraphStats, type ReadingCopy } from './ReadingDemo';
+import { graphStats } from './readable.mjs';
 import { CSS } from './style';
 
 /* Inlined by build.mjs: { "<project>/<version>/<file path>": "<json text>" } plus the diffable groups. */
 declare global {
-  interface Window { __GB_DATA__?: Record<string, string>; __GB_DIFFABLE__?: string[][] }
+  interface Window { __GB_DATA__?: Record<string, string>; __GB_DIFFABLE__?: string[][]; __GB_VIEWER_JS__: string; __GB_READING_CASES__: string[]; __GB_DOCUMENTS__?: Record<string, ReadingCopy>; __GB_OTHER_PAGE__?: string }
 }
 const FILES = window.__GB_DATA__ ?? {};
 
+const documents = window.__GB_DOCUMENTS__;
+const query = new URLSearchParams(location.search);
 const DIFFABLE: string[][] = window.__GB_DIFFABLE__ ?? [];
 
 /** A version id is "<project>/<version>", i.e. the folder path itself. */
@@ -44,7 +51,12 @@ const VERSIONS: VerId[] = [...new Set(
   Object.keys(FILES).filter((p) => p.split('/').length > 2).map((p) => p.split('/').slice(0, 2).join('/')),
 )].sort((a, b) => a.localeCompare(b));
 /** Dataset order: `demo.order` in `_profile.json` first (the flagship one goes first), the rest by name. */
-const orderOf = (p: string) => { try { return JSON.parse(FILES[`${p}/_profile.json`] ?? '{}').demo?.order ?? 99; } catch { return 99; } };
+const configs = new Map<string, (Record<string, unknown> & {demo?: DemoMeta}) | null>();
+function configOf(p: string) {
+  if (!configs.has(p)) configs.set(p, JSON.parse(FILES[`${p}/_profile.json`] ?? 'null'));
+  return configs.get(p)!;
+}
+const orderOf = (p: string) => configOf(p)?.demo?.order ?? 99;
 const PROJECTS: string[] = [...new Set(VERSIONS.map(projOf))].sort((a, b) => orderOf(a) - orderOf(b) || a.localeCompare(b));
 const versionsOf = (proj: string) => VERSIONS.filter((v) => projOf(v) === proj);
 
@@ -62,27 +74,28 @@ function diffCandidates(v: VerId): VerId[] {
 
 /**
  * **Which profile each project uses.** A `_profile.json` in the project folder is used if present: only the declarative
- * pieces (layers, palette, kind names, detail field table); parsing uses the library's built-in `{nodes, edges}`. Data without this
+ * pieces (appearance, palette, kind names, detail field table); parsing uses the library's built-in `{nodes, edges}`. Data without this
  * file uses the host's profile (see host.ts), or `defineProfile({ id })`.
  *
  * `demo` in `_profile.json` belongs to this page, not to the library: the dataset's one-line description (English and Chinese),
  * and which repository relative image / link URLs in docs resolve to (`assetBase`).
- * `source` is one markdown sentence on how the data was made, shown under the versions when not comparing; relative links are
- * paths in this repository.
+ * `source` is an attribution or import instruction, shown under the versions when not comparing; relative links are
+ * paths in this repository. A `prompt` is copied as Markdown and a `command` as shell text.
  */
+type DemoText = Partial<Record<Lang, string>>;
 interface DemoMeta {
-  description?: { en?: string; zh?: string }; source?: { en?: string; zh?: string }; assetBase?: string; order?: number;
+  description?: DemoText; source?: DemoText; prompt?: DemoText; command?: string; commandNote?: DemoText; assetBase?: string; order?: number;
   /** Initial look knob values when switching to this dataset. Graphs with dense nodes and long labels (source code, say) look crowded with the defaults; give them their own here. */
   view?: Partial<Look>;
 }
 interface Look { nodeScale: number; labelSpacing: number; semanticOpacity: number }
 const LOOK: Look = { nodeScale: 1, labelSpacing: 6, semanticOpacity: 0.8 };
-const lookOf = (proj: string): Look => ({ ...LOOK, ...profileOf(proj).meta.view });
+const lookOf = (proj: string): Look => ({ ...LOOK, ...configOf(proj)?.demo?.view });
 
 /** The raw `_profile.json` at the project root (none = the host's profile, see host.ts). */
 const profileText = (proj: string) => FILES[`${proj}/_profile.json`] ?? null;
 /** The profile for people to read: without the `demo` block, which is this page's own settings (description, order, knob defaults), not library fields. */
-const profileShown = (proj: string) => { try { const { demo: _, ...rest } = JSON.parse(profileText(proj)!); return JSON.stringify(rest, null, 1); } catch { return profileText(proj); } };
+
 /** Where `source` links resolve: this repository on GitHub. */
 const REPO = 'https://github.com/voidixyn/glassbrain/blob/main/';
 const hiddenOf = (v: GraphView) => (v.hiddenNodeKinds?.length ?? 0) + (v.hiddenEdgeKinds?.length ?? 0);
@@ -129,18 +142,28 @@ interface CodeLine { k: string; text: string; state: 'set' | 'dim' | 'plain' }
 /** The sidebar's current state = this code. Every prop is listed, defaults faint; move one and that line lights up. */
 function codeLines(o: {
   diff: boolean; proj: string; preset: Positions | null; layoutMode: 'fresh' | 'continue'; editable: boolean;
-  controls: Partial<Record<ControlId, boolean>>; dark: boolean; lang: Lang; anim: boolean; dur: number; drift: number; bounce: number;
+  controls: NonNullable<GraphCanvasProps['controls']>; dark: boolean; lang: Lang; anim: boolean; dur: number; drift: number; bounce: number;
   nodeScale: number; labelSpacing: number; semanticOpacity: number; rounds: number; iters: number; snap: boolean; assetBase: boolean;
+  initialView: GraphView; nativeEdit: boolean; ignore: string[];
   prof: 'own' | 'default' | 'loaded'; themeMode: 'system' | 'light' | 'dark'; customStrings: boolean; themeExtra: boolean;
 }): CodeLine[] {
   const L: CodeLine[] = [];
   const add = (k: string, text: string, set: boolean | null) => L.push({ k, text, state: set === null ? 'plain' : set ? 'set' : 'dim' });
-  if (o.diff) { add('pre', 'const diff = diffModels(before, after);', true); add('pre-', '', null); }
+  add('view-init', `const [view, setView] = useState<GraphView>(${JSON.stringify(o.initialView)});`, null);
+  if (o.diff) {
+    const options = [];
+    if (o.ignore.length) options.push('ignore: ' + JSON.stringify(o.ignore));
+    if (HOST.matchKey) options.push('key: matchKey');
+    const arg = options.length ? `, { ${options.join(', ')} }` : '';
+    add('pre', `const diff = diffModels(before, after${arg});`, true);
+    add('pre-', '', null);
+  }
   add('<', '<GraphCanvas', null);
+  add('key', '  key={datasetId} datasetKey={datasetId}', null);
   add('model', o.diff ? '  model={diff.model}' : '  model={model}', true);
   add('profile', o.prof === 'default' ? '  profile={undefined}   // defaultProfile'
-    : o.prof === 'loaded' ? '  profile={defineProfile(myProfile)}'
-    : profileText(o.proj) ? '  profile={defineProfile(profileJson)}' : `  profile={${OWN_PROFILE}}`, o.prof !== 'default');
+    : o.prof === 'loaded' ? '  profile={loadedProfile}'
+    : profileText(o.proj) ? '  profile={profile}   // derived from the dataset' : `  profile={${OWN_PROFILE}}`, o.prof !== 'default');
   add('diff', o.diff ? '  diff={diff}' : '  diff={null}   // or diffModels(before, after)', o.diff);
   if (o.diff) {
     const d = { rounds: o.rounds, iterations: o.iters, snap: o.snap };
@@ -149,12 +172,20 @@ function codeLines(o: {
   }
   add('layout', o.preset ? `  layout={layouts[version]}   // ${Object.keys(o.preset).length} points` : '  layout={null}', !!o.preset);
   add('layoutMode', `  layoutMode="${o.layoutMode}"`, o.layoutMode !== 'fresh');
-  add('onLayout', '  onLayout={(positions, info) => save(positions)}', true);
+  add('onLayout', '  onLayout={(pos, info) => setLastLayout({ pos, info })}', true);
+  add('sourceFiles', '  sourceFiles={sourceFilesAcrossVersions}', true);
+  add('checks', '  checks={checks}', true);
+  add('editModel', '  editModel={currentModel}', true);
+  if (o.nativeEdit) add('validateEdit', '  validateEdit={op => checkNativeEdit(currentModel, op)}', true);
   add('onEdit', o.editable ? '  onEdit={(op) => apply(op)}' : '  onEdit={undefined}   // read-only', o.editable);
   add('look', '  look={look} onLookChange={setLook}', true);
   add('view', '  view={view} onViewChange={setView}', true);
-  const off = ALL_CONTROLS.filter((c) => o.controls[c] === false);
-  add('controls', off.length ? `  controls={{ ${off.map((c) => `${c}: false`).join(', ')} }}` : `  controls={{ ${ALL_CONTROLS.map((c) => `${c}: true`).join(', ')} }}`, off.length > 0);
+  const controls = o.controls;
+  if (controls === false) add('controls', '  controls={false}', true);
+  else {
+    const off = ALL_CONTROLS.filter(key => controls[key] === false);
+    add('controls', off.length ? `  controls={{ ${off.map(c => `${c}: false`).join(', ')} }}` : '  controls={{}}', off.length > 0);
+  }
   add('strings', o.customStrings ? (o.lang === 'zh' ? '  strings={{ ...ZH_CN, ...myStrings }}' : '  strings={myStrings}')
     : o.lang === 'zh' ? '  strings={ZH_CN}' : '  strings={undefined}   // built-in English', o.customStrings || o.lang === 'zh');
   const th = o.dark ? 'DARK_THEME' : 'LIGHT_THEME';
@@ -169,22 +200,35 @@ function codeLines(o: {
   add('nodeScale', `  nodeScale={${o.nodeScale}}`, o.nodeScale !== 1);
   add('labelSpacing', `  labelSpacing={${o.labelSpacing}}`, o.labelSpacing !== 6);
   add('semanticOpacity', `  semanticOpacity={${o.semanticOpacity}}`, o.semanticOpacity !== 0.8);
-  if (o.assetBase) add('resolveUrl', '  resolveUrl={(u) => new URL(u, assetBase).href}', true);
+  if (o.assetBase) add('resolveUrl', '  resolveUrl={resolveAssetUrl}', true);
+  if (HOST.matchKey) add('matchKey', '  matchKey={matchKey}', true);
+  add('onDiffLayout', '  onDiffLayout={setLastDiffLayout}', true);
+  add('onTransition', '  onTransition={recordTransition}', true);
+  add('onBusy', '  onBusy={setBusy}', true);
+  add('onReady', '  onReady={captureCanvas}', true);
+  add('note', '  note={renderCaption}', true);
   add('/>', '/>', null);
   return L;
 }
 
-interface DemoProfile { profile: GraphProfile; meta: DemoMeta }
+function sourcesOf(v: VerId) {
+  return Object.entries(FILES).filter(([p]) => p.startsWith(v + '/'))
+    .map(([p, text]) => ({ origin: p.slice(v.length + 1), text }));
+}
+
+interface DemoProfile { raw: Record<string, unknown> | null; profile: GraphProfile; meta: DemoMeta; initialView: GraphView; ignore: string[] }
 const profiles = new Map<string, DemoProfile>();
+function readProfile(proj: string, json: Record<string, unknown> | null): DemoProfile {
+  const host = !json && !IMPORTED.has(proj) && HOST.profile;
+  const profile = host || profileFromJson(proj, json);
+  const { demo, ...raw } = json ?? {};
+  return { raw: json ? raw : null, profile, meta: (demo ?? {}) as DemoMeta, initialView: openingView(json), ignore: ignoreOf(json, HOST.ignore) };
+}
+const plainProfile: DemoProfile = { raw: null, profile: defaultProfile, meta: {}, initialView: openingView(null), ignore: ignoreOf(null, HOST.ignore) };
 function profileOf(proj: string): DemoProfile {
   let hit = profiles.get(proj);
   if (!hit) {
-    const text = FILES[`${proj}/_profile.json`];
-    if (!text) hit = { profile: (!IMPORTED.has(proj) && HOST.profile) || defineProfile({ id: proj }), meta: {} };
-    else {
-      const { demo = {}, edgeLabels = {}, ...rest } = JSON.parse(text);
-      hit = { profile: defineProfile({ id: proj, ...rest, kindLabels: { ...rest.kindLabels, ...edgeLabels } }), meta: demo };
-    }
+    hit = readProfile(proj, configOf(proj));
     profiles.set(proj, hit);
   }
   return hit;
@@ -194,11 +238,7 @@ const modelCache = new Map<VerId, GraphModel>();
 function load(v: VerId): GraphModel {
   const hit = modelCache.get(v);
   if (hit) return hit;
-  const sources = Object.entries(FILES)
-    .filter(([p]) => p.startsWith(v + '/'))
-    // origin keeps only the path relative to the version: matching "the same file" between versions never works with the version folder in it.
-    .map(([p, text]) => ({ origin: p.slice(v.length + 1), text }));
-  const m = parseSources(sources, profileOf(projOf(v)).profile);
+  const m = parseSources(sourcesOf(v), profileOf(projOf(v)).profile);
   modelCache.set(v, m);
   return m;
 }
@@ -223,8 +263,8 @@ function saveDraft(v: VerId, ops: EditOp[]) {
   drafts.set(v, ops);
   try { if (ops.length) localStorage.setItem(DRAFT(v), JSON.stringify(ops)); else localStorage.removeItem(DRAFT(v)); } catch { /* private mode and such: the draft just is not kept */ }
 }
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+function download(name: string, text: string, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -296,30 +336,31 @@ const TEXT = {
     menu: 'Menu', close: 'Close', more: 'More',
     langIcon: 'Language (strings)', themeIcon: 'Light / dark (theme)', compareIcon: 'Compare with an earlier version (diff)',
     dropHint: 'or drop one anywhere', version: 'Version', lightName: 'Light', darkName: 'Dark', systemName: 'System', followSystem: 'Follow system', customTheme: 'Custom overrides', customStrings: 'Custom pack', before: 'before', loadedName: 'loaded', builtIn: 'built-in',
-    viewIs: 'What is shown: hidden kinds, layers, search', hidden: (n: number) => `${n} hidden`,
+    viewModes: { sector: 'Sector', layers: 'Layers', flow: 'Flow' },
+    viewIs: 'Current view, search and visibility filters', hidden: (n: number) => `${n} hidden`,
     nodes: (n: number) => `${n} nodes`, changes: (n: number) => `${n} changes`,
     gData: 'Data', gLayout: 'Layout', gInteract: 'Interaction', gLook: 'Appearance', gAdvanced: 'Advanced',
     openFolder: 'Open folder…',
-    modelIs: 'One version = one model · containment is node.parent', modelMeta: (n: number) => `${n} nodes`,
+    modelIs: 'Source children become parent links in the model', modelMeta: (n: number) => `${n} nodes`,
     kinds: (n: number) => `${n} kinds`, points: (n: number) => `${n} points`, savedName: 'saved',
     diffIs: 'Compare with an earlier version',
-    profileIs: 'Optional · kinds, layers, colours, detail fields', profileCode: 'code', pageOnly: 'this page',
+    profileIs: 'Kinds, colours and detail fields · opening view in appearance.defaultView', profileCode: 'code', pageOnly: 'this page',
     layoutIs: 'This version’s positions · else cache · else layoutMode', noEntry: 'not this version',
     load: 'Load…', saveCur: 'Save this version', exportIt: 'Export',
-    modeIs: 'fresh: solve anew · continue: start from current positions',
     lastIs: 'Where the latest layout came from · ⋯ clears the cache',
     src: { preset: 'layout', cache: 'local cache', fresh: 'fresh', continue: 'continue', relayout: 'Re-layout' } as Record<LayoutInfo['source'], string>,
     editIs: 'Inspector edits arrive as ops · off = read-only',
     edits: (n: number) => `${n} edit${n > 1 ? 's' : ''}`,
     undo: 'Undo', exportPatch: 'Export patch', exportGraph: 'Export graph', discard: 'Discard',
     lookIs: 'Legend overrides: colour and size per kind', changed: (n: number) => `${n} changed`, reset: 'Reset',
+    checksIs: 'Lint findings and optional domain review for the full graph', review: 'Review',
     controlsIs: 'Built-in canvas controls',
-    ctl: { search: 'Search box', origins: 'Filter by source file', layers: 'Layer chips, 2.5D', relayout: 'Re-layout in the ⋯ menu', zoom: 'Zoom and fit' } as Record<ControlId, string>,
+    ctl: { search: 'Search box', layers: 'Layer view', flow: 'Flow view', issues: 'Graph diagnostics', legend: 'Legend', detailPanel: 'Selection details' },
     stringsIs: 'UI text · load a partial pack; missing keys stay built-in', themeIs: 'Graph and controls · override UI with --gb-* CSS vars', animateIs: 'Animate data changes',
-    nodeScaleIs: 'Node size', labelSpacingIs: 'Min gap between labels, px', semanticOpacityIs: 'Ink of non-containment edges',
+    nodeScaleIs: 'Node size', labelSpacingIs: 'Min gap between labels, px', semanticOpacityIs: 'Opacity of semantic links',
     durationIs: 'Transition length, ms', driftIs: 'Scatter in transitions', bounceIs: 'Overshoot when settling',
     roundsIs: 'Fusion rounds', itersIs: 'First push', snapIs: 'Pin the new version',
-    code: 'Code', copy: 'Copy', copied: 'Copied', props: 'Props',
+    code: 'Code', copy: 'Copy', agentPrompt: 'Prompt to try', shellScript: 'Shell Script', repoRoot: 'Run from repo root', copyPrompt: 'Copy prompt for your agent', copyCommand: 'Copy command', copied: 'Copied', props: 'Props',
     refClick: '⇧-click: compare against this one', refHint: '⇧-click a version to compare against it',
   },
   zh: {
@@ -327,30 +368,31 @@ const TEXT = {
     menu: '菜单', close: '关闭', more: '更多',
     langIcon: '语言（strings）', themeIcon: '浅色 / 深色（theme）', compareIcon: '跟更早的一版对比（diff）',
     dropHint: '或者拖到页面上', version: '版本', lightName: '浅色', darkName: '深色', systemName: '系统', followSystem: '跟随系统', customTheme: '自定义覆盖', customStrings: '自定义语言包', before: '对比的那一版', loadedName: '载入的', builtIn: '内置',
-    viewIs: '显示什么：隐藏的种类、层、搜索', hidden: (n: number) => `${n} 类隐藏`,
+    viewModes: { sector: '扇区', layers: '分层', flow: '流程' },
+    viewIs: '当前视图、搜索和可见性筛选', hidden: (n: number) => `${n} 类隐藏`,
     nodes: (n: number) => `${n} 节点`, changes: (n: number) => `${n} 处变更`,
     gData: '数据', gLayout: '布局', gInteract: '交互', gLook: '外观', gAdvanced: '高级',
     openFolder: '打开文件夹…',
-    modelIs: '一个版本 = 一份 model · 包含关系是 node.parent', modelMeta: (n: number) => `${n} 节点`,
+    modelIs: '源文件的 children 解析为模型中的 parent 关系', modelMeta: (n: number) => `${n} 节点`,
     kinds: (n: number) => `${n} 种`, points: (n: number) => `${n} 个点`, savedName: '存下的',
     diffIs: '跟更早的一版对比',
-    profileIs: '可选 · 种类、层、颜色、详情字段', profileCode: '代码', pageOnly: '页面自己的',
+    profileIs: '种类、配色与详情字段 · 首屏由 appearance.defaultView 指定', profileCode: '代码', pageOnly: '页面自己的',
     layoutIs: '这一版存下的坐标 · 没有就用缓存 · 再没有按 layoutMode', noEntry: '没有这一版',
     load: '载入…', saveCur: '存下这一版', exportIt: '导出',
-    modeIs: 'fresh 从头算 · continue 从当前坐标出发重算',
     lastIs: '最近一次布局从哪来 · ⋯ 里清缓存',
     src: { preset: 'layout', cache: '本机缓存', fresh: 'fresh', continue: 'continue', relayout: '重新布局' } as Record<LayoutInfo['source'], string>,
     editIs: '检查器里的改动作为 op 交来 · 关掉 = 只读',
     edits: (n: number) => `${n} 处修改`,
     undo: '撤销', exportPatch: '导出修改', exportGraph: '导出整图', discard: '全部放弃',
     lookIs: '图例上的覆盖：每一类的颜色、大小', changed: (n: number) => `${n} 处改动`, reset: '复原',
+    checksIs: '完整图的结构检查与可选的领域审查', review: '审查',
     controlsIs: '画布自带的控件',
-    ctl: { search: '搜索框', origins: '按来源文件筛', layers: '层切换、2.5D', relayout: '⋯ 菜单里的「重新布局」', zoom: '缩放、适应窗口' } as Record<ControlId, string>,
+    ctl: { search: '搜索框', layers: '分层视图', flow: '流程视图', issues: '图谱诊断', legend: '图例', detailPanel: '选中项详情' },
     stringsIs: '界面文字 · 可载入部分语言包，没给的键用内置', themeIs: '图与控件配色 · 可用 --gb-* CSS 变量定制界面', animateIs: '数据变化时演过渡',
-    nodeScaleIs: '点大小', labelSpacingIs: '标签之间至少的缝，px', semanticOpacityIs: '包含以外的边的浓度',
+    nodeScaleIs: '点大小', labelSpacingIs: '标签之间至少的缝，px', semanticOpacityIs: '语义连线的不透明度',
     durationIs: '过渡时长，ms', driftIs: '过渡中的飘散', bounceIs: '落位时的回弹',
     roundsIs: '融合回合', itersIs: '首步推挤', snapIs: '钉住新版',
-    code: '代码', copy: '复制', copied: '已复制', props: '属性',
+    code: '代码', copy: '复制', agentPrompt: '示例提示词', shellScript: 'Shell 脚本', repoRoot: '在仓库根目录运行', copyPrompt: '复制提示词给 agent', copyCommand: '复制命令', copied: '已复制', props: '属性',
     refClick: '⇧ 点击：拿它来对比', refHint: '⇧ 点击版本设为对比的那一版',
   },
 };
@@ -386,8 +428,8 @@ function Segmented<T extends string>(p: {
 /** Switch: a slider knob. */
 function Switch(p: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" className={`sw${p.on ? ' on' : ''}`} onClick={() => p.onChange(!p.on)} aria-pressed={p.on}>
-      <i /><span>{p.label}</span>
+    <button type="button" className={`sw${p.on ? ' on' : ''}`} onClick={() => p.onChange(!p.on)} aria-pressed={p.on} aria-label={p.label}>
+      <i />
     </button>
   );
 }
@@ -395,12 +437,11 @@ function Switch(p: { on: boolean; onChange: (v: boolean) => void; label: string 
 /* ── Controls: only these. Everything in the sidebar is one of them; nothing else is drawn. ───────────── */
 
 /** A group: a title row in small caps, collapsible; a description line below when needed. */
-function Group(p: { title: string; props?: string; count?: number; desc?: ReactNode; open?: boolean; children: ReactNode }) {
+function Group(p: { title: string; rows: ReactElement<{ name: string }>[]; open?: boolean }) {
   return (
     <details className="grp" open={p.open ?? true}>
-      <summary title={p.props}>{p.title}{p.count != null && <span className="grp-p">· {p.count}</span>}</summary>
-      {p.desc && <div className="grp-d">{p.desc}</div>}
-      <div className="grp-b">{p.children}</div>
+      <summary title={p.rows.map(row => row.props.name).join(' · ')}>{p.title}{p.open === false && <span className="grp-p">· {p.rows.length}</span>}</summary>
+      <div className="grp-b">{p.rows.map(row => <Fragment key={row.props.name}>{row}</Fragment>)}</div>
     </details>
   );
 }
@@ -417,7 +458,6 @@ function Row(p: { name: string; k?: string; tag?: string; desc?: string; childre
   );
 }
 
-
 function Range(p: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void; show: string; disabled?: boolean }) {
   return (
     <span className="rng">
@@ -428,15 +468,22 @@ function Range(p: { label: string; min: number; max: number; step: number; value
   );
 }
 
+function useDismissibleDetails() {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const dismiss = (event: MouseEvent) => {
+      if (ref.current?.open && !ref.current.contains(event.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('click', dismiss);
+    return () => document.removeEventListener('click', dismiss);
+  }, []);
+  return ref;
+}
+
 /** ⋯: rarely used actions live here. Closes on an outside click. */
 interface MenuItem { label: string; onClick: () => void; disabled?: boolean; checked?: boolean; sep?: boolean }
 function Menu(p: { label: string; items: MenuItem[]; icon?: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false; };
-    document.addEventListener('click', off);
-    return () => document.removeEventListener('click', off);
-  }, []);
+  const ref = useDismissibleDetails();
   return (
     <details className={`menu${p.className ? ` ${p.className}` : ''}`} ref={ref}>
       <summary aria-label={p.label} title={p.label}>{p.icon ?? '⋮'}</summary>
@@ -492,12 +539,7 @@ function FileChip(p: { name: string | null; meta?: string; text?: string; empty?
 interface StepItem<V> { value: V; label: string; num?: string; side?: string; desc?: string }
 function Stepper<V extends string>(p: { label: string; items: StepItem<V>[]; value: V | null; onChange: (v: V) => void;
   disabled?: boolean; wrap?: boolean; foot?: ReactNode }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false; };
-    document.addEventListener('click', off);
-    return () => document.removeEventListener('click', off);
-  }, []);
+  const ref = useDismissibleDetails();
   const i = p.items.findIndex((it) => it.value === p.value);
   const at = p.items[i];
   const go = (d: number) => {
@@ -507,7 +549,7 @@ function Stepper<V extends string>(p: { label: string; items: StepItem<V>[]; val
   };
   return (
     <div className="stepper" role="group" aria-label={p.label}>
-      <button type="button" className="st-arrow" aria-label="previous" disabled={p.disabled || (!p.wrap && i <= 0)} onClick={() => go(-1)}>‹</button>
+      <StepButton direction="previous" label="previous" disabled={p.disabled || (!p.wrap && i <= 0)} onClick={() => go(-1)} />
       <details className="st-pick" ref={ref}>
         <summary aria-label={p.label}>{at?.num && <i>{at.num}</i>}<span>{at?.label ?? '—'}</span><b className="kebab">⋮</b></summary>
         <div className="st-pop">
@@ -521,7 +563,7 @@ function Stepper<V extends string>(p: { label: string; items: StepItem<V>[]; val
           {p.foot && <div className="st-foot">{p.foot}</div>}
         </div>
       </details>
-      <button type="button" className="st-arrow" aria-label="next" disabled={p.disabled || (!p.wrap && i >= p.items.length - 1)} onClick={() => go(1)}>›</button>
+      <StepButton direction="next" label="next" disabled={p.disabled || (!p.wrap && i >= p.items.length - 1)} onClick={() => go(1)} />
     </div>
   );
 }
@@ -574,6 +616,73 @@ function Tiles(p: { items: { value: VerId; label: string; title: string }[]; cur
   );
 }
 
+function CopyButton({ text, label, copied, icon = false }: { text: string; label: string; copied: string; icon?: boolean }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const timer = window.setTimeout(() => setDone(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [done]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Insecure HTTP previews can still copy during the button gesture.
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      const focus = document.activeElement;
+      document.body.append(field);
+      field.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { /* use the manual copy dialog below */ } finally {
+        field.remove();
+        if (focus instanceof HTMLElement) focus.focus({ preventScroll: true });
+      }
+      if (!ok) { window.prompt(label, text); return; }
+    }
+    setDone(true);
+  }
+  const hint = done ? copied : label;
+  return <>
+    <button type="button" className={icon ? 'prompt-copy' : 'link'} onClick={copy} aria-label={hint} title={hint}>
+      {icon ? <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={done ? 'm3 8 3.2 3.2L13 4.5' : 'M8 12.5v-9m-4 4 4-4 4 4'} />
+      </svg> : hint}
+    </button>
+    {icon && <span className="copy-feedback" role="status">{done ? copied : ''}</span>}
+  </>;
+}
+
+let lastExample: string | undefined;
+
+function DemoExample({ project, meta, lang, t }: { project: string; meta: DemoMeta; lang: Lang; t: Text }) {
+  const [reveal] = useState(() => lastExample !== project);
+  useEffect(() => { lastExample = project; }, [project]);
+  const prompt = meta.prompt?.[lang] ?? meta.prompt?.en;
+  const text = prompt ?? meta.command;
+  const note = meta.commandNote?.[lang] ?? meta.commandNote?.en;
+  const markdown = (s: string) => renderInline(s, { resolveUrl: u => new URL(u, REPO).href });
+  if (!text) {
+    const source = meta.source?.[lang] ?? meta.source?.en;
+    return source ? <p className="f-src">{markdown(source)}</p> : null;
+  }
+  return <div className="f-src f-prompt">
+    <div className="example-title">
+      {prompt ? t.agentPrompt : t.shellScript}
+      {!prompt && <span className="example-context">{t.repoRoot}</span>}
+    </div>
+    <div className={reveal ? 'example-body reveal' : 'example-body'}>
+      {prompt ? markdown(prompt) : <code className="shell-command">
+        {note && <span className="shell-note"># {note}</span>}
+        <span className="shell-prefix" aria-hidden="true">$ </span>{text}
+      </code>}
+    </div>
+    <CopyButton key={text} icon text={text} label={prompt ? t.copyPrompt : t.copyCommand} copied={t.copied} />
+  </div>;
+}
+
 /** The code view: every prop as a line, defaults faint, changed ones bright, the line that just changed flashes.
  *  Click a line and that prop's control pops up under it; lines with no control (scaffolding) do nothing. */
 function CodeView(p: { lines: CodeLine[]; head: (extra: ReactNode) => ReactNode; copy: string; copied: string; control: (k: string) => ReactNode }) {
@@ -584,7 +693,6 @@ function CodeView(p: { lines: CodeLine[]; head: (extra: ReactNode) => ReactNode;
     if (was !== undefined && was !== l.text) gen.current.set(l.k, (gen.current.get(l.k) ?? 0) + 1);
   }
   useEffect(() => { prev.current = new Map(p.lines.map((l) => [l.k, l.text])); });
-  const [done, setDone] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [top, setTop] = useState(0);
   /** Room kept under the code so a popover on the last lines can still be scrolled fully into view. */
@@ -616,12 +724,7 @@ function CodeView(p: { lines: CodeLine[]; head: (extra: ReactNode) => ReactNode;
   const body = open ? p.control(base(open)) : null;
   return (
     <div className="code" ref={wrap} style={open && room ? { paddingBottom: 16 + room } : undefined}>
-      {p.head(
-        <button type="button" className="link" onClick={() => {
-          navigator.clipboard?.writeText(p.lines.map((l) => l.text).join('\n'));
-          setDone(true); setTimeout(() => setDone(false), 1200);
-        }}>{done ? p.copied : p.copy}</button>,
-      )}
+      {p.head(<CopyButton text={p.lines.map(l => l.text).join('\n')} label={p.copy} copied={p.copied} />)}
       <pre>{p.lines.map((l) => {
         const g = gen.current.get(l.k) ?? 0;
         const has = !!p.control(base(l.k));
@@ -639,20 +742,40 @@ function CodeView(p: { lines: CodeLine[]; head: (extra: ReactNode) => ReactNode;
 /* ── Page ───────────────────────────────────────────────────────────────── */
 
 function App() {
-  const [lang, setLang] = useState<Lang>('en');
+  const [lang, setLang] = useState<Lang>(query.get('lang') === 'zh' ? 'zh' : 'en');
   const T: Text = TEXT[lang];
   useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; }, [lang]);
-  const [proj, setProj] = useState(PROJECTS[0]);
   const [mode, setMode] = useState<'browse' | 'diff'>('browse');
   const [rounds, setRounds] = useState<number>(DEFAULT_DIFF_LAYOUT.rounds);
   const [iters, setIters] = useState<number>(DEFAULT_DIFF_LAYOUT.iterations);
   const [snap, setSnap] = useState<boolean>(DEFAULT_DIFF_LAYOUT.snap);
   const [fuse, setFuse] = useState<{ steps: { side: string; iterations: number }[]; layoutMs: number } | null>(null);
-  const [cur, setCur] = useState<VerId>(versionsOf(PROJECTS[0])[0]);
-  const [ref_, setRef] = useState<VerId | null>(null);
-  /** Whether the reference was clicked by the user or picked automatically. An automatic one follows the current version; one the user clicked stays put. */
-  const refPinned = useRef(false);
-  const [view, setView] = useState<GraphView>({});
+  const [cur, setCur] = useState<VerId>(() => {
+    const version = query.get('snapshot');
+    if (version && VERSIONS.includes(version)) return version;
+    const first = versionsOf(PROJECTS[0]);
+    return documents ? first[first.length - 1] : first[0];
+  });
+  const [graph, setGraph] = useState(true);
+  const proj = projOf(cur);
+  const copy = documents?.[proj];
+  const [displayed, setDisplayed] = useState<{ project: string; version: string; stats: GraphStats } | null>(null);
+  const graphPass = displayed?.project === proj ? displayed.version : nameOf(cur);
+  const [pinnedRef, setPinnedRef] = useState<VerId | null>(null);
+  const [profPicks, setProfPicks] = useState<Record<string, 'own' | 'default' | 'loaded'>>({});
+  const [profLoaded, setProfLoaded] = useState<Record<string, DemoProfile>>({});
+  const profPick = profPicks[proj] ?? 'own';
+  const setProf = (v: 'own' | 'default' | 'loaded') => setProfPicks((m) => ({ ...m, [proj]: v }));
+  const dp = profileOf(proj);
+  const sourceFiles = useMemo(() => [...new Set(versionsOf(proj).flatMap(v => sourcesOf(v).map(s => s.origin)))], [proj]);
+  const selectedProfile = profPick === 'default' ? plainProfile : profPick === 'loaded' ? profLoaded[proj] ?? dp : dp;
+  const canvasProfile = selectedProfile.profile;
+  const [view, setView] = useState<GraphView>(selectedProfile.initialView);
+  const [viewOwner, setViewOwner] = useState({ proj, selectedProfile });
+  if (viewOwner.proj !== proj || viewOwner.selectedProfile !== selectedProfile) {
+    setViewOwner({ proj, selectedProfile });
+    setView(selectedProfile.initialView);
+  }
   /** The account of the last transition (only shown with `?dev`). */
   const [log, setLog] = useState<(TransitionReport & { layoutMs: number; animated: boolean }) | null>(null);
   const [anim, setAnim] = useState(true);
@@ -661,9 +784,9 @@ function App() {
   const [dur, setDur] = useState(DEFAULT_ANIMATE.duration);
   const [drift, setDrift] = useState(DEFAULT_ANIMATE.drift);
   const [bounce, setBounce] = useState(DEFAULT_ANIMATE.bounce);
-  const [nodeScale, setNodeScale] = useState(() => lookOf(PROJECTS[0]).nodeScale);
-  const [labelSpacing, setLabelSpacing] = useState(() => lookOf(PROJECTS[0]).labelSpacing);
-  const [semanticOpacity, setSemanticOpacity] = useState(() => lookOf(PROJECTS[0]).semanticOpacity);
+  const [nodeScale, setNodeScale] = useState(() => lookOf(proj).nodeScale);
+  const [labelSpacing, setLabelSpacing] = useState(() => lookOf(proj).labelSpacing);
+  const [semanticOpacity, setSemanticOpacity] = useState(() => lookOf(proj).semanticOpacity);
   /* Layout: which preset to use (none / _layout.json in the data folder / the stored one, per project), how to solve,
    * and what onLayout last reported. */
   const [picks, setPicks] = useState<Record<string, 'none' | 'file' | 'saved'>>({});
@@ -672,13 +795,12 @@ function App() {
   const [lastLayout, setLastLayout] = useState<{ pos: Positions; info: LayoutInfo } | null>(null);
   const layoutInput = useRef<HTMLInputElement>(null);
   /* The canvas's built-in control toggles (controls), and whether it is editable (whether onEdit is passed). */
+  const [controlsOn, setControlsOn] = useState(true);
   const [controls, setControls] = useState<Partial<Record<ControlId, boolean>>>({});
   const [editable, setEditable] = useState(true);
   /** The lower card shows the settings (props) or the same settings as code. */
   const [pane, setPane] = useState<'props' | 'code'>('props');
   /* Object props can also load your own, besides the built-in options. */
-  const [profPicks, setProfPicks] = useState<Record<string, 'own' | 'default' | 'loaded'>>({});
-  const [profLoaded, setProfLoaded] = useState<Record<string, GraphProfile>>({});
   /* Custom: a language pack (partial override, missing keys fall back to built-in), a theme override (on top of light / dark). */
   const [customStrings, setCustomStrings] = useState<Partial<GraphStrings> | null>(null);
   const [themeExtra, setThemeExtra] = useState<Partial<GraphTheme> | null>(null);
@@ -686,7 +808,6 @@ function App() {
   const [looks, setLooks] = useState<Record<string, GraphLook>>({});
   /** On narrow screens the sidebar is a drawer pulled out from the left. */
   const [railOpen, setRailOpen] = useState(false);
-  const dp = profileOf(projOf(cur));
   /* Theme: follow the system (default) / light / dark. The library has no "follow the system" value: the host picks LIGHT_THEME or
    * DARK_THEME by the system preference, so this page listens for system changes itself. */
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
@@ -714,15 +835,14 @@ function App() {
     for (let k = i - 1; k >= 0; k--) if (cands.includes(mine[k])) return mine[k];
     return cands[0] ?? null;
   }, [cands, cur]);
+  // Resolve in this render so a new dataset never mounts with the last dataset's comparison.
+  const ref_ = pinnedRef && cands.includes(pinnedRef) ? pinnedRef : defaultRef;
   useEffect(() => {
-    if (!ref_ || !cands.includes(ref_) || !refPinned.current) setRef(defaultRef);
-  }, [cands, defaultRef]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (pinnedRef && !cands.includes(pinnedRef)) setPinnedRef(null);
+  }, [cands, pinnedRef]);
   useEffect(() => {
-    if (projOf(cur) !== proj) setCur(versionsOf(proj)[0]);
     const l = lookOf(proj);
     setNodeScale(l.nodeScale); setLabelSpacing(l.labelSpacing); setSemanticOpacity(l.semanticOpacity);
-    // After switching datasets, the previous one's file names mean nothing (the library ignores them too; this just keeps them out of state).
-    setView((v) => (v.origins ? { ...v, origins: null } : v));
   }, [proj]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!cands.length && mode === 'diff') setMode('browse'); }, [cands, mode]);
 
@@ -732,7 +852,7 @@ function App() {
   const setOps = useCallback((v: VerId, next: EditOp[]) => { saveDraft(v, next); bump((x) => x + 1); }, []);
   const baseModel = load(cur);
   const edited = useMemo(
-    () => (ops.length ? applyEdits(baseModel, ops, dp.profile) : { model: baseModel, skipped: [] }),
+    () => (!documents && ops.length ? applyEdits(baseModel, ops, dp.profile) : { model: baseModel, skipped: [] }),
     [baseModel, ops, dp], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const curModel = edited.model;
@@ -747,7 +867,6 @@ function App() {
     if (got) {
       if (got.patch) setOps(got.ver, got.patch);
       setMode('browse');
-      setProj(projOf(got.ver));
       setCur(got.ver);
       return;
     }
@@ -761,20 +880,19 @@ function App() {
   const delta: GraphDelta | null = useMemo(
     () => (refModel && ref_
       ? diffModels(refModel, curModel, {
-        key: HOST.matchKey, ignore: HOST.ignore,
+        key: HOST.matchKey, ignore: selectedProfile.ignore,
         labels: { before: verLabel(ref_).name, after: verLabel(cur).name },
       })
       : null),
-    [refModel, curModel, ref_, cur],
+    [refModel, curModel, ref_, cur, selectedProfile],
   );
-  const model = delta ? delta.model : curModel;
   const base: GraphTheme = { ...(dark ? DARK_THEME : LIGHT_THEME), ...themeExtra };
   /** The strings the canvas actually gets. */
   const canvasStrings = customStrings ? { ...(lang === 'zh' ? ZH_CN : {}), ...customStrings } : lang === 'zh' ? ZH_CN : undefined;
-  const profPick = profPicks[proj] ?? 'own';
-  const setProf = (v: 'own' | 'default' | 'loaded') => setProfPicks((m) => ({ ...m, [proj]: v }));
-  /** The profile the canvas uses: the dataset's own / the library default / a loaded one. Affects only drawing, not parsing. */
-  const canvasProfile = profPick === 'default' ? defaultProfile : profPick === 'loaded' && profLoaded[proj] ? profLoaded[proj] : dp.profile;
+  const model = delta?.model ?? curModel;
+  const checks = useMemo(() => validateModelBySource(curModel, canvasProfile,
+    inspectGraph(curModel, canvasProfile, [], { where: cur }).map(f => ({ ...f, kind: f.code, nodeId: f.node })),
+  ), [curModel, canvasProfile, cur]);
   /* The header and the form change the same state: the header gives the common choices (custom loaded ones show there too and can be cancelled),
    * the form gives everything (plus loading). */
   const themeMenu = (names: [string, string, string], withLoad: boolean): MenuItem[] => [
@@ -801,15 +919,21 @@ function App() {
   /** Compare on / off. Comparing reads "earlier → this"; on the first version there is nothing earlier, so step to the next one first. */
   const toggleDiff = (on: boolean) => {
     if (busy || !cands.length) return;
-    if (on && !refPinned.current && defaultRef && projOf(defaultRef) === projOf(cur)) {
+    if (on && !pinnedRef && defaultRef && projOf(defaultRef) === projOf(cur)) {
       const mine = versionsOf(projOf(cur));
       if (mine.indexOf(defaultRef) > mine.indexOf(cur)) setCur(defaultRef);
     }
     setMode(on ? 'diff' : 'browse');
   };
-  const pickProj = (p: string) => { setProj(p); setRailOpen(false); };
-  const desc = (p: string) => profileOf(p).meta.description?.[lang] ?? profileOf(p).meta.description?.en ?? '';
-  const src = profileOf(proj).meta.source, srcText = src?.[lang] ?? src?.en;
+  const pickProj = (p: string) => {
+    if (p !== proj) {
+      setDisplayed(null);
+      const versions = versionsOf(p);
+      setCur(documents ? versions[versions.length - 1] : versions[0]);
+    }
+    setRailOpen(false);
+  };
+  const desc = (p: string) => configOf(p)?.demo?.description?.[lang] ?? configOf(p)?.demo?.description?.en ?? '';
   const curLabel = verLabel(cur);
   const pick = picks[proj] ?? (fileLayouts(proj) ? 'file' : 'none');
   const setPick = (v: 'none' | 'file' | 'saved') => setPicks((m) => ({ ...m, [proj]: v }));
@@ -818,17 +942,23 @@ function App() {
   const preset = source?.[nameOf(cur)] ?? null;
   /** Store one (loaded / "store current") and use it. */
   const keep = (l: Layouts) => { setSaved((m) => ({ ...m, [proj]: l })); setPick('saved'); };
+  const viewMode = T.viewModes[view.flow ? 'flow' : view.planes ? 'layers' : 'sector'];
+  const hiddenKinds = hiddenOf(view);
+  const nativeEdit = dp.profile.parse === defaultProfile.parse;
+  const canvasControls = controlsOn && controls;
   const code = codeLines({
-    diff: mode === 'diff', proj, preset, layoutMode, editable, controls, dark, lang, anim, dur, drift, bounce,
+    initialView: selectedProfile.initialView, nativeEdit, ignore: selectedProfile.ignore,
+    diff: !!delta, proj, preset, layoutMode, editable, controls: canvasControls, dark, lang, anim, dur, drift, bounce,
     nodeScale, labelSpacing, semanticOpacity, rounds, iters, snap, assetBase: !!dp.meta.assetBase,
     prof: profPick, themeMode, customStrings: !!customStrings, themeExtra: !!themeExtra,
   });
 
   /* Every setting as a row, by prop. The props view lists them in groups; the code view pops the same row up under its line. */
   const R = {
+    checks: <Row name="checks" k="checks" desc={T.checksIs}><FileChip name="checks" meta={`Lint ${checks.lint.length}${checks.review ? ` · ${T.review} ${checks.review.length}` : ''}`} text={JSON.stringify(checks, null, 1)} /></Row>,
     model: (
       <Row name="model" k="model" desc={T.modelIs}>
-        <FileChip name={`${nameOf(cur)}/`} meta={T.modelMeta(curModel.nodes.length)} text={sampleOf(curModel)} />
+        <FileChip name={`${nameOf(cur)}/`} meta={T.modelMeta(model.nodes.length)} text={sampleOf(model)} />
         <Menu label={T.more} items={[
           ...versionsOf(proj).map((v) => ({ label: nameOf(v), checked: v === cur, onClick: () => setCur(v) })),
           { label: T.openFolder, sep: true, onClick: () => folderInput.current?.click() },
@@ -839,21 +969,21 @@ function App() {
       <Row name="diff" k="diff" desc={T.diffIs}>
         {mode === 'diff' && ref_ && <>
           <FileChip name={`${nameOf(ref_)}/`} meta={T.before} text={sampleOf(load(ref_))} />
-          <Menu label={T.more} items={cands.map((v) => ({ label: projOf(v) === proj ? nameOf(v) : v, checked: v === ref_, onClick: () => { refPinned.current = true; setRef(v); } }))} />
+          <Menu label={T.more} items={cands.map((v) => ({ label: projOf(v) === proj ? nameOf(v) : v, checked: v === ref_, onClick: () => setPinnedRef(v) }))} />
         </>}
-        <Switch on={mode === 'diff'} label="" onChange={toggleDiff} />
+        <Switch on={mode === 'diff'} label="diff" onChange={toggleDiff} />
       </Row>
     ),
     profile: (
       <Row name="profile" k="profile" desc={T.profileIs}>
         <FileChip name={profPick === 'default' ? 'defaultProfile' : profPick === 'loaded' ? T.loadedName : profileText(projOf(cur)) ? '_profile.json' : OWN_PROFILE}
           meta={T.kinds(Object.keys(canvasProfile.kindLabels).length)}
-          text={profPick === 'own' ? profileShown(projOf(cur)) ?? '' : JSON.stringify(canvasProfile, (k, v) => (typeof v === 'function' ? undefined : v), 1)} />
+          text={JSON.stringify(selectedProfile.raw ?? canvasProfile, null, 1)} />
         <Menu label={T.more} items={[
           { label: profileText(projOf(cur)) ? '_profile.json' : OWN_PROFILE, checked: profPick === 'own', onClick: () => setProf('own') },
           { label: 'defaultProfile', checked: profPick === 'default', onClick: () => setProf('default') },
           ...(profLoaded[proj] ? [{ label: T.loadedName, checked: profPick === 'loaded', onClick: () => setProf('loaded') }] : []),
-          { label: T.load, sep: true, onClick: () => loadJson((v) => { setProfLoaded((m) => ({ ...m, [proj]: defineProfile({ id: proj, ...v }) })); setProf('loaded'); }) },
+          { label: T.load, sep: true, onClick: () => loadJson((v) => { if (!v || typeof v !== 'object' || Array.isArray(v)) return; const loaded = readProfile(proj, v); setProfLoaded((m) => ({ ...m, [proj]: loaded })); setProf('loaded'); }) },
         ]} />
       </Row>
     ),
@@ -872,11 +1002,12 @@ function App() {
         ]} />
       </Row>
     ),
-    layoutMode: (
-      <Row name="layoutMode" k="layoutMode" desc={T.modeIs}>
-        <Segmented items={[{ value: 'fresh' as const, label: 'fresh' }, { value: 'continue' as const, label: 'continue' }]}
+    layoutMode: !view.flow && (
+      <Row name="layoutMode" k="layoutMode" desc="Starting point for an uncached layout" below={
+        <Segmented
+          items={[{ value: 'fresh' as const, label: 'Graph structure' }, { value: 'continue' as const, label: 'Existing positions' }]}
           value={layoutMode} onChange={setLayoutMode} />
-      </Row>
+      } />
     ),
     onLayout: (
       <Row name="onLayout" k="onLayout" desc={T.lastIs}>
@@ -895,7 +1026,7 @@ function App() {
             { label: T.discard, disabled: busy, onClick: () => setOps(cur, []) },
           ]} />
         </>}
-        <Switch on={editable} label="" onChange={setEditable} />
+        <Switch on={editable} label="onEdit" onChange={setEditable} />
       </Row>
     ),
     look: (
@@ -910,21 +1041,21 @@ function App() {
     ),
     view: (
       <Row name="view" k="view" desc={T.viewIs}>
-        <FileChip name="view" meta={T.hidden(hiddenOf(view))} text={JSON.stringify(view, null, 1)} />
+        <FileChip name="view" meta={hiddenKinds ? `${viewMode} · ${T.hidden(hiddenKinds)}` : viewMode} text={JSON.stringify(view, null, 1)} />
         <Menu label={T.more} items={[
-          { label: T.reset, disabled: !Object.keys(view).length, onClick: () => setView({}) },
+          { label: T.reset, disabled: view === selectedProfile.initialView, onClick: () => setView(selectedProfile.initialView) },
         ]} />
       </Row>
     ),
     controls: (
-      <Row name="controls" k="controls" desc={T.controlsIs} below={
+      <Row name="controls" k="controls" desc={T.controlsIs} below={controlsOn &&
         <div className="chips">
           {ALL_CONTROLS.map((c) => (
             <button key={c} type="button" className={`chip${controls[c] !== false ? ' on' : ''}`} aria-pressed={controls[c] !== false}
               title={T.ctl[c]} onClick={() => setControls((m) => ({ ...m, [c]: m[c] === false }))}>{c}</button>
           ))}
         </div>
-      } />
+      }><Switch label={T.controlsIs} on={controlsOn} onChange={setControlsOn} /></Row>
     ),
     strings: (
       <Row name="strings" k="strings" desc={T.stringsIs}>
@@ -940,7 +1071,7 @@ function App() {
         <Menu label={T.more} items={themeItems} />
       </Row>
     ),
-    animate: <Row name="animate" k="animate" desc={T.animateIs}><Switch on={anim} label="" onChange={setAnim} /></Row>,
+    animate: <Row name="animate" k="animate" desc={T.animateIs}><Switch on={anim} label="animate" onChange={setAnim} /></Row>,
     nodeScale: (
       <Row name="nodeScale" k="nodeScale" desc={T.nodeScaleIs}>
         <Range label="nodeScale" min={0.4} max={3} step={0.1} value={nodeScale} onChange={setNodeScale} show={nodeScale.toFixed(1)} />
@@ -953,7 +1084,7 @@ function App() {
     ),
     semanticOpacity: (
       <Row name="semanticOpacity" k="semanticOpacity" desc={T.semanticOpacityIs}>
-        <Range label="semanticOpacity" min={0.1} max={1} step={0.05} value={semanticOpacity} onChange={setSemanticOpacity} show={semanticOpacity.toFixed(2)} />
+        <Range label="semanticOpacity" min={0} max={1} step={0.01} value={semanticOpacity} onChange={setSemanticOpacity} show={semanticOpacity.toFixed(2)} />
       </Row>
     ),
     duration: (
@@ -981,7 +1112,7 @@ function App() {
         <Range label="iterations" min={0} max={24} step={1} value={iters} onChange={setIters} show={`${iters}`} />
       </Row>
     ),
-    snap: <Row name="diffLayout.snap" desc={T.snapIs}><Switch on={snap} label="" onChange={setSnap} /></Row>,
+    snap: <Row name="diffLayout.snap" desc={T.snapIs}><Switch on={snap} label="diffLayout.snap" onChange={setSnap} /></Row>,
   };
   /** Which rows a line of code pops up (by the line's key); a key not listed here has no control. */
   const control = (k: string): ReactNode => {
@@ -997,12 +1128,27 @@ function App() {
       onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { keep(asLayouts(JSON.parse(await f.text()), nameOf(cur))); } catch { /* not json, never mind */ } } }} />
   );
 
+  const counterpart = new URL(window.__GB_OTHER_PAGE__ ?? 'index.html', location.href);
+  if (window.__GB_READING_CASES__.includes(proj)) {
+    const selected = proj + '/' + graphPass;
+    counterpart.searchParams.set('snapshot', VERSIONS.includes(selected) ? selected : cur);
+  }
+  if (lang === 'zh') counterpart.searchParams.set('lang', 'zh');
+  const pageLink = <a className="demo-link" href={counterpart.href}>{documents
+    ? (lang === 'zh' ? '在完整示例中探索' : 'Explore the full demo')
+    : (lang === 'zh' ? '对照 Markdown 阅读' : 'Compare with Markdown')} →</a>;
+  const formatSwitch = <FormatSwitch graph={graph} toggle={() => setGraph(!graph)} />;
+  const filename = (graph ? copy?.graphName : copy?.markdownName) ?? '';
+  const saveDelivery = () => {
+    if (copy) download(filename, graph ? graphFile(copy, graphPass) : copy.markdown,
+      graph ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8');
+  };
   return (
     <div
       className={`app${dragging ? ' is-drop' : ''}${railOpen ? ' rail-open' : ''}`}
-      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
+      onDragOver={(e) => { if (!documents && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target || !e.relatedTarget) setDragging(false); }}
-      onDrop={(e) => { e.preventDefault(); setDragging(false); droppedFiles(e.dataTransfer).then(take); }}
+      onDrop={(e) => { e.preventDefault(); if (documents) return; setDragging(false); droppedFiles(e.dataTransfer).then(take); }}
     >
       {/* Narrow screens: a bar at the top with the menu and what is being looked at. */}
       <div className="topbar">
@@ -1010,7 +1156,8 @@ function App() {
           <svg viewBox="0 0 24 24" width={18} height={18}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <span className="tb-ds">{proj}</span>
-        <span className="tb-ver">{curLabel.name}</span>
+        {!copy && <span className="tb-ver">{curLabel.name}</span>}
+        {copy && formatSwitch}
       </div>
       <div className="scrim" onClick={() => setRailOpen(false)} />
 
@@ -1019,7 +1166,7 @@ function App() {
             It changes the same state as the card below: the common choices here, everything below. */}
         <header className="finder">
           <div className="f-top">
-            <i className="dot" />
+            <i aria-hidden="true" className="page-dot" />
             <h1><a href="https://github.com/voidixyn/glassbrain" target="_blank" rel="noreferrer">glassbrain</a></h1>
             <Menu label={T.langIcon} className="pm" items={stringsPick}
               icon={<><svg viewBox="0 0 24 24" width={14} height={14}><path d="M4 5h9M8.5 3v2M11 5c-1 4-3.5 7-6.5 8.5M6.5 8.5c1.5 2.3 3.5 3.8 5.5 4.5M13 21l4.5-10 4.5 10M14.5 18h6" /></svg>
@@ -1039,38 +1186,44 @@ function App() {
             <div className="f-bar">
               <span className="lead" title={T.dataset}><svg viewBox="0 0 24 24" width={15} height={15}><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" /><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8" /></svg></span>
               <Stepper label={T.dataset} value={proj} disabled={busy} wrap onChange={pickProj}
-                items={PROJECTS.map((p) => ({ value: p, label: p, side: `${versionsOf(p).length}`, desc: desc(p) }))}
-                foot={<button type="button" className="link" disabled={busy} onClick={() => folderInput.current?.click()}>{T.openFolder} <span>{T.dropHint}</span></button>} />
+                items={PROJECTS.map(p => ({ value: p, label: p,
+                  side: documents ? undefined : String(versionsOf(p).length), desc: desc(p) }))}
+                foot={!copy && <button type="button" className="link" disabled={busy} onClick={() => folderInput.current?.click()}>{T.openFolder} <span>{T.dropHint}</span></button>} />
             </div>
             {/* Compare is a mode of the version row below, so its switch sits right above it. */}
-            <button type="button" className={`f-cmp${mode === 'diff' ? ' on' : ''}`} aria-pressed={mode === 'diff'} disabled={busy || !cands.length}
+            {!copy && <button type="button" className="f-cmp page-toggle" aria-pressed={mode === 'diff'} disabled={busy || !cands.length}
               aria-label={T.compareIcon} title={T.compareIcon} onClick={() => toggleDiff(mode !== 'diff')}>
               <svg viewBox="0 0 24 24" width={17} height={17}><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><path d="M12 7.5v5.5M9.25 10.25h5.5M9.25 16.5h5.5" /></svg>
-            </button>
+            </button>}
           </div>
-          {fileInputs}
-          <input ref={folderInput} type="file" hidden multiple {...{ webkitdirectory: '', directory: '' } as Record<string, string>}
-            onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) take(fs); }} />
-          <Tiles cur={cur} refV={ref_} diff={mode === 'diff'} cands={cands} disabled={busy}
-            items={versionsOf(proj).map((v) => ({ value: v, label: verLabel(v).name, title: mode === 'diff' ? `${nameOf(v)} · ${T.refClick}` : nameOf(v) }))}
-            onPick={(v, asRef) => {
-              if (!asRef) setCur(v);
-              else if (v !== cur && cands.includes(v)) { refPinned.current = true; setRef(v); }
-            }} />
-          {mode !== 'diff' && srcText && <p className="f-src">{renderInline(srcText, { resolveUrl: (u) => new URL(u, REPO).href })}</p>}
-          {mode === 'diff' && ref_ && (
-            <div className="f-diff">
-              <Menu label={T.before} className="pm" items={cands.map((v) => ({ label: projOf(v) === proj ? verLabel(v).name : v, checked: v === ref_, onClick: () => { refPinned.current = true; setRef(v); } }))}
-                icon={<><i className="sw-ref" /><span>{projOf(ref_) === proj ? verLabel(ref_).name : ref_}</span><b>⋮</b></>} />
-              <span className="f-arrow">→</span>
-              <span className="f-after"><i className="sw-cur" />{curLabel.name}</span>
-              <em>{T.refHint}</em>
-            </div>
-          )}
+          {copy ? formatSwitch : <>
+            {fileInputs}
+            <input ref={folderInput} type="file" hidden multiple {...{ webkitdirectory: '', directory: '' } as Record<string, string>}
+              onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) take(fs); }} />
+            <Tiles cur={cur} refV={ref_} diff={mode === 'diff'} cands={cands} disabled={busy}
+              items={versionsOf(proj).map((v) => ({ value: v, label: verLabel(v).name, title: mode === 'diff' ? `${nameOf(v)} · ${T.refClick}` : nameOf(v) }))}
+              onPick={(v, asRef) => {
+                if (!asRef) setCur(v);
+                else if (v !== cur && cands.includes(v)) setPinnedRef(v);
+              }} />
+            {mode !== 'diff' && <DemoExample key={proj} project={proj} meta={dp.meta} lang={lang} t={T} />}
+            {mode === 'diff' && ref_ && (
+              <div className="f-diff">
+                <Menu label={T.before} className="pm" items={cands.map((v) => ({ label: projOf(v) === proj ? verLabel(v).name : v, checked: v === ref_, onClick: () => setPinnedRef(v) }))}
+                  icon={<><i className="sw-ref" /><span>{projOf(ref_) === proj ? verLabel(ref_).name : ref_}</span><b>⋮</b></>} />
+                <span className="f-arrow">→</span>
+                <span className="f-after"><i className="sw-cur" />{curLabel.name}</span>
+                <em>{T.refHint}</em>
+              </div>
+            )}
+          </>}
+          {pageLink}
         </header>
 
         {/* Bottom: one card, props or code. The switch stays in the card's corner; the title scrolls away with the content. */}
-        <section className="card">
+        {copy ? <Conversation key={proj} lang={lang} copy={copy} graph={graph} name={filename}
+          stats={displayed?.project === proj ? displayed.stats : copy.graphStats[nameOf(cur)]}
+          brain={<Brain />} save={saveDelivery} /> : <section className="card">
           <div className="card-tog" role="group">
             <button type="button" className={pane === 'code' ? 'on' : ''} aria-pressed={pane === 'code'} aria-label={T.code} title={T.codeToggle} onClick={() => setPane('code')}>
               <svg viewBox="0 0 24 24" width={16} height={16}><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" /></svg>
@@ -1079,21 +1232,16 @@ function App() {
               <svg viewBox="0 0 24 24" width={16} height={16}><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="M7.5 9.5h1M11 9.5h5.5M7.5 14.5h1M11 14.5h5.5" /></svg>
             </button>
           </div>
-          <div className="card-body">
+          <ScrollArea className="card-body">
             {pane === 'props' ? (
               <div className="settings">
                 <div className="card-h"><h2>{T.props}</h2></div>
                 <p className="thesis">{T.tagline}</p>
-                <Group title={T.gData}>{R.model}{R.diff}{R.profile}</Group>
-                <Group title={T.gLayout}>{R.layout}{R.layoutMode}{R.onLayout}</Group>
-                <Group title={T.gInteract} props="onEdit · look · view · controls" count={4} open={false}>{R.onEdit}{R.look}{R.view}{R.controls}</Group>
-                <Group title={T.gLook} props="strings · theme · animate · nodeScale · labelSpacing · semanticOpacity" count={6} open={false}>
-                  {R.strings}{R.theme}{R.animate}{R.nodeScale}{R.labelSpacing}{R.semanticOpacity}
-                </Group>
-                <Group title={T.gAdvanced} props="animate.duration · animate.drift · animate.bounce · diffLayout.*" count={mode === 'diff' ? 6 : 3} open={false}>
-                  {R.duration}{R.drift}{R.bounce}
-                  {mode === 'diff' && <>{R.rounds}{R.iters}{R.snap}</>}
-                </Group>
+                <Group title={T.gData} rows={[R.model, R.diff, R.profile, R.checks]} />
+                <Group title={T.gLayout} rows={[R.layout, R.onLayout]} />
+                <Group title={T.gInteract} open={false} rows={[R.onEdit, R.look, R.view, R.controls]} />
+                <Group title={T.gLook} open={false} rows={[R.strings, R.theme, R.animate, R.nodeScale, R.labelSpacing, R.semanticOpacity]} />
+                <Group title={T.gAdvanced} open={false} rows={[...(R.layoutMode ? [R.layoutMode] : []), R.duration, R.drift, R.bounce, ...(delta ? [R.rounds, R.iters, R.snap] : [])]} />
                 <footer className="settings-foot">
                   <a href="https://github.com/voidixyn/glassbrain" target="_blank" rel="noreferrer" aria-label="GitHub: voidixyn/glassbrain">
                     <svg viewBox="0 0 16 16" width={14} height={14} fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
@@ -1112,23 +1260,32 @@ function App() {
               <CodeView lines={code} copy={T.copy} copied={T.copied} control={control}
                 head={(extra) => <div className="card-h"><h2>{T.code}</h2>{extra}</div>} />
             )}
-          </div>
-        </section>
+          </ScrollArea>
+        </section>}
       </aside>
 
       <main className="stage">
-        <GraphCanvas
+        {copy ? graph
+          ? <GraphFile key={proj} copy={copy} version={graphPass} dark={dark} onPass={(version, model, profile) =>
+            setDisplayed({ project: proj, version, stats: graphStats(model, profile) })} />
+          : <MarkdownFile key={proj} copy={copy} name={filename} lang={lang} save={saveDelivery} /> : <GraphCanvas
+          key={proj}
+          datasetKey={proj}
           model={model}
+          sourceFiles={sourceFiles}
+          checks={checks}
+          editModel={curModel}
           profile={canvasProfile}
           theme={base}
-          // No pool = the main-thread path: this page is a single file opened by double click, and browsers disable Worker under file://.
+          // The inline layout runner also works under file://.
           view={view}
           onViewChange={setView}
           look={looks[proj] ?? {}}
           onLookChange={(l) => setLooks((m) => ({ ...m, [proj]: l }))}
           diff={delta}
           strings={canvasStrings}
-          onEdit={editable ? onEdit : undefined}
+          onEdit={!copy && editable ? onEdit : undefined}
+          validateEdit={nativeEdit ? op => checkNativeEdit(curModel, op) : undefined}
           resolveUrl={resolveUrl}
           diffLayout={{ rounds, iterations: iters, snap }}
           onDiffLayout={setFuse}
@@ -1140,14 +1297,14 @@ function App() {
           layout={preset}
           layoutMode={layoutMode}
           onLayout={(pos, info) => setLastLayout({ pos, info })}
-          controls={controls}
+          controls={canvasControls}
           onTransition={(r) => { setLog(r); if (DEV) console.log('[glassbrain transition]', r); }}
-          onBusy={setBusy}
+          onBusy={copy ? undefined : setBusy}
           onReady={(cy) => { Object.assign(window as any, { __kg_cy: cy }); }}
-          note={delta && ref_
-            ? <span><b>{verLabel(ref_).name}</b> → <b>{curLabel.name}</b> · {T.changes(delta.changes.length)}</span>
-            : <span><b>{curLabel.name}</b> · {T.nodes(curModel.nodes.length)}</span>}
-        />
+          note={(visible, delta) => delta && ref_
+            ? <span><b>{verLabel(ref_).name}</b> → <b>{curLabel.name}</b> · {T.changes(changeCount(delta))}</span>
+            : <span><b>{curLabel.name}</b> · {T.nodes(visible.nodes.length)}</span>}
+        />}
       </main>
     </div>
   );

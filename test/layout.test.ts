@@ -1,21 +1,36 @@
-/* The contract of the layout layer is one sentence: **the same input always gives the same coordinates.**
- *
- * Force-directed layout has no reproducible fixed point — solving the same input twice gives two noticeably different
- * arrangements (measured: re-solving the same 191 nodes moved them a median 512). If every switch re-solved, "the data didn't change
- * but the graph moved a lot" would be guaranteed. So layouts are addressed by their **layout input**, solved once and reused from then on.
- *
- * Continuity is not handled in this layer — the presentation layer handles it with rigid alignment. This layer only guarantees
- * that the same data always looks the same, **no matter how you got there**.
+/* Ordinary requests reuse coordinates by layout input. Forced requests rebuild sampled sectors, ignoring continuation
+ * coordinates: numbered siblings keep their sector rank, while all siblings resample angular offsets.
  *
  * And "the same input" is defined by structure alone: which nodes exist, who their parents are, which edges carry force. **Size is not part of it** —
  * size is a rendering result that changes with the skin; counting it in the identity would put "the path" into a solution that claims to be path-independent.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import cytoscape from 'cytoscape';
 import { buildElements, buildModel, computeLayout, defaultProfile, defineProfile, type GraphNode } from '../dist/internal.js';
 import { inlinePool } from '../dist/layout/inline-pool.js';
 
 const n = (id: string, extra: Partial<GraphNode> = {}): GraphNode => ({ id, label: id, ...extra });
+
+test('the runner preserves supplied positions through Cytoscape initialization', async () => {
+  // Observe the actual Cytoscape instance immediately before a solver runs. Checking only job.elements
+  // misses the headless default "null" layout, which overwrites those coordinates with (0, 0).
+  let observed: Record<string, { x: number; y: number }> = {};
+  function Probe(this: any, options: any) { this.options = options; }
+  Probe.prototype.run = function () {
+    observed = Object.fromEntries(this.options.cy.nodes().map((n: any) => [n.id(), { ...n.position() }]));
+    this.emit('layoutstop');
+    return this;
+  };
+  cytoscape('layout', 'gb-seed-probe', Probe);
+  const expected = { a: { x: 123, y: -456 }, b: { x: -321, y: 654 } };
+  const [runner] = inlinePool(1);
+  try {
+    await runner.run({ jobId: 0, layoutName: 'cose-bilkent', opts: { name: 'gb-seed-probe' },
+      elements: Object.entries(expected).map(([id, position]) => ({ data: { id }, position })) });
+    assert.deepEqual(observed, expected);
+  } finally { runner.dispose(); }
+});
 
 function twoTrees() {
   const nodes: GraphNode[] = [];
@@ -54,7 +69,7 @@ test('reordered elements are still the same input — the hash looks at content,
   assert.deepEqual(b, a);
 });
 
-test('force = recompute: the one path that means "I really want a new one"', async () => {
+test('force recomputes from sectors instead of returning cached coordinates', async () => {
   const req = reqOf('layout-test-3');
   const a = (await computeLayout(req)).positions;
   const b = (await computeLayout({ ...req, force: true })).positions;
@@ -93,7 +108,7 @@ test('reference solve: the result follows the reference — a small data change 
   const seed = Object.fromEntries(Object.entries(base).map(([id, p]) => (
     id.startsWith('B') ? [id, { x: p.x + FAR, y: p.y + FAR }] : [id, p]
   )));
-  const seeded = (await computeLayout({ ...reqOf('ref-seeded'), seed, force: true })).positions;
+  const seeded = (await computeLayout({ ...reqOf('ref-seeded'), seed })).positions;
   const cen = (pos: Record<string, { x: number; y: number }>, pre: string) => {
     const ps = Object.entries(pos).filter(([id]) => id.startsWith(pre)).map(([, p]) => p);
     const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
@@ -106,7 +121,7 @@ test('reference solve: the result follows the reference — a small data change 
 });
 
 test('size is not identity — a step that only changed the skin moves no coordinate', async () => {
-  // The case that was measured: one step only filled in placeholder content (`unfilled` went away); not a word of structure or label
+  // The case that was measured: one step only filled in placeholder content; not a word of structure or label
   // changed, but 79 nodes changed skin → measured sizes changed → the hash changed → the cache returned **another free solve**
   // under another key → the whole graph moved (median 1246, while the readout said "layout 0ms": it had not re-solved at all).
   const req = reqOf('layout-test-skin');
@@ -158,4 +173,74 @@ test('semantic edges carry no force by default: containment is the structure', (
   const contains = els.filter((e) => e.data.kind === 'contains');
   assert.equal(uses.data._force, false);
   assert.ok(contains.length === 2 && contains.every((e) => e.data._force !== false));
+});
+
+test('ordered layout keeps the solver result and explicit continuation seed', async () => {
+  const elements = [
+    { data: { id: 'r' } },
+    ...['a', 'b', 'c'].map((id, i) => ({ data: { id, parentId: 'r', order: i + 1 } })),
+  ];
+  const solved = { r: { x: 0, y: 0 }, a: { x: 10, y: 10 }, b: { x: -10, y: 10 }, c: { x: 0, y: -10 } };
+  const jobs: any[] = [];
+  const pool = () => [{ dispose() {}, async run(job: any) {
+    jobs.push(job);
+    const positions = job.jobId === -1 ? { r: { x: 0, y: 0 } } : solved;
+    return { jobId: job.jobId, positions, bbox: { x1: -10, y1: -10, w: 20, h: 20 } };
+  } }];
+  const request = { elements, dims: {}, layoutName: 'cose-bilkent' as const, pool, namespace: 'order-solver-authority', seed: solved };
+  const result = await computeLayout(request);
+  assert.deepEqual(result.positions, solved, 'no post-solve rotation may change the force result');
+  for (const node of jobs[0].elements) assert.deepEqual(node.position, solved[node.data.id as keyof typeof solved]);
+  const count = jobs.length;
+  const cached = await computeLayout(request);
+  assert.equal(cached.source, 'memo');
+  assert.equal(jobs.length, count, 'order must not bypass memo reuse');
+});
+
+test('forced ordered solves resample their sectors, ignoring old coordinates in both execution modes', async () => {
+  const model = buildModel([n('r'), ...['a', 'b', 'c'].map((id, i) => n(id, { parent: 'r', order: i + 1 }))], []);
+  const elements = buildElements(model, defaultProfile).elements;
+  const dims = { r: { w: 180, h: 70 }, a: { w: 90, h: 30 }, b: { w: 130, h: 45 }, c: { w: 70, h: 60 } };
+  for (const mode of ['divide', 'whole'] as const) {
+    const starts: Record<string, { x: number; y: number }>[] = [];
+    const pool = () => [{ dispose() {}, async run(job: any) {
+      const nodes = job.elements.filter((e: any) => !e.data.source);
+      assert.ok(nodes.every((e: any) => e.position), 'every solver node, including coarse nodes, has a start');
+      const positions = Object.fromEntries(nodes.map((e: any) => [e.data.id, { ...e.position }]));
+      if (job.jobId !== -1) starts.push(positions);
+      return { jobId: job.jobId, positions, bbox: { x1: -300, y1: -300, w: 600, h: 600 } };
+    } }];
+    const req = { elements, dims, layoutName: 'cose-bilkent' as const, pool, mode, namespace: `forced-sectors-${mode}` };
+    await computeLayout(req);
+    const old = Object.fromEntries(model.nodes.map(n => [n.id, { x: 12345, y: -9876 }]));
+    await computeLayout({ ...req, force: true, seed: old });
+    await computeLayout({ ...req, force: true });
+    assert.equal(starts.length, 3, 'force really runs the solver again');
+    for (const start of starts) for (const [i, id] of ['a', 'b', 'c'].entries()) {
+      const p = start[id];
+      const angle = (Math.atan2(p.y, p.x) + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+      assert.ok(Math.abs(angle - (i + 1) * Math.PI / 2) < Math.PI / 4, 'ordered ranks keep their sectors');
+    }
+    assert.notDeepEqual(starts[1], starts[0]);
+    assert.notDeepEqual(starts[2], starts[0]);
+    assert.notDeepEqual(starts[1], old);
+  }
+});
+
+test('ordered force solves return complete fresh layouts while ordinary requests reuse the last result', async () => {
+  const nodes = [n('r'), ...Array.from({ length: 5 }, (_, i) => n(`b${i}`, { parent: 'r', order: i + 1 }))];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) nodes.push(n(`b${i}-${j}`, { parent: `b${i}`, order: j + 1 }));
+  const elements = buildElements(buildModel(nodes, []), defaultProfile).elements;
+  const dims = Object.fromEntries(nodes.map((n, i) => [n.id, { w: 60 + i * 5, h: 30 + (i % 3) * 15 }]));
+  const req = { elements, dims, layoutName: 'cose-bilkent' as const, pool: inlinePool, namespace: 'real-ordered-relayout' };
+  const first = (await computeLayout(req)).positions;
+  for (let i = 0; i < 3; i++) {
+    const next = await computeLayout({ ...req, force: true, seed: first });
+    assert.equal(next.source, 'solved');
+    assert.deepEqual(Object.keys(next.positions).sort(), Object.keys(first).sort());
+    assert.ok(Object.values(next.positions).every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+    const reused = await computeLayout(req);
+    assert.equal(reused.source, 'memo');
+    assert.deepEqual(reused.positions, next.positions);
+  }
 });

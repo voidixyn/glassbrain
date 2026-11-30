@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+### What's new
+
+- **Follow a sequence.** Open Flow to trace steps and exceptions in reading order. Switch to Layers to follow connections across branches, or scope a comparison to the branch you are reviewing.
+- **Review what an agent wrote.** Inspect the tree with `glassbrain tree`, then run `glassbrain lint` or open the viewer's checks. Preview a repair with `glassbrain fix <path> --dry-run`, save it as a new pass and compare the result.
+- **Try the same task two ways.** Copy a prompt from the [example gallery](https://voidixyn.github.io/glassbrain/), or open the [Markdown comparison](https://voidixyn.github.io/glassbrain/compare.html) to explore a graph alongside an independently generated document.
+
+### Breaking changes from 0.1.4
+
+- **Graph files.** Give each nonempty snapshot one root. Nest nodes in ordered `children` arrays and remove authored `parent`, `layer` and explicit `contains` edges. Keep node IDs so links and comparisons still match. [Migration example](https://github.com/voidixyn/glassbrain/blob/v0.2.0/docs/cli.md#updating-older-native-graphs)
+- **CLI.** Import external data with `convert` first. Use `--open` to launch the browser from `view` or `diff`. Export checks the graph and stops on errors.
+- **React and profiles.** Move canvas switches into `controls`. Update flag-based styling and remove obsolete rendering options. [Configuration changes](https://github.com/voidixyn/glassbrain/blob/v0.2.0/docs/guide.md#upgrading-from-014)
+
 ## 0.1.4
 
 - Touch input now previews with one finger, pans and zooms with two, and selects with a

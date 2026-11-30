@@ -23,29 +23,32 @@ reference list offers the others in its groups (a version may be in several).
 
 ## The datasets
 
-Every dataset but `glassbrain-src` was made by an agent; its `RUN.md` has the prompt, the model and the token count.
+The demo shows a one-line prompt to try for each native agent example. Open its run record below for the instructions and inputs that produced the saved snapshots. The [reading demo recordings](../reading-demo/README.md) include the original graph-authoring turn and an independent Markdown delivery for three examples. The two import examples retain their original files.
 
 | | Made with | |
 |---|---|---|
-| [`boards/`](boards/RUN.md) | the `docs-to-kg` skill | 4ga Boards' docs and app read separately, merged into 268 user stories with dependencies |
-| [`agent-stack/`](agent-stack/RUN.md) | a one-paragraph prompt, web search | the AI agent ecosystem in three layers, from memory and then web-checked |
-| [`flask/`](flask/RUN.md) | the `kg-build` skill | Flask's source: every module, class and method, with descriptions and call / import edges |
-| [`agent-plan/`](agent-plan/RUN.md) | a one-paragraph prompt | an agent's plan before coding, then its self-review |
-| [`how-agents-work/`](how-agents-work/RUN.md) | a one-paragraph prompt | how an LLM agent works, explained from first principles |
-| [`citations/`](citations/RUN.md) | a one-paragraph prompt, web search | RAG and agent memory research, 2017–2026 |
-| [`graphify-flask/`](graphify-flask/RUN.md) | Graphify, no LLM | Graphify's own `graph.json`, opened as is |
-| [`mcp-wiki/`](mcp-wiki/RUN.md) | a one-paragraph prompt, web search | an LLM wiki (markdown + `[[links]]`), opened as is |
-| `glassbrain-src/` | `node scripts/gen-demo-data.mjs` | this repository's own `src/` at two revisions, read from the source |
+| [`boards/`](boards/RUN.md) | [Independent readings](../../docs/guides/parallel-reading.md) | docs and client journey maps linked in a third pass with discrepancies flagged |
+| [`agent-stack/`](agent-stack/RUN.md) | task prompt and web research | agent stack skeleton, then descriptions and relationships checked against MCP and A2A specifications |
+| [`flask/`](flask/RUN.md) | [Staged writing](../../docs/guides/passes.md) | Flask modules and public definitions with descriptions, calls and imports |
+| [`agent-plan/`](agent-plan/RUN.md) | one recorded prompt | ordered decisions and failure paths from the first offline save through reconnect |
+| [`how-agents-work/`](how-agents-work/RUN.md) | task prompt | calendar booking decisions, tool failures, retries and recovery |
+| [`citations/`](citations/RUN.md) | task prompt | papers on retrieval-augmented generation and agent memory, grouped by cutoff date |
+| [`graphify-flask/`](graphify-flask/RUN.md) | Graphify, no LLM | Graphify's own `graph.json`, imported with `convert` |
+| [`mcp-wiki/`](mcp-wiki/RUN.md) | Markdown import | an LLM wiki (markdown + `[[links]]`), imported with `convert` |
+| `glassbrain-src/` | `node scripts/gen-demo-data.mjs` | this repository's `src/` at 0.1.4 and 0.2.0-alpha.14 |
+
+### How the examples were run
+
+Each native example used one user message in a fresh OpenCode 1.19.0 session with `deepseek/deepseek-flash` and a locally installed glassbrain `0.2.0-alpha.18`. The English copy button reproduces that message. Flask and Boards had copies of the public source trees at the revisions linked in their prompts. The agent-stack session fetched the official specifications. The citations session produced a model-authored bibliography.
 
 A dataset in another tool's format sets `"demo": { "convert": true }` in its `_profile.json`; the build converts it with
 the same adapters as the CLI.
 
 ## `_profile.json`
 
-Only declarative fields, handed to `defineProfile` as they are: `layers`, `nodePalette`,
-`edgePalette`, `kindLabels` (shared by node and edge kinds), `placeholderFlags`, `detail`, `style`
+The demo uses the CLI’s declarative profile reader: `appearance`, `nodePalette`,
+`edgePalette`, `kindLabels` (shared by node and edge kinds), `detail`, `style`
 (see [`schema/profile.schema.json`](../../schema/profile.schema.json)). Plus a `demo` block that
-belongs to the demo page: `description` (one line, `{en, zh}`), `source` (one markdown sentence on how
-it was made, shown under the versions; relative links are repository paths), `assetBase` (where relative image
+belongs to the demo page: `description` (one line, `{en, zh}`), `prompt` (an agent instruction copied as Markdown), `command` (a shell command run from the repository root, with an optional bilingual `commandNote` shown above it), `source` (an optional attribution for other datasets; relative links are repository paths), `assetBase` (where relative image
 URLs in the docs resolve), `order`, `view` (initial look knobs) and `convert` (see above). Parsing always uses the
 library's built-in `{nodes, edges}`.

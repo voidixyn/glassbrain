@@ -89,6 +89,8 @@ export interface NodeChange {
 }
 
 export interface GraphDelta {
+  /** Preserve identity and field rules when comparing a projection of these versions. */
+  options?: DiffOptions;
   /** The union model. Nodes carry diff flags; layout and rendering only ever see this one. */
   model: GraphModel;
   changes: NodeChange[];
@@ -113,9 +115,10 @@ export interface GraphDelta {
    */
   before: GraphModel;
   after: GraphModel;
+  ignore?: string[];
 }
 
-const stable = (v: unknown, ignore: Set<string>): string => {
+export const stable = (v: unknown, ignore: Set<string>): string => {
   const walk = (x: unknown): unknown => {
     if (Array.isArray(x)) return x.map(walk);
     if (x && typeof x === 'object') {
@@ -193,7 +196,16 @@ function changeAmount(a: GraphNode, b: GraphNode, fields: string[], ignore: Set<
   return editDistance(pick(a), pick(b)) + editDistance(a.label ?? '', b.label ?? '');
 }
 
-const edgeKey = (e: GraphEdge) => `${e.source} ${e.target} ${e.kind ?? ''}`;
+export const edgeKey = (e: GraphEdge) => JSON.stringify([e.source, e.target, e.kind ?? '']);
+/** Endpoints and kind form the identity. Native input also carries them in the raw record. */
+export function edgeContent(edge: GraphEdge): Record<string, unknown> {
+  const { source, target, from, to, kind, ...data } = edge.data ?? {};
+  return { ...data, label: edge.label ?? data.label, weight: edge.weight ?? data.weight };
+}
+export function edgeContentChanged(before: GraphEdge, after: GraphEdge, ignore: Set<string>): boolean {
+  return stable(edgeContent(before), ignore) !== stable(edgeContent(after), ignore);
+}
+
 const withFlag = <T extends { flags?: string[] }>(x: T, flag: string): T =>
   ({ ...x, flags: [...(x.flags ?? []), flag] });
 
@@ -231,6 +243,28 @@ export function diffModels(before: GraphModel, after: GraphModel, opts: DiffOpti
   const ref = (id: string | undefined) => (id === undefined ? undefined : resolve.get(id) ?? id);
   const consumed = new Set(resolve.keys());
 
+  // Compare the relative order of surviving siblings. Inserting a new child must not
+  // mark all later siblings changed merely because their derived numeric ranks shift.
+  const reordered = new Set<string>();
+  if (!ignore.has('position')) {
+    const groups = new Map<string | undefined, { old: GraphNode[]; next: GraphNode[] }>();
+    for (const a of before.nodes) {
+      const id = resolve.get(a.id), b = id ? after.index.get(id) : undefined;
+      if (!b || ref(a.parent) !== b.parent) continue;
+      if ((a.parent && before.index.get(a.parent)?.data?.unordered === true)
+        || (b.parent && after.index.get(b.parent)?.data?.unordered === true)) continue;
+      const p = b.parent;
+      const g = groups.get(p) ?? { old: [], next: [] }; g.old.push(a); g.next.push(b); groups.set(p, g);
+    }
+    // Fall back to the new model's document order for unnumbered runtime nodes.
+    const ranks = new Map(after.nodes.map((n, i) => [n.id, i]));
+    for (const g of groups.values()) {
+      g.old.sort((a,b) => (a.order ?? Infinity) - (b.order ?? Infinity));
+      g.next.sort((a,b) => (a.order ?? ranks.get(a.id)!) - (b.order ?? ranks.get(b.id)!));
+      g.old.forEach((a,i) => { if (resolve.get(a.id) !== g.next[i].id) reordered.add(g.next[i].id); });
+    }
+  }
+
   const changes: NodeChange[] = [];
   const prevData = new Map<string, unknown>();
   const moved = new Map<string, string | null>();
@@ -244,7 +278,12 @@ export function diffModels(before: GraphModel, after: GraphModel, opts: DiffOpti
       flag = DIFF_FLAG.added;
       changes.push({ kind: 'added', id: b.id });
     } else {
-      const fields = changedFields(a.data, b.data, ignore);
+      const own = (n: GraphNode) => {
+        const { children: _children, parent: _parent, order: _order, ...data } = n.data ?? {};
+        return { ...data, kind: n.kind };
+      };
+      const fields = changedFields(own(a), own(b), ignore);
+      if (reordered.has(b.id)) fields.push('position');
       // Parent pointers must be compared in one namespace, or across namespaces every node would "move to another branch".
       const aParent = ref(a.parent) ?? null;
       if (aParent !== (b.parent ?? null)) {
@@ -302,7 +341,10 @@ export function diffModels(before: GraphModel, after: GraphModel, opts: DiffOpti
   );
   const edges: GraphEdge[] = [];
   for (const [k, e] of afterEdges) {
-    edges.push(withFlag(e, beforeEdges.has(k) ? KEPT_FLAG : DIFF_FLAG.added));
+    const previous = beforeEdges.get(k);
+    const flag = !previous ? DIFF_FLAG.added : edgeContentChanged(previous, e, ignore)
+      ? DIFF_FLAG.changed : KEPT_FLAG;
+    edges.push(withFlag(e, flag));
   }
   for (const [k, e] of beforeEdges) {
     if (afterEdges.has(k)) continue;
@@ -327,7 +369,7 @@ export function diffModels(before: GraphModel, after: GraphModel, opts: DiffOpti
 
   return {
     model, changes, byId: new Map(changes.map((c) => [c.id, c])), counts,
-    resolved: resolve, prevData, labels, before, after,
+    resolved: resolve, prevData, labels, before, after, ignore: opts.ignore, options: opts,
   };
 }
 
@@ -488,20 +530,32 @@ export function stepUnion(
   };
 }
 
+const EDGE_CHANGES = ['added', 'removed', 'changed'] as const;
+export function edgeChangeKind(e: GraphEdge) {
+  return EDGE_CHANGES.find(kind => e.flags?.includes(DIFF_FLAG[kind]));
+}
+
+/** Total edits shown in the comparison caption, including edge-only changes. */
+export function changeCount(d: GraphDelta): number {
+  return d.model.edges.reduce((total, edge) => total + (edgeChangeKind(edge) ? 1 : 0), d.changes.length);
+}
+
 /** Whether this delta changes anything at all. If not, do not enter diff mode (an all-grey graph means nothing). */
 export function hasChanges(d: GraphDelta): boolean {
-  return d.changes.length > 0;
+  return d.changes.length > 0 || d.model.edges.some(edgeChangeKind);
 }
 
 /** The changed part of the union model, with its parent box chains (without the parent chain compounds fall apart).
  *  For "changes only"; coordinates untouched, since they come from the union layout anyway. */
 export function changedSubset(d: GraphDelta): Set<string> {
   const keep = new Set<string>();
-  for (const c of d.changes) {
-    keep.add(c.id);
-    if (c.pairId) keep.add(c.pairId);
-    let p = d.model.index.get(c.id)?.parent;
-    while (p && !keep.has(p)) { keep.add(p); p = d.model.index.get(p)?.parent; }
-  }
+  const include = (id?: string) => {
+    while (id && !keep.has(id)) {
+      keep.add(id);
+      id = d.model.index.get(id)?.parent;
+    }
+  };
+  for (const c of d.changes) { include(c.id); include(c.pairId); }
+  for (const edge of d.model.edges) if (edgeChangeKind(edge)) { include(edge.source); include(edge.target); }
   return keep;
 }

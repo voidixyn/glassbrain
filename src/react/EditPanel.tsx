@@ -12,37 +12,23 @@
  *
  * The panel only produces ops and hands them to `onSubmit`, which returns null (done) or a reason. It never touches the model.
  */
+import { NodeDot } from './ObjectRef';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { checkEdit, edgesOf, type EditError, type EditOp, type NodeFields } from '../edit';
+import { checkEdit, edgesOf, sameEdge, type EdgeRef, type EditError, type EditOp, type NodeFields } from '../edit';
+import { edgeKey } from '../diff';
 import { indexModel, type GraphModel } from '../model';
 import { searchNodes } from '../view';
 import { useStrings } from './i18n';
 import { I, Icon } from './icons';
+import { childrenOf, Inspector, InspectorField, NodeRef, NodeRelations, type ColorOf } from './Inspector';
 
 /** Slot for the free content editor. Defaults to a monospaced textarea. */
 export type RenderEditor = (p: { value: string; onChange: (v: string) => void }) => ReactNode;
-
 export type EditTarget =
   | { what: 'node'; id?: string; parent?: string | null }
-  | { what: 'edge'; source?: string };
-
-type ColorOf = (id: string) => string | undefined;
+  | { what: 'edge'; source?: string; target?: string; edge?: EdgeRef };
 
 const PICK_MAX = 8;
-
-/** What a node looks like in the panel: its color on the graph + name (+ a grey line). Used by dropdowns, the selection and edge lists. */
-function NodeRef({ id, model, colorOf, sub }: { id: string; model: GraphModel; colorOf: ColorOf; sub?: string }) {
-  const n = model.index.get(id);
-  return (
-    <>
-      <i className="gb-dot" style={{ background: colorOf(id) }} />
-      <span className="gb-ref-main">
-        <span className="gb-ref-label">{n?.label ?? id}</span>
-        {sub && <span className="gb-ref-sub">{sub}</span>}
-      </span>
-    </>
-  );
-}
 
 /** Pick a node by searching. The value is an id; empty = none picked (for "hangs under", that means top level). */
 function NodePicker({ model, value, onChange, exclude, empty, autoFocus, label, colorOf, id: inputId }: {
@@ -67,14 +53,16 @@ function NodePicker({ model, value, onChange, exclude, empty, autoFocus, label, 
   useEffect(() => { if (refocus.current && curRef.current) { refocus.current = false; curRef.current.focus(); } });
   const pathOf = (id: string) => idx.ancestorsOf(id).slice(0, 2).reverse().map((a) => model.index.get(a)?.label).filter(Boolean).join(' / ');
   return (
-    <div className={`gb-pick${open ? ' is-open' : ''}`}>
+    <div className="gb-pick">
       {cur && !open ? (
-        <button ref={curRef} type="button" id={inputId} className="gb-pick-cur" aria-label={`${label}: ${cur.label}`}
+        <span className="gb-input gb-pick-selected"><button ref={curRef} type="button" id={inputId} className="gb-pick-cur" aria-label={`${label}: ${cur.label}`}
           onClick={() => setOpen(true)}
-          onKeyDown={(e) => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); choose(null); } }}>
-          <NodeRef id={cur.id} model={model} colorOf={colorOf} sub={cur.id} />
-          <i className="gb-pick-x" aria-hidden onClick={(e) => { e.stopPropagation(); choose(null); }}><Icon d={I.x} size={12} /></i>
+          onKeyDown={(e) => { if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); choose(null); setOpen(true); } }}>
+          <NodeRef id={cur.id} model={model} colorOf={colorOf} sub={cur.id === cur.label ? undefined : cur.id} />
         </button>
+          <button type="button" className="gb-ibtn gb-pick-x" aria-label={t.clearField + ' ' + label}
+            onClick={() => { choose(null); setOpen(true); }}><Icon d={I.clear} size={15}/></button>
+        </span>
       ) : (
         <span className="gb-input gb-pick-field">
           <Icon d={I.search} size={14} />
@@ -94,7 +82,7 @@ function NodePicker({ model, value, onChange, exclude, empty, autoFocus, label, 
         </span>
       )}
       {open && hits.length > 0 && (
-        <ul className="gb-pick-list" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+        <ul className="gb-pick-list gb-glass gb-raised gb-round" role="listbox" onMouseDown={(e) => e.preventDefault()}>
           {hits.map((id, i) => (
             <li key={id} role="option" aria-selected={i === active} className={i === active ? 'on' : ''}
               onMouseEnter={() => setActive(i)} onClick={() => choose(id)}>
@@ -123,43 +111,21 @@ function readContent(text: string): NodeFields | null {
   return out;
 }
 
-/** The inspector shell: header (title + close), scrolling body, footer pinned at the bottom. Same as the detail panel. */
-function Shell({ title, onClose, onSubmit, foot, error, children }: {
-  title: ReactNode; onClose: () => void; onSubmit: () => void; foot: ReactNode; error: string | null; children: ReactNode;
-}) {
-  const t = useStrings();
-  return (
-    <form className="gb-detail gb-edit" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); }}>
-      <div className="gb-dh">
-        <span className="gb-dh-title">{title}</span>
-        <span className="gb-dh-act">
-          <button type="button" className="gb-ibtn" onClick={onClose} aria-label={t.close} title={t.close}><Icon d={I.x} size={15} /></button>
-        </span>
-      </div>
-      <div className="gb-db gb-form">{children}</div>
-      {error && <div className="gb-edit-err" role="alert">{error}</div>}
-      <div className="gb-df">{foot}</div>
-    </form>
-  );
-}
-
-export default function EditPanel({ target, model, onSubmit, onCancel, onRetarget, renderEditor, colorOf = () => undefined }: {
+export default function EditPanel({ target, model, onSubmit, onCancel, kindLabels, renderEditor, colorOf = () => undefined }: {
   target: EditTarget;
   model: GraphModel;
   /** Hand over one op. Returns null = done; otherwise the reason it could not be applied. */
   onSubmit: (op: EditOp) => EditError | null;
   onCancel: () => void;
-  /** Add an edge while editing a node. */
-  onRetarget: (t: EditTarget) => void;
+  kindLabels?: Record<string, string>;
   renderEditor?: RenderEditor;
   /** A node's color on the graph (the dot in dropdowns, the selection and edge lists). */
   colorOf?: ColorOf;
 }) {
   return target.what === 'node'
     ? <NodeForm key={target.id ?? '+'} target={target} model={model} onSubmit={onSubmit}
-        onCancel={onCancel} onRetarget={onRetarget} renderEditor={renderEditor} colorOf={colorOf} />
-    : <EdgeForm key={target.source ?? '+'} source={target.source} model={model} onSubmit={onSubmit} onCancel={onCancel} colorOf={colorOf} />;
+        onCancel={onCancel} kindLabels={kindLabels} renderEditor={renderEditor} colorOf={colorOf} />
+    : <EdgeForm key={target.edge ? edgeKey(target.edge) : '+'} targetSpec={target} model={model} onSubmit={onSubmit} onCancel={onCancel} colorOf={colorOf} />;
 }
 
 /** Submit one op, and show the reason if it fails. */
@@ -174,10 +140,18 @@ function useSubmit(onSubmit: (op: EditOp) => EditError | null) {
   return { error, setError, submit };
 }
 
-function NodeForm({ target, model, onSubmit, onCancel, onRetarget, renderEditor, colorOf }: {
+function SaveActions({ onCancel, label, disabled }: { onCancel: () => void; label: string; disabled?: boolean }) {
+  const t = useStrings();
+  return <span className="gb-form-act">
+    <button type="button" className="gb-btn" onClick={onCancel}>{t.cancel}</button>
+    <button type="submit" className="gb-btn gb-primary" disabled={disabled}>{label}</button>
+  </span>;
+}
+
+function NodeForm({ target, model, onSubmit, onCancel, kindLabels, renderEditor, colorOf }: {
   target: { id?: string; parent?: string | null }; model: GraphModel;
   onSubmit: (op: EditOp) => EditError | null;
-  onCancel: () => void; onRetarget: (t: EditTarget) => void; renderEditor?: RenderEditor; colorOf: ColorOf;
+  onCancel: () => void; kindLabels?: Record<string, string>; renderEditor?: RenderEditor; colorOf: ColorOf;
 }) {
   const t = useStrings();
   const uid = useId();
@@ -191,27 +165,27 @@ function NodeForm({ target, model, onSubmit, onCancel, onRetarget, renderEditor,
     [node],
   );
   const [text, setText] = useState(initial);
+  const initialBefore = useMemo(() => {
+    const siblings = childrenOf(model, node?.parent ?? target.parent);
+    return node ? siblings[siblings.findIndex(n => n.id === node.id) + 1]?.id ?? null : null;
+  }, [model, node, target.parent]);
+  const [before, setBefore] = useState<string | null>(initialBefore);
+  const [nested, setNested] = useState<EditTarget | null>(null);
   const [confirming, setConfirming] = useState(false);
   const idErr = creating && id ? checkEdit(model, { op: 'addNode', id, set: {} }) : null;
   /** Cannot hang under itself or anything below itself. */
   const below = useMemo(() => {
     if (!node) return null;
-    const out = new Set<string>([node.id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const n of model.nodes) if (n.parent && out.has(n.parent) && !out.has(n.id)) { out.add(n.id); grew = true; }
-    }
-    return out;
+    return indexModel(model).subtreeOf(node.id);
   }, [model, node]);
   const edges = node ? edgesOf(model, node.id) : [];
-  const childCount = node ? model.nodes.filter((n) => n.parent === node.id).length : 0;
+  const children = node ? childrenOf(model, node.id) : [];
 
   const save = () => {
     const content = readContent(text);
     if (!content) { setError(t.badJson); return; }
     if (creating) {
-      if (submit({ op: 'addNode', id: id.trim(), set: { ...content, parent } })) onCancel();
+      if (submit({ op: 'addNode', id: id.trim(), set: { ...content, parent, before } })) onCancel();
       return;
     }
     // Submit only what changed: one op is one edit, so the patch reads well.
@@ -220,6 +194,7 @@ function NodeForm({ target, model, onSubmit, onCancel, onRetarget, renderEditor,
     if ((content.kind ?? undefined) !== node.kind) set.kind = content.kind;
     if (pretty(content.data ?? {}) !== pretty(node.data ?? {})) set.data = content.data ?? {};
     if (parent !== (node.parent ?? null)) set.parent = parent;
+    if (before !== initialBefore || parent !== (node.parent ?? null)) set.before = before;
     if (!Object.keys(set).length) { onCancel(); return; }
     if (submit({ op: 'updateNode', id: node.id, set })) onCancel();
   };
@@ -229,122 +204,111 @@ function NodeForm({ target, model, onSubmit, onCancel, onRetarget, renderEditor,
       <span className="gb-confirm">{t.confirmRemove(edges.length)}</span>
       <span className="gb-form-act">
         <button type="button" className="gb-btn" onClick={() => setConfirming(false)}>{t.cancel}</button>
-        <button type="button" className="gb-btn gb-danger" onClick={() => { if (submit({ op: 'removeNode', id: node.id })) onCancel(); }}>{t.remove}</button>
+        <button type="button" className="gb-btn gb-danger" onClick={() => { if (submit({ op: 'removeNode', id: node.id })) onCancel(); }}><Icon d={I.trash} size={15}/>{t.remove}</button>
       </span>
     </>
   ) : (
     <>
       {node ? (
-        <button type="button" className="gb-btn gb-danger-text" disabled={childCount > 0}
-          title={childCount > 0 ? t.error['has-children'] : undefined}
-          onClick={() => setConfirming(true)}>{t.remove}</button>
+        <button type="button" className="gb-btn gb-danger-text" disabled={children.length > 0}
+          title={children.length > 0 ? t.error['has-children'] : undefined}
+          onClick={() => setConfirming(true)}><Icon d={I.trash} size={15}/>{t.remove}</button>
       ) : <span />}
-      <span className="gb-form-act">
-        <button type="button" className="gb-btn" onClick={onCancel}>{t.cancel}</button>
-        <button type="submit" className="gb-btn gb-primary" disabled={creating && (!id.trim() || !!idErr)}>{creating ? t.create : t.save}</button>
-      </span>
+      <SaveActions onCancel={onCancel} label={creating ? t.create : t.save} disabled={creating && (!id.trim() || !!idErr)}/>
     </>
   );
 
+  if (nested) return <EditPanel target={nested} {...{ model, onSubmit, renderEditor, colorOf, kindLabels }} onCancel={() => setNested(null)}/>;
+  const siblings = childrenOf(model, parent).filter(n => n.id !== node?.id);
+  const ordered = !parent || model.index.get(parent)?.data?.unordered !== true;
   return (
-    <Shell title={creating ? t.newNode : t.editNode} onClose={onCancel} onSubmit={save} foot={foot} error={error}>
-      <div className="gb-fld">
-        <label className="gb-k" htmlFor={`${uid}-id`}>{t.id}</label>
-        {creating ? (
-          <>
-            <input id={`${uid}-id`} className={`gb-input${idErr ? ' is-bad' : ''}`} value={id} autoFocus spellCheck={false}
-              onChange={(e) => setId(e.target.value)} />
-            <small className={idErr ? 'is-bad' : ''}>{idErr ? t.error[idErr] : t.idHint}</small>
-          </>
-        ) : <code className="gb-id">{node.id}</code>}
+    <Inspector title={node?.label ?? t.newNode} objectId={node?.id}
+      mark={node && <NodeDot color={colorOf(node.id)}/>}
+      kind={node && (node.kind ? kindLabels?.[node.kind] ?? node.kind : t.node)}
+      onClose={onCancel} onSubmit={save} foot={foot} error={error}>
+      {creating && <InspectorField label={t.id} htmlFor={`${uid}-id`}>
+        <input id={`${uid}-id`} className={`gb-input${idErr ? ' is-bad' : ''}`} value={id} autoFocus spellCheck={false}
+          onChange={(e) => setId(e.target.value)} />
+        <small className={idErr ? 'is-bad' : ''}>{idErr ? t.error[idErr] : t.idHint}</small>
+      </InspectorField>}
+      <div className="gb-field-pair">
+        <InspectorField label={t.parent} htmlFor={`${uid}-parent`}>
+          <NodePicker id={`${uid}-parent`} model={model} value={parent} onChange={id => { setParent(id); setBefore(null); }} empty={t.noParent} label={t.parent}
+            exclude={below ? (x) => below.has(x) : undefined} colorOf={colorOf} />
+        </InspectorField>
+        {ordered && <InspectorField label={t.position} htmlFor={`${uid}-before`}>
+          <select id={`${uid}-before`} className="gb-input" value={before ?? ''} onChange={e => setBefore(e.target.value || null)}>
+            {siblings.map((n, i) => <option key={n.id} value={n.id}>{i + 1}</option>)}
+            <option value="">{siblings.length + 1}</option>
+          </select>
+        </InspectorField>}
       </div>
-      <div className="gb-fld">
-        <label className="gb-k" htmlFor={`${uid}-parent`}>{t.parent}</label>
-        <NodePicker id={`${uid}-parent`} model={model} value={parent} onChange={setParent} empty={t.noParent} label={t.parent}
-          exclude={below ? (x) => below.has(x) : undefined} colorOf={colorOf} />
-      </div>
-      <div className="gb-fld gb-grow">
-        <label className="gb-k" htmlFor={`${uid}-json`}>{t.content} <em>{t.contentHint}</em></label>
+      {node && <NodeRelations id={node.id} current={{ model, children, edges, colorOf }} kindLabels={kindLabels}
+        onAdd={group => setNested(group === 'child' ? { what: 'node', parent: node.id }
+          : { what: 'edge', ...(group === 'in' ? { target: node.id } : { source: node.id }) })}
+        onEditEdge={edge => setNested({ what: 'edge', edge })}/>}
+      <InspectorField htmlFor={`${uid}-json`} label={<>{t.content} <em>{t.contentHint}</em></>}>
         {renderEditor
           ? renderEditor({ value: text, onChange: setText })
-          : <textarea id={`${uid}-json`} className="gb-input gb-json" value={text} spellCheck={false} rows={9}
+          : <textarea id={`${uid}-json`} className="gb-input gb-json" value={text} spellCheck={false} rows={5}
               onChange={(e) => setText(e.target.value)} />}
-      </div>
-      {node && (
-        <div className="gb-fld">
-          <span className="gb-k">{t.relations} <em>{edges.length || ''}</em></span>
-          <ul className="gb-rel">
-            {edges.map((e, i) => {
-              const out = e.source === node.id;
-              return (
-                <li key={i}>
-                  <span className="gb-rel-dir" aria-hidden>{out ? '→' : '←'}</span>
-                  <NodeRef id={out ? e.target : e.source} model={model} colorOf={colorOf} />
-                  {e.kind && <span className="gb-r-kind">{e.kind}</span>}
-                  <button type="button" className="gb-ibtn" aria-label={t.removeEdge} title={t.removeEdge}
-                    onClick={() => submit({ op: 'removeEdge', edge: { source: e.source, target: e.target, kind: e.kind } })}>
-                    <Icon d={I.x} size={13} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <button type="button" className="gb-add" onClick={() => onRetarget({ what: 'edge', source: node.id })}>
-            <Icon d={I.plus} size={13} />{t.addEdge}
-          </button>
-        </div>
-      )}
-    </Shell>
+      </InspectorField>
+    </Inspector>
   );
 }
 
-function EdgeForm({ source: src, model, onSubmit, onCancel, colorOf }: {
-  source?: string; model: GraphModel; onSubmit: (op: EditOp) => EditError | null; onCancel: () => void; colorOf: ColorOf;
+function EdgeForm({ targetSpec, model, onSubmit, onCancel, colorOf }: {
+  targetSpec: Extract<EditTarget, { what: 'edge' }>; model: GraphModel; onSubmit: (op: EditOp) => EditError | null; onCancel: () => void; colorOf: ColorOf;
 }) {
   const t = useStrings();
   const uid = useId();
   const { error, submit } = useSubmit(onSubmit);
-  const [source, setSource] = useState<string | null>(src ?? null);
-  const [target, setTarget] = useState<string | null>(null);
-  const [kind, setKind] = useState('');
-  const [label, setLabel] = useState('');
+  const original = targetSpec.edge && { source: targetSpec.edge.source, target: targetSpec.edge.target, kind: targetSpec.edge.kind };
+  const existing = original && model.edges.find(e => sameEdge(e, original));
+  const [source, setSource] = useState<string | null>(original?.source ?? targetSpec.source ?? null);
+  const [target, setTarget] = useState<string | null>(original?.target ?? targetSpec.target ?? null);
+  const [kind, setKind] = useState(existing?.kind ?? '');
+  const [label, setLabel] = useState(existing?.label ?? '');
   const kinds = useMemo(() => [...new Set(model.edges.map((e) => e.kind).filter(Boolean) as string[])].sort(), [model]);
   const save = () => {
-    const op: EditOp = {
-      op: 'addEdge',
-      edge: { source: source ?? '', target: target ?? '', ...(kind.trim() ? { kind: kind.trim() } : {}), ...(label.trim() ? { label: label.trim() } : {}) },
-    };
-    if (submit(op)) onCancel();
+    if (!source || !target) return;
+    if (original) {
+      const set: Extract<EditOp, { op: 'updateEdge' }>['set'] = {};
+      if (source !== original.source) set.source = source;
+      if (target !== original.target) set.target = target;
+      if (kind !== (existing?.kind ?? '')) set.kind = kind.trim();
+      if (label !== (existing?.label ?? '')) set.label = label.trim();
+      if (existing && !Object.keys(set).length) { onCancel(); return; }
+      if (submit({ op: 'updateEdge', edge: original, set })) onCancel();
+    } else if (submit({ op: 'addEdge', edge: { source, target, ...(kind.trim() && { kind: kind.trim() }), ...(label.trim() && { label: label.trim() }) } })) {
+      onCancel();
+    }
   };
-  const foot = (
-    <>
-      <span />
-      <span className="gb-form-act">
-        <button type="button" className="gb-btn" onClick={onCancel}>{t.cancel}</button>
-        <button type="submit" className="gb-btn gb-primary" disabled={!source || !target}>{t.create}</button>
-      </span>
-    </>
-  );
+  const foot = <>
+    {original && <button type="button" className="gb-btn gb-danger-text" onClick={() => {
+      if (submit({ op: 'removeEdge', edge: original })) onCancel();
+    }}><Icon d={I.trash} size={15}/>{t.remove}</button>}
+    <SaveActions onCancel={onCancel} label={original ? t.save : t.create} disabled={!source || !target}/>
+  </>;
   return (
-    <Shell title={t.newEdge} onClose={onCancel} onSubmit={save} foot={foot} error={error}>
-      <div className="gb-fld">
-        <label className="gb-k" htmlFor={`${uid}-s`}>{t.source}</label>
-        <NodePicker id={`${uid}-s`} model={model} value={source} onChange={setSource} autoFocus={!src} label={t.source} colorOf={colorOf} />
+    <Inspector title={original ? t.editEdge : t.newEdge} onClose={onCancel} onSubmit={save} foot={foot} error={error}>
+      <div className="gb-field-pair">
+        <InspectorField label={t.source} htmlFor={`${uid}-s`}>
+          <NodePicker id={`${uid}-s`} model={model} value={source} onChange={setSource} autoFocus={!original && !targetSpec.source} label={t.source} colorOf={colorOf}
+            exclude={target ? x => x === target : undefined}/>
+        </InspectorField>
+        <InspectorField label={t.target} htmlFor={`${uid}-t`}>
+          <NodePicker id={`${uid}-t`} model={model} value={target} onChange={setTarget} autoFocus={!original && !!targetSpec.source} label={t.target} colorOf={colorOf}
+            exclude={source ? x => x === source : undefined}/>
+        </InspectorField>
       </div>
-      <div className="gb-fld">
-        <label className="gb-k" htmlFor={`${uid}-t`}>{t.target}</label>
-        <NodePicker id={`${uid}-t`} model={model} value={target} onChange={setTarget} autoFocus={!!src} label={t.target} colorOf={colorOf}
-          exclude={source ? (x) => x === source : undefined} />
-      </div>
-      <div className="gb-fld">
-        <label className="gb-k" htmlFor={`${uid}-k`}>{t.kind}</label>
+      <InspectorField label={t.kind} htmlFor={`${uid}-k`}>
         <input id={`${uid}-k`} className="gb-input" value={kind} list={`${uid}-kinds`} spellCheck={false} onChange={(e) => setKind(e.target.value)} />
         <datalist id={`${uid}-kinds`}>{kinds.map((k) => <option key={k} value={k} />)}</datalist>
-      </div>
-      <div className="gb-fld">
-        <label className="gb-k" htmlFor={`${uid}-l`}>{t.edgeLabel}</label>
+      </InspectorField>
+      <InspectorField label={t.edgeLabel} htmlFor={`${uid}-l`}>
         <input id={`${uid}-l`} className="gb-input" value={label} spellCheck={false} onChange={(e) => setLabel(e.target.value)} />
-      </div>
-    </Shell>
+      </InspectorField>
+    </Inspector>
   );
 }

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 // (bundler style, the way a library should be written), which node's ESM resolution does not accept; and what others actually install is
 // dist, so testing that is what counts. So `npm test` needs a build first; the verify script runs them in sequence.
 import {
-  buildModel, changedSubset, diffModels, DIFF_FLAG, KEPT_FLAG, stepUnion, STEP_FLAG, STEP_KEPT,
+  buildModel, changeCount, hasChanges, changedSubset, diffModels, DIFF_FLAG, KEPT_FLAG, stepUnion, STEP_FLAG, STEP_KEPT,
   unionSides,
   type GraphNode,
 } from '../dist/internal.js';
@@ -314,4 +314,27 @@ test('very long but identical fields are not a change', () => {
   // Only tweak enters the comparison (changedFields filtered first); same, with the same name and value, should not count one character.
   assert.deepEqual(d.byId.get('P')!.fields, ['tweak']);
   assert.equal(d.byId.get('P')!.amount, 1);
+});
+
+test('edge-only differences keep both endpoints and ancestor chains without marking node content changed', () => {
+  const nodes = [n('root'), n('left', { parent: 'root' }), n('right', { parent: 'root' })];
+  const edge = { source: 'left', target: 'right', kind: 'knows', label: 'first', data: { note: 'a' } };
+  const old = buildModel(nodes, [edge]), empty = buildModel(nodes, []);
+  for (const delta of [diffModels(old, empty), diffModels(empty, old),
+    diffModels(old, buildModel(nodes, [{ ...edge, label: 'second' }]))]) {
+    assert.equal(hasChanges(delta), true);
+    assert.equal(changeCount(delta), 1);
+    assert.deepEqual(delta.changes, []);
+    assert.deepEqual(changedSubset(delta), new Set(['root', 'left', 'right']));
+  }
+  const ignored = diffModels(old, buildModel(nodes, [{ ...edge, data: { note: 'b' } }]), { ignore: ['note'] });
+  assert.equal(hasChanges(ignored), false);
+  assert.equal(changeCount(ignored), 0);
+});
+
+test('different endpoints with spaces have distinct edge identities', () => {
+  const nodes = ['a b', 'c', 'a', 'b c'].map(id => n(id));
+  const before = buildModel(nodes, [{ source: 'a b', target: 'c' }]);
+  const after = buildModel(nodes, [{ source: 'a', target: 'b c' }]);
+  assert.equal(diffModels(before, after).model.edges.length, 2);
 });

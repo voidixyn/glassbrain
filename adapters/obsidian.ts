@@ -107,7 +107,8 @@ export const obsidian: Adapter = {
     return {
       sources,
       profile: {
-        nodePalette: autoPalette(kinds), edgePalette: { link: '#94a3b8' },
+        // `folder` is invented by the walk, not present in frontmatter kinds: colour it here.
+        nodePalette: { ...autoPalette(kinds), folder: '#94a3b8' }, edgePalette: { link: '#94a3b8' },
         kindLabels: { folder: 'Folder', note: 'Note', link: 'link' },
         detail: { line: [{ key: 'path', label: 'File' }], list: [{ key: 'tags', label: 'Tags' }] },
         rootLabel: 'Notes',

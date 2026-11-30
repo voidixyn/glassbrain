@@ -1,4 +1,4 @@
-/* Views: unstacked shows one layer, stacked shows any chosen layers; search only marks hits, ranked by how close they match; standing a layer up or laying it flat is one affine map along t. */
+/* Views: unstacked shows one layer, stacked shows any chosen layers; search only marks hits, ranked by how close they match; standing a layer up or laying it flat is linear interpolation along t. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildElements, buildModel, defineProfile, originView, planeView, projectPlanes, queryMarker, resolveView, searchNodes } from '../dist/internal.js';
@@ -8,23 +8,32 @@ const LAYERS = [
   { id: 'rule', label: 'Rules', structural: false },
 ];
 
-test('planeView: stacked with all selected by default; unstacked shows one layer (by default the first structural one); stacked picks any layers, all selected = null', () => {
+test('planeView: stacked with all selected by default; unstacked shows everything on one plane (an explicit one-layer pick is kept); stacked picks any layers, all selected = null', () => {
   const home = planeView({}, LAYERS);
   assert.equal(home.planes, true);
   assert.ok(home.layers == null);
-  assert.deepEqual(planeView({ planes: false }, LAYERS).layers, ['req']);
+  assert.equal(planeView({ planes: false }, LAYERS).layers, null, 'floors off shows every layer together');
   assert.deepEqual(planeView({ planes: false, layers: ['rule'] }, LAYERS).layers, ['rule']);
   assert.ok(planeView({ planes: true }, LAYERS).layers == null);
   assert.deepEqual(planeView({ planes: true, layers: ['rule'] }, LAYERS).layers, ['rule']);
   // All selected, out of order, with an unknown layer: normalized to declaration order; all selected is null.
   assert.equal(planeView({ planes: true, layers: ['rule', 'req'] }, LAYERS).layers, null);
   assert.deepEqual(planeView({ planes: true, layers: ['nope', 'rule'] }, LAYERS).layers, ['rule']);
-  // Multi-select does not apply when unstacked: keep the first layer; if none is known, fall back to the default.
-  assert.deepEqual(planeView({ planes: false, layers: ['rule', 'req'] }, LAYERS).layers, ['req']);
-  assert.deepEqual(planeView({ planes: false, layers: ['nope'] }, LAYERS).layers, ['req']);
+  // Unstacked is one picture: a multi-select has no meaning there, so it falls back to everything.
+  assert.equal(planeView({ planes: false, layers: ['rule', 'req'] }, LAYERS).layers, null);
+  assert.equal(planeView({ planes: false, layers: ['nope'] }, LAYERS).layers, null);
   // Already normalized input comes back as is (same reference, so downstream does no extra work).
   const v = { planes: true, layers: ['rule'] };
   assert.equal(planeView(v, LAYERS), v);
+});
+
+test('Flow and stacked layouts share the selected layers, including a hidden middle layer', () => {
+  const layers = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const flow = planeView({ flow: true, planes: true, layers: ['c', 'gone', 'a'] }, layers);
+  assert.equal(flow.planes, false);
+  assert.deepEqual(flow.layers, ['a', 'c']);
+  assert.deepEqual(planeView({ ...flow, flow: false, planes: true }, layers).layers, flow.layers);
+  assert.equal(planeView({ ...flow, layers: ['gone'] }, layers).layers, null);
 });
 
 test('planeView: a single-layer graph has no layers to choose, planes is ignored', () => {
@@ -126,4 +135,46 @@ test('frame in projectPlanes: plates only surround the visible nodes, only for l
   assert.deepEqual(part.plates.map((p) => p.layer), ['req'], 'the rules layer is filtered empty, so no empty plate is drawn');
   const span = (p) => Math.max(...p.points.map((q) => q[0])) - Math.min(...p.points.map((q) => q[0]));
   assert.ok(span(part.plates[0]) < span(whole.plates[0]), 'the plate shrinks to the visible part');
+});
+
+test('projectPlanes: empty depth does not set floor spacing or collapse neighboring glyphs', () => {
+  const layerOf = new Map([['a', 'req'], ['b', 'req'], ['c', 'req'], ['r', 'rule']]);
+  const sizes = { a: { w: 90, h: 60 }, b: { w: 50, h: 50 }, c: { w: 40, h: 50 }, r: { w: 40, h: 40 } };
+  const project = (depth: number) => projectPlanes({
+    a: { x: 0, y: 0 }, b: { x: 20, y: 30 }, c: { x: 0, y: depth }, r: { x: 50, y: 0 },
+  }, layerOf, LAYERS, {}, 1, null, sizes);
+  const normal = project(1_000), far = project(100_000);
+  for (const raised of [normal, far]) {
+    const p = raised.positions;
+    for (const [a, b] of [['a', 'b'], ['b', 'c'], ['a', 'c']]) {
+      assert.ok(Math.abs(p[a].x - p[b].x) + 1e-8 >= (sizes[a].w + sizes[b].w) / 2 ||
+        Math.abs(p[a].y - p[b].y) + 1e-8 >= (sizes[a].h + sizes[b].h) / 2, 'upright footprints are separate');
+    }
+    const [bottom, top] = raised.plates;
+    assert.ok(top.points[2][1] < bottom.points[0][1], 'adjacent plates have clearance');
+  }
+  const spacing = ({ plates }) => plates[0].points[0][1] - plates[1].points[0][1];
+  assert.ok(Math.abs(spacing(normal) - spacing(far)) < 0.01);
+});
+
+test('projectPlanes: two one-node floors reserve room for their measured nodes', () => {
+  const p = { a: { x: 0, y: 0 }, r: { x: 0, y: 15000 } };
+  const membership = new Map([['a', 'req'], ['r', 'rule']]);
+  const spacing = (size: number) => {
+    const dims = { a: { w: size, h: size }, r: { w: size, h: size } };
+    const { positions } = projectPlanes(p, membership, LAYERS, {}, 1, null, dims);
+    return positions.a.y - positions.r.y;
+  };
+  assert.ok(spacing(40) >= 40 && spacing(40) < 160);
+  assert.equal(spacing(80), 2 * spacing(40));
+});
+
+test('projectPlanes: a wider floor does not stretch the same pair on a sparse floor', () => {
+  const pos = { a: { x: 0, y: 0 }, b: { x: 80, y: 60 },
+    c: { x: 0, y: 0 }, d: { x: 80, y: 60 }, e: { x: 600, y: 180 } };
+  const layers = new Map([['a', 'req'], ['b', 'req'], ['c', 'rule'], ['d', 'rule'], ['e', 'rule']]);
+  const { positions: p } = projectPlanes(pos, layers, LAYERS);
+  for (const axis of ['x', 'y']) {
+    assert.ok(Math.abs((p.b[axis] - p.a[axis]) - (p.d[axis] - p.c[axis])) < 1e-8);
+  }
 });

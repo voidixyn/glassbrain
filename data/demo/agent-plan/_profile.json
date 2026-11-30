@@ -1,47 +1,67 @@
 {
- "nodePalette": {
-  "requirement": "#2563eb",
-  "decision": "#10b981",
-  "component": "#6b7280",
-  "rejected": "#9ca3af",
-  "risk": "#e63b7a",
-  "question": "#f59e0b",
-  "task": "#8b5cf6"
- },
- "edgePalette": {
-  "because": "#2563eb",
-  "rejects": "#9ca3af",
-  "mitigates": "#10b981",
-  "depends-on": "#6b7280",
-  "blocks": "#e63b7a"
- },
- "placeholderFlags": [
-  "stub"
- ],
- "kindLabels": {
-  "requirement": "Requirement",
-  "decision": "Decision",
-  "component": "Component",
-  "rejected": "Rejected alternative",
-  "risk": "Risk",
-  "question": "Question for you",
-  "task": "Task",
-  "area": "Area",
-  "because": "because",
-  "rejects": "rejects",
-  "mitigates": "mitigates",
-  "depends-on": "depends on",
-  "blocks": "blocks"
- },
- "demo": {
-  "order": 4,
-  "description": {
-   "en": "An agent’s plan for real-time collaboration, before any code: drafted, then self-reviewed",
-   "zh": "写代码之前 agent 的实时协作方案：先起草，再自审"
+  "nodePalette": {
+    "plan": "#0f172a",
+    "stage": "#1d4ed8",
+    "topic": "#64748b",
+    "group": "#3f3f46",
+    "decision": "#d97706",
+    "branch": "#16a34a",
+    "step": "#0891b2",
+    "failure": "#dc2626",
+    "recovery": "#7c3aed",
+    "state": "#475569",
+    "invariant": "#0d9488",
+    "assumption": "#ca8a04",
+    "view": "#db2777",
+    "test": "#65a30d"
   },
-  "source": {
-   "en": "Real output of one prompt: [plan a feature before coding, then review the plan](data/demo/agent-plan/RUN.md#prompt).",
-   "zh": "一段 prompt 的真实结果：[写代码前先出方案，再自审](data/demo/agent-plan/RUN.md#prompt)。"
+  "edgePalette": {
+    "flow": "#2563eb",
+    "requires": "#8b5cf6",
+    "recovers": "#f43f5e",
+    "raises": "#f59e0b",
+    "resolves": "#10b981",
+    "converges": "#ec4899",
+    "observes": "#6366f1",
+    "verifies": "#84cc16",
+    "violates": "#b91c1c"
+  },
+  "kindLabels": {
+    "plan": "Plan",
+    "stage": "Stage",
+    "topic": "Topic",
+    "group": "Group",
+    "decision": "Decision",
+    "branch": "Chosen branch",
+    "step": "Step",
+    "failure": "Failure path",
+    "recovery": "Recovery",
+    "state": "Observable state",
+    "invariant": "Invariant",
+    "assumption": "Assumption",
+    "view": "User view",
+    "test": "Test",
+    "flow": "flows to",
+    "requires": "requires",
+    "recovers": "recovers from",
+    "raises": "raises",
+    "resolves": "resolves",
+    "converges": "converges with",
+    "observes": "observes",
+    "verifies": "verifies",
+    "violates": "violates"
+  },
+  "appearance": {
+    "defaultView": "flow"
+  },
+  "demo": {
+    "order": 4,
+    "description": {
+      "en": "Offline edits from local save through reconnect and recovery",
+      "zh": "追踪两次离线编辑，从本地保存到回执丢失和重连。"
+    },
+    "prompt": {
+      "en": "Using `npx glassbrain` to map each decision and failure path in depth, save a step-by-step plan for an offline notes editor that follows Alice and Bob’s conflicting edits from the first local save through a lost acknowledgement to what each sees after reconnecting."
+    }
   }
- }
 }

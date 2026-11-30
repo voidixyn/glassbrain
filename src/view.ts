@@ -1,35 +1,23 @@
-/* glassbrain · views: "subgraph / layer / perspective" are one and the same thing
- *
- * Everything converges on one predicate: **there is only one graph; the view only decides what is visible**. So switching views rebuilds no instance,
- * relays out no coordinates, does not flicker. Two filter axes stack in order:
- *
- *   1. layers   layers            hard boundary, later expansion never crosses it
- *   2. origins  sources (subgraph) "only this file / this data source"
- *   Finally one ancestor closure: the parent chain of visible nodes must be present, or they would fall outside the graph.
- *
- * **Whatever the view points at that is not in this data counts as not given** (see `planeView` / `originView`). Views often
- * outlive data: after switching data, the previous file names and layer names are still in the view. Without this fallback that would
- * filter the whole graph away: a blank screen.
- *
- * **Search does not filter.** A query only marks hits; visibility is unchanged: the picture dims the rest, hits rank first,
- * Enter flies there. Filtering would tighten and relayout the graph and the shape just recognized would be gone: search is navigation, not a view.
- *
- * With no filter at all (FULL_VIEW) everything is visible directly: the fast path.
- */
-import { indexModel, originsOfNode, type GraphModel } from './model';
+/* A scope projects the version first. Layers and kind visibility operate on the
+ * resulting layout; a search only ranks and highlights hits within it. */
+import { indexModel, type GraphModel } from './model';
+import { projectSubgraph } from './subgraph';
 import { VIRTUAL_ROOT, type CyElement } from './elements';
 
 export interface GraphView {
-  /** Visible layer ids; null/omitted = all. In a multi-layer graph (see `planeView`): exactly one layer when not stacked;
-   *  when stacked (`planes`) any number of layers, in declaration order; all selected is null. */
+  /** Follow this node and its descendants across passes. Takes precedence over origins. */
+  subtree?: string | null;
+  /** Visible layers in declaration order. Flow and stacked layouts support any nonempty subset; null shows all. */
   layers?: string[] | null;
   /** Only these sources; null/omitted = all. */
   origins?: string[] | null;
   /** Search query, matching label / id / string values in data; whitespace splits words, `/…/` is a regex (see `parseQuery`). Only marks hits, does not change visibility. */
   query?: string;
-  /** Stacked layers (2.5D): the selected layers stack above each other. `false` shows one layer at a time; **omitted means stacked**:
+  /** Stacked layers (2.5D): the selected layers stack above each other. `false` flattens the layout; **omitted means stacked**:
    *  with multi-layer data, the first thing to see is "how many layers, and how they connect". */
   planes?: boolean;
+  /** Ordered siblings share one axis, alternating at each level. */
+  flow?: boolean;
   /** Node / edge kinds hidden in the whole graph (toggled by clicking names in the legend). Only not drawn and not hittable, positions still occupied;
    *  the hovered hop, search hits, and the selected node with its hop still show. Edges on hidden nodes hide with them. */
   hiddenNodeKinds?: string[];
@@ -38,37 +26,31 @@ export interface GraphView {
 
 export const FULL_VIEW: GraphView = {};
 
-/**
- * **In a multi-layer graph, "which layers" and "how they are arranged" are two things.** Attached layers are placed by associated centroids (right above the
- * nodes they associate with), so flattened one layer covers another; there is no "several layers on one plane":
- *   · not stacked: exactly one layer, flat
- *   · stacked: any layers (at least one), stacked as 2.5D; layer order comes from the data (declaration order / z)
- * There is one set of coordinates, and the two arrangements are the same affine map run halfway (see `t` in planes.ts), so switching recomputes nothing
- * and can animate. The default is stacked with everything selected (`planes` omitted means true); turning stacking off keeps the frontmost selected layer,
- * or the first structure layer if none was ever selected.
- * Single-layer graphs have none of this and return as is.
- */
+/** Share layer selection between Flow and stacked views. A flat view also accepts an explicit single-layer search result. */
 export function planeView(v: GraphView, layers: { id: string; structural?: boolean }[]): GraphView {
   if (layers.length < 2) return v.planes || v.layers ? { ...v, planes: false, layers: null } : v;
-  const stacked = v.planes !== false;
+  const stacked = !v.flow && v.planes !== false;
   const picked = layers.map((l) => l.id).filter((id) => v.layers?.includes(id));
-  const want = stacked
+  // Not stacked means one picture, not one slice: the rings are a way of *separating* layers, so turning them off
+  // shows all of them together. The one exception is an explicit single-layer pick (search's "in another layer").
+  const want = stacked || v.flow
     ? (picked.length && picked.length < layers.length ? picked : null)
-    : [picked[0] ?? (layers.find((l) => l.structural !== false) ?? layers[0]).id];
-  const same = v.planes === stacked && (want === null ? v.layers == null
+    : (v.layers && picked.length === 1 ? picked : null);
+  // `null` is the canonical "all layers"; `undefined` is normalized to it once, then stays.
+  const same = v.planes === stacked && (want === null ? v.layers === null
     : !!v.layers && want.length === v.layers.length && want.every((id, i) => id === v.layers![i]));
   return same ? v : { ...v, planes: stacked, layers: want };
 }
 
 /** Whether the view filters anything (decides whether to take the "everything visible" fast path). */
 export function isFiltering(v: GraphView): boolean {
-  return !!((v.origins && v.origins.length) || (v.layers && v.layers.length));
+  return isNarrowing(v) || !!v.layers?.length;
 }
 
-/** Whether a "piece cut out" of the graph is being viewed (by source). Only such subviews tighten and relayout; viewing one layer does not count:
+/** Whether a "piece cut out" of the graph is being viewed (by source). Only such subviews have independent layouts; viewing one layer does not count:
  *  a layer is another way of looking at the same coordinates, and tightening would not match when switching back. */
 export function isNarrowing(v: GraphView): boolean {
-  return !!(v.origins && v.origins.length);
+  return !!(v.subtree || v.origins?.length);
 }
 
 /** Keep only sources that really exist in this data; none left means no filter (null). Unchanged returns as is (same reference,
@@ -94,7 +76,7 @@ const textOf = (data: unknown): string => {
   return '';
 };
 
-export function resolveView(model: GraphModel, elements: CyElement[], view: GraphView): ResolvedView {
+export function resolveView(model: GraphModel, elements: CyElement[], view: GraphView, defaultLayer = ''): ResolvedView {
   const present = new Set<string>();
   for (const el of elements) if (!el.data.source) present.add(el.data.id as string);
 
@@ -103,17 +85,12 @@ export function resolveView(model: GraphModel, elements: CyElement[], view: Grap
     return { visible: present, hits: hitsIn(present) };
   }
 
-  const idx = indexModel(model);
+  const scoped = projectSubgraph(model, view);
+  const idx = indexModel(scoped);
   const layers = view.layers?.length ? new Set(view.layers) : null;
-  const origins = view.origins?.length ? new Set(view.origins) : null;
-
-  // 1+2 hard filters. The virtual root always stays (it is rendering scaffolding, not data).
   const base = new Set<string>();
-  for (const n of model.nodes) {
-    if (!present.has(n.id)) continue;
-    if (layers && !layers.has(n.layer ?? '')) continue;
-    if (origins && !originsOfNode(n).some((o) => origins.has(o))) continue;
-    base.add(n.id);
+  for (const n of scoped.nodes) {
+    if (present.has(n.id) && (!layers || layers.has(n.layer ?? defaultLayer))) base.add(n.id);
   }
 
   // 3 ancestor closure. **It must close over the element-level parent chain** (including the synthesized virtual root), not just the model's
