@@ -1,28 +1,63 @@
 {
-  "nodePalette": {
-    "folder": "#94a3b8",
-    "journey": "#6366f1",
-    "step": "#22c55e",
-    "discrepancy": "#ef4444"
-  },
-  "edgePalette": {
-    "implements": "#2563eb",
-    "matches": "#0ea5e9",
-    "conflicts": "#dc2626",
-    "related": "#a855f7",
-    "source": "#64748b"
-  },
   "appearance": {
-    "defaultView": "layers"
+    "defaultView": "sector"
+  },
+  "nodePalette": {
+    "product": "#182943",
+    "source-docs": "#007e80",
+    "source-client": "#5844aa",
+    "area": "#536782",
+    "docs": "#128681",
+    "client": "#8062c6",
+    "both": "#3166b5",
+    "object": "#ca7616",
+    "prerequisite": "#bc4458",
+    "reference-group": "#586776"
+  },
+  "kindLabels": {
+    "product": "Product",
+    "source-docs": "Documentation inventory",
+    "source-client": "Client inventory",
+    "area": "Product area",
+    "docs": "Documentation",
+    "client": "Client",
+    "both": "Both sources",
+    "object": "Product object",
+    "prerequisite": "Prerequisite",
+    "reference-group": "References",
+    "acts-on": "Acts on",
+    "requires": "Requires"
+  },
+  "nodeSize": {
+    "product": 1.8,
+    "area": 1.2,
+    "source-docs": 1.8,
+    "source-client": 1.8
+  },
+  "detail": {
+    "list": [
+      {
+        "key": "observations",
+        "label": "Source observation IDs"
+      }
+    ]
   },
   "demo": {
     "order": 1,
     "description": {
-      "en": "4ga Boards (MIT, © RARgames): user journeys across documentation and UI",
-      "zh": "对照 4ga Boards 文档与客户端中的用户操作和差异。"
+      "en": "Compare product capabilities in the 4ga Boards docs and client",
+      "zh": "合并 4ga Boards 文档与客户端的能力图谱"
     },
     "prompt": {
-      "en": "Using `npx glassbrain`, map the user journeys in https://github.com/RARgames/4gaBoardsDocs/tree/56c04fa/docs and https://github.com/RARgames/4gaBoards/tree/01b7b16/client/src in separate passes, then connect the steps and flag discrepancies."
+      "en": "Using `npx glassbrain`,\nperform an organized functional tree analysis of 4ga Boards by product area. Save three passes. Show the independent docs and client inventories together. Merge matching actions and keep their sources. Then link actions to their prerequisites and the objects they affect."
+    },
+    "view": {
+      "labelSpacing": 22,
+      "semanticOpacity": 0.27
     }
+  },
+  "edgePalette": {
+    "acts-on": "#be7625",
+    "requires": "#c44168"
   }
 }

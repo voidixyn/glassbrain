@@ -35,8 +35,8 @@
  "demo": {
   "order": 9,
   "description": {
-   "en": "The library source at 0.1.4 and 0.2.0-alpha.14",
-   "zh": "这个库在 0.1.4 和 0.2.0-alpha.14 的源码"
+   "en": "The library source at 0.1.4 and 0.2.0",
+   "zh": "这个库在 0.1.4 和 0.2.0 的源码"
   },
   "command": "npx glassbrain view data/demo/glassbrain-src",
   "view": {

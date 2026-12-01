@@ -12,7 +12,7 @@
      "label": "animate.ts",
      "kind": "file",
      "path": "src/animate.ts",
-     "lines": 844,
+     "lines": 834,
      "unordered": true,
      "children": [
       {
@@ -27,266 +27,266 @@
        "label": "easeOutCubic",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 126
+       "line": 123
       },
       {
        "id": "src/animate.ts#easeInOutCubic",
        "label": "easeInOutCubic",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 127
+       "line": 124
       },
       {
        "id": "src/animate.ts#easeOutBack",
        "label": "easeOutBack",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 130
+       "line": 127
       },
       {
        "id": "src/animate.ts#easeDrift",
        "label": "easeDrift",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 142
+       "line": 139
       },
       {
        "id": "src/animate.ts#DEFAULT_ANIMATE",
        "label": "DEFAULT_ANIMATE",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 144
+       "line": 141
       },
       {
        "id": "src/animate.ts#resolveSpec",
        "label": "resolveSpec",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 148
+       "line": 145
       },
       {
        "id": "src/animate.ts#TrackName",
        "label": "TrackName",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 170
+       "line": 167
       },
       {
        "id": "src/animate.ts#TRACK_NAMES",
        "label": "TRACK_NAMES",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 172
+       "line": 169
       },
       {
        "id": "src/animate.ts#Track",
        "label": "Track",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 173
+       "line": 170
       },
       {
        "id": "src/animate.ts#Score",
        "label": "Score",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 179
+       "line": 176
       },
       {
        "id": "src/animate.ts#trackLin",
        "label": "trackLin",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 194
+       "line": 191
       },
       {
        "id": "src/animate.ts#trackAt",
        "label": "trackAt",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 205
+       "line": 202
       },
       {
        "id": "src/animate.ts#Envelope",
        "label": "Envelope",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 216
+       "line": 213
       },
       {
        "id": "src/animate.ts#SNAP_DIM",
        "label": "SNAP_DIM",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 221
+       "line": 218
       },
       {
        "id": "src/animate.ts#FadeName",
        "label": "FadeName",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 223
+       "line": 220
       },
       {
        "id": "src/animate.ts#FADE_NAMES",
        "label": "FADE_NAMES",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 224
+       "line": 221
       },
       {
        "id": "src/animate.ts#ENVELOPES",
        "label": "ENVELOPES",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 226
+       "line": 223
       },
       {
        "id": "src/animate.ts#EndState",
        "label": "EndState",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 238
+       "line": 235
       },
       {
        "id": "src/animate.ts#edgeFade",
        "label": "edgeFade",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 262
+       "line": 259
       },
       {
        "id": "src/animate.ts#FADE_BASE",
        "label": "FADE_BASE",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 279
+       "line": 276
       },
       {
        "id": "src/animate.ts#fadeAt",
        "label": "fadeAt",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 285
+       "line": 282
       },
       {
        "id": "src/animate.ts#makeScore",
        "label": "makeScore",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 306
+       "line": 303
       },
       {
        "id": "src/animate.ts#edgeTraffic",
        "label": "edgeTraffic",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 343
+       "line": 340
       },
       {
        "id": "src/animate.ts#Leg",
        "label": "Leg",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 355
+       "line": 352
       },
       {
        "id": "src/animate.ts#TransitionItem",
        "label": "TransitionItem",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 357
+       "line": 354
       },
       {
        "id": "src/animate.ts#SkinChange",
        "label": "SkinChange",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 366
+       "line": 363
       },
       {
        "id": "src/animate.ts#StyleMap",
        "label": "StyleMap",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 375
+       "line": 372
       },
       {
        "id": "src/animate.ts#StyleTween",
        "label": "StyleTween",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 378
+       "line": 375
       },
       {
        "id": "src/animate.ts#SKIN_SIZE_PROPS",
        "label": "SKIN_SIZE_PROPS",
        "kind": "value",
        "path": "src/animate.ts",
-       "line": 400
+       "line": 397
       },
       {
        "id": "src/animate.ts#diffSkinStyle",
        "label": "diffSkinStyle",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 424
+       "line": 421
       },
       {
        "id": "src/animate.ts#sampleSkinStyle",
        "label": "sampleSkinStyle",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 444
+       "line": 441
       },
       {
        "id": "src/animate.ts#Transition",
        "label": "Transition",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 455
+       "line": 452
       },
       {
        "id": "src/animate.ts#TransitionReport",
        "label": "TransitionReport",
        "kind": "type",
        "path": "src/animate.ts",
-       "line": 469
+       "line": 466
       },
       {
        "id": "src/animate.ts#anchorOf",
        "label": "anchorOf",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 506
+       "line": 503
       },
       {
        "id": "src/animate.ts#planTransition",
        "label": "planTransition",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 530
+       "line": 527
       },
       {
        "id": "src/animate.ts#planSkins",
        "label": "planSkins",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 779
+       "line": 773
       },
       {
        "id": "src/animate.ts#leavingOf",
        "label": "leavingOf",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 806
+       "line": 796
       },
       {
        "id": "src/animate.ts#sampleTransition",
        "label": "sampleTransition",
        "kind": "function",
        "path": "src/animate.ts",
-       "line": 823
+       "line": 813
       }
      ]
     },
@@ -826,7 +826,7 @@
        "label": "shape.ts",
        "kind": "file",
        "path": "src/diagnostics/shape.ts",
-       "lines": 318,
+       "lines": 320,
        "unordered": true,
        "children": [
         {
@@ -939,7 +939,7 @@
      "label": "diff.ts",
      "kind": "file",
      "path": "src/diff.ts",
-     "lines": 556,
+     "lines": 562,
      "unordered": true,
      "children": [
       {
@@ -1048,18 +1048,32 @@
        "line": 482
       },
       {
+       "id": "src/diff.ts#edgeChangeKind",
+       "label": "edgeChangeKind",
+       "kind": "function",
+       "path": "src/diff.ts",
+       "line": 534
+      },
+      {
+       "id": "src/diff.ts#changeCount",
+       "label": "changeCount",
+       "kind": "function",
+       "path": "src/diff.ts",
+       "line": 539
+      },
+      {
        "id": "src/diff.ts#hasChanges",
        "label": "hasChanges",
        "kind": "function",
        "path": "src/diff.ts",
-       "line": 538
+       "line": 544
       },
       {
        "id": "src/diff.ts#changedSubset",
        "label": "changedSubset",
        "kind": "function",
        "path": "src/diff.ts",
-       "line": 544
+       "line": 550
       }
      ]
     },
@@ -1155,7 +1169,7 @@
      "label": "elements.ts",
      "kind": "file",
      "path": "src/elements.ts",
-     "lines": 296,
+     "lines": 297,
      "unordered": true,
      "children": [
       {
@@ -1212,35 +1226,35 @@
        "label": "BuildOptions",
        "kind": "type",
        "path": "src/elements.ts",
-       "line": 63
+       "line": 64
       },
       {
        "id": "src/elements.ts#BuiltElements",
        "label": "BuiltElements",
        "kind": "type",
        "path": "src/elements.ts",
-       "line": 77
+       "line": 78
       },
       {
        "id": "src/elements.ts#buildElements",
        "label": "buildElements",
        "kind": "function",
        "path": "src/elements.ts",
-       "line": 93
+       "line": 94
       },
       {
        "id": "src/elements.ts#isNodeEl",
        "label": "isNodeEl",
        "kind": "value",
        "path": "src/elements.ts",
-       "line": 287
+       "line": 288
       },
       {
        "id": "src/elements.ts#countByKind",
        "label": "countByKind",
        "kind": "function",
        "path": "src/elements.ts",
-       "line": 289
+       "line": 290
       }
      ]
     },
@@ -1263,7 +1277,7 @@
      "label": "layers.ts",
      "kind": "file",
      "path": "src/layers.ts",
-     "lines": 108,
+     "lines": 88,
      "unordered": true,
      "children": [
       {
@@ -1271,42 +1285,42 @@
        "label": "DerivedLayers",
        "kind": "type",
        "path": "src/layers.ts",
-       "line": 20
+       "line": 5
       },
       {
        "id": "src/layers.ts#orderedChildren",
        "label": "orderedChildren",
        "kind": "function",
        "path": "src/layers.ts",
-       "line": 32
+       "line": 17
       },
       {
        "id": "src/layers.ts#childrenMap",
        "label": "childrenMap",
        "kind": "function",
        "path": "src/layers.ts",
-       "line": 48
+       "line": 33
       },
       {
        "id": "src/layers.ts#deriveLayers",
        "label": "deriveLayers",
        "kind": "function",
        "path": "src/layers.ts",
-       "line": 58
+       "line": 43
       },
       {
        "id": "src/layers.ts#layerIndexOf",
        "label": "layerIndexOf",
        "kind": "function",
        "path": "src/layers.ts",
-       "line": 98
+       "line": 75
       },
       {
        "id": "src/layers.ts#layerView",
        "label": "layerView",
        "kind": "function",
        "path": "src/layers.ts",
-       "line": 104
+       "line": 81
       }
      ]
     },
@@ -1484,7 +1498,7 @@
        "label": "flow.ts",
        "kind": "file",
        "path": "src/layout/flow.ts",
-       "lines": 285,
+       "lines": 287,
        "unordered": true,
        "children": [
         {
@@ -1492,70 +1506,70 @@
          "label": "Family",
          "kind": "type",
          "path": "src/layout/flow.ts",
-         "line": 5
+         "line": 7
         },
         {
          "id": "src/layout/flow.ts#FlowTree",
          "label": "FlowTree",
          "kind": "type",
          "path": "src/layout/flow.ts",
-         "line": 6
+         "line": 8
         },
         {
          "id": "src/layout/flow.ts#Bounds",
          "label": "Bounds",
          "kind": "type",
          "path": "src/layout/flow.ts",
-         "line": 7
+         "line": 9
         },
         {
          "id": "src/layout/flow.ts#flowTree",
          "label": "flowTree",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 9
+         "line": 11
         },
         {
          "id": "src/layout/flow.ts#include",
          "label": "include",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 28
+         "line": 30
         },
         {
          "id": "src/layout/flow.ts#glyph",
          "label": "glyph",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 33
+         "line": 35
         },
         {
          "id": "src/layout/flow.ts#flowFrames",
          "label": "flowFrames",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 60
+         "line": 62
         },
         {
          "id": "src/layout/flow.ts#includeFlowAt",
          "label": "includeFlowAt",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 107
+         "line": 109
         },
         {
          "id": "src/layout/flow.ts#layoutFlow",
          "label": "layoutFlow",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 121
+         "line": 123
         },
         {
          "id": "src/layout/flow.ts#flowElements",
          "label": "flowElements",
          "kind": "function",
          "path": "src/layout/flow.ts",
-         "line": 213
+         "line": 215
         }
        ]
       },
@@ -1640,7 +1654,7 @@
        "label": "planes.ts",
        "kind": "file",
        "path": "src/layout/planes.ts",
-       "lines": 193,
+       "lines": 200,
        "unordered": true,
        "children": [
         {
@@ -1690,7 +1704,7 @@
          "label": "projectPlanes",
          "kind": "function",
          "path": "src/layout/planes.ts",
-         "line": 189
+         "line": 196
         }
        ]
       },
@@ -2243,7 +2257,7 @@
      "label": "profile.ts",
      "kind": "file",
      "path": "src/profile.ts",
-     "lines": 282,
+     "lines": 276,
      "unordered": true,
      "children": [
       {
@@ -2272,105 +2286,105 @@
        "label": "GraphIssue",
        "kind": "type",
        "path": "src/profile.ts",
-       "line": 55
+       "line": 53
       },
       {
        "id": "src/profile.ts#GraphProfile",
        "label": "GraphProfile",
        "kind": "type",
        "path": "src/profile.ts",
-       "line": 67
+       "line": 65
       },
       {
        "id": "src/profile.ts#ProfileInput",
        "label": "ProfileInput",
        "kind": "type",
        "path": "src/profile.ts",
-       "line": 127
+       "line": 121
       },
       {
        "id": "src/profile.ts#parsePhysical",
        "label": "parsePhysical",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 130
+       "line": 124
       },
       {
        "id": "src/profile.ts#toPhysical",
        "label": "toPhysical",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 154
+       "line": 148
       },
       {
        "id": "src/profile.ts#toBundle",
        "label": "toBundle",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 159
+       "line": 153
       },
       {
        "id": "src/profile.ts#validateStructure",
        "label": "validateStructure",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 173
+       "line": 167
       },
       {
        "id": "src/profile.ts#kindTable",
        "label": "kindTable",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 200
+       "line": 194
       },
       {
        "id": "src/profile.ts#defineProfile",
        "label": "defineProfile",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 207
+       "line": 201
       },
       {
        "id": "src/profile.ts#defaultProfile",
        "label": "defaultProfile",
        "kind": "value",
        "path": "src/profile.ts",
-       "line": 235
+       "line": 229
       },
       {
        "id": "src/profile.ts#RawSource",
        "label": "RawSource",
        "kind": "type",
        "path": "src/profile.ts",
-       "line": 239
+       "line": 233
       },
       {
        "id": "src/profile.ts#parseSources",
        "label": "parseSources",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 245
+       "line": 239
       },
       {
        "id": "src/profile.ts#GraphChecks",
        "label": "GraphChecks",
        "kind": "type",
        "path": "src/profile.ts",
-       "line": 268
+       "line": 262
       },
       {
        "id": "src/profile.ts#validateModelBySource",
        "label": "validateModelBySource",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 273
+       "line": 267
       },
       {
        "id": "src/profile.ts#validateModel",
        "label": "validateModel",
        "kind": "function",
        "path": "src/profile.ts",
-       "line": 278
+       "line": 272
       }
      ]
     },
@@ -2496,7 +2510,7 @@
        "label": "DetailPanel.tsx",
        "kind": "file",
        "path": "src/react/DetailPanel.tsx",
-       "lines": 180,
+       "lines": 173,
        "unordered": true,
        "children": [
         {
@@ -2511,28 +2525,28 @@
          "label": "DetailPanelProps",
          "kind": "type",
          "path": "src/react/DetailPanel.tsx",
-         "line": 28
+         "line": 27
         },
         {
          "id": "src/react/DetailPanel.tsx#inspect",
          "label": "inspect",
          "kind": "function",
          "path": "src/react/DetailPanel.tsx",
-         "line": 43
+         "line": 42
         },
         {
          "id": "src/react/DetailPanel.tsx#ObjectDetails",
          "label": "ObjectDetails",
          "kind": "component",
          "path": "src/react/DetailPanel.tsx",
-         "line": 62
+         "line": 60
         },
         {
          "id": "src/react/DetailPanel.tsx#DetailPanel",
          "label": "DetailPanel",
          "kind": "component",
          "path": "src/react/DetailPanel.tsx",
-         "line": 175
+         "line": 168
         }
        ]
       },
@@ -2686,7 +2700,7 @@
        "label": "GraphCanvas.tsx",
        "kind": "file",
        "path": "src/react/GraphCanvas.tsx",
-       "lines": 3429,
+       "lines": 3411,
        "unordered": true,
        "children": [
         {
@@ -2694,21 +2708,21 @@
          "label": "LayoutInfo",
          "kind": "type",
          "path": "src/react/GraphCanvas.tsx",
-         "line": 229
+         "line": 237
         },
         {
          "id": "src/react/GraphCanvas.tsx#GraphCanvasProps",
          "label": "GraphCanvasProps",
          "kind": "type",
          "path": "src/react/GraphCanvas.tsx",
-         "line": 256
+         "line": 264
         },
         {
          "id": "src/react/GraphCanvas.tsx#GraphCanvas",
          "label": "GraphCanvas",
          "kind": "component",
          "path": "src/react/GraphCanvas.tsx",
-         "line": 745
+         "line": 736
         }
        ]
       },
@@ -2811,7 +2825,7 @@
        "label": "Legend.tsx",
        "kind": "file",
        "path": "src/react/Legend.tsx",
-       "lines": 452,
+       "lines": 451,
        "unordered": true,
        "children": [
         {
@@ -2833,14 +2847,14 @@
          "label": "LegendProps",
          "kind": "type",
          "path": "src/react/Legend.tsx",
-         "line": 220
+         "line": 219
         },
         {
          "id": "src/react/Legend.tsx#Legend",
          "label": "Legend",
          "kind": "component",
          "path": "src/react/Legend.tsx",
-         "line": 281
+         "line": 280
         }
        ]
       },
@@ -2873,15 +2887,22 @@
        "label": "ScrollArea.tsx",
        "kind": "file",
        "path": "src/react/ScrollArea.tsx",
-       "lines": 37,
+       "lines": 39,
        "unordered": true,
        "children": [
+        {
+         "id": "src/react/ScrollArea.tsx#updateScrollFades",
+         "label": "updateScrollFades",
+         "kind": "function",
+         "path": "src/react/ScrollArea.tsx",
+         "line": 4
+        },
         {
          "id": "src/react/ScrollArea.tsx#ScrollArea",
          "label": "ScrollArea",
          "kind": "component",
          "path": "src/react/ScrollArea.tsx",
-         "line": 6
+         "line": 15
         }
        ]
       },
@@ -2890,50 +2911,50 @@
        "label": "Toolbar.tsx",
        "kind": "file",
        "path": "src/react/Toolbar.tsx",
-       "lines": 425,
+       "lines": 378,
        "unordered": true,
        "children": [
-        {
-         "id": "src/react/Toolbar.tsx#ControlId",
-         "label": "ControlId",
-         "kind": "type",
-         "path": "src/react/Toolbar.tsx",
-         "line": 29
-        },
         {
          "id": "src/react/Toolbar.tsx#ALL_CONTROLS",
          "label": "ALL_CONTROLS",
          "kind": "value",
          "path": "src/react/Toolbar.tsx",
-         "line": 31
+         "line": 27
+        },
+        {
+         "id": "src/react/Toolbar.tsx#ControlId",
+         "label": "ControlId",
+         "kind": "type",
+         "path": "src/react/Toolbar.tsx",
+         "line": 28
         },
         {
          "id": "src/react/Toolbar.tsx#SearchResult",
          "label": "SearchResult",
          "kind": "type",
          "path": "src/react/Toolbar.tsx",
-         "line": 33
+         "line": 30
         },
         {
          "id": "src/react/Toolbar.tsx#ToolbarProps",
          "label": "ToolbarProps",
          "kind": "type",
          "path": "src/react/Toolbar.tsx",
-         "line": 260
+         "line": 216
         },
         {
          "id": "src/react/Toolbar.tsx#Toolbar",
          "label": "Toolbar",
          "kind": "component",
          "path": "src/react/Toolbar.tsx",
-         "line": 287
+         "line": 240
         },
         {
          "id": "src/react/Toolbar.tsx#ZoomDock",
          "label": "ZoomDock",
          "kind": "component",
          "path": "src/react/Toolbar.tsx",
-         "line": 404
+         "line": 360
         }
        ]
       },
@@ -3111,7 +3132,7 @@
        "label": "input.ts",
        "kind": "file",
        "path": "src/react/input.ts",
-       "lines": 187,
+       "lines": 259,
        "unordered": true,
        "children": [
         {
@@ -3126,7 +3147,7 @@
          "label": "installGraphInput",
          "kind": "function",
          "path": "src/react/input.ts",
-         "line": 19
+         "line": 77
         }
        ]
       },
@@ -3235,7 +3256,7 @@
        "label": "touch.ts",
        "kind": "file",
        "path": "src/react/touch.ts",
-       "lines": 126,
+       "lines": 167,
        "unordered": true,
        "children": [
         {
@@ -3243,21 +3264,35 @@
          "label": "Point",
          "kind": "type",
          "path": "src/react/touch.ts",
-         "line": 12
+         "line": 4
         },
         {
          "id": "src/react/touch.ts#TouchTarget",
          "label": "TouchTarget",
          "kind": "type",
          "path": "src/react/touch.ts",
-         "line": 13
+         "line": 5
+        },
+        {
+         "id": "src/react/touch.ts#HOLD_MS",
+         "label": "HOLD_MS",
+         "kind": "value",
+         "path": "src/react/touch.ts",
+         "line": 6
+        },
+        {
+         "id": "src/react/touch.ts#TouchCue",
+         "label": "TouchCue",
+         "kind": "type",
+         "path": "src/react/touch.ts",
+         "line": 7
         },
         {
          "id": "src/react/touch.ts#TouchActions",
          "label": "TouchActions",
          "kind": "type",
          "path": "src/react/touch.ts",
-         "line": 14
+         "line": 12
         },
         {
          "id": "src/react/touch.ts#tapPair",
@@ -3280,7 +3315,7 @@
        "label": "useSubgraph.ts",
        "kind": "file",
        "path": "src/react/useSubgraph.ts",
-       "lines": 63,
+       "lines": 65,
        "unordered": true,
        "children": [
         {
@@ -3316,7 +3351,7 @@
      "label": "strings.ts",
      "kind": "file",
      "path": "src/strings.ts",
-     "lines": 253,
+     "lines": 245,
      "unordered": true,
      "children": [
       {
@@ -3331,7 +3366,7 @@
        "label": "EN",
        "kind": "value",
        "path": "src/strings.ts",
-       "line": 136
+       "line": 132
       }
      ]
     },
@@ -3340,7 +3375,7 @@
      "label": "style.ts",
      "kind": "file",
      "path": "src/style.ts",
-     "lines": 996,
+     "lines": 995,
      "unordered": true,
      "children": [
       {
@@ -3460,77 +3495,84 @@
        "label": "themeColor",
        "kind": "function",
        "path": "src/style.ts",
-       "line": 287
+       "line": 286
       },
       {
        "id": "src/style.ts#untheme",
        "label": "untheme",
        "kind": "function",
        "path": "src/style.ts",
-       "line": 294
+       "line": 293
       },
       {
        "id": "src/style.ts#paletteStyle",
        "label": "paletteStyle",
        "kind": "function",
        "path": "src/style.ts",
-       "line": 308
+       "line": 303
       },
       {
        "id": "src/style.ts#graphStyle",
        "label": "graphStyle",
        "kind": "function",
        "path": "src/style.ts",
-       "line": 353
+       "line": 342
       },
       {
        "id": "src/style.ts#DIFF_INK",
        "label": "DIFF_INK",
        "kind": "value",
        "path": "src/style.ts",
-       "line": 399
+       "line": 388
       },
       {
        "id": "src/style.ts#PAST_KINDS",
        "label": "PAST_KINDS",
        "kind": "value",
        "path": "src/style.ts",
-       "line": 412
+       "line": 401
       },
       {
        "id": "src/style.ts#DIFF_COLORS",
        "label": "DIFF_COLORS",
        "kind": "value",
        "path": "src/style.ts",
-       "line": 415
+       "line": 404
       },
       {
        "id": "src/style.ts#diffStyle",
        "label": "diffStyle",
        "kind": "function",
        "path": "src/style.ts",
-       "line": 433
+       "line": 422
       },
       {
        "id": "src/style.ts#chromeStyle",
        "label": "chromeStyle",
        "kind": "function",
        "path": "src/style.ts",
-       "line": 442
+       "line": 431
       },
       {
        "id": "src/style.ts#HOVER_FADE_MS",
        "label": "HOVER_FADE_MS",
        "kind": "value",
        "path": "src/style.ts",
-       "line": 459
+       "line": 448
+      },
+      {
+       "id": "src/style.ts#SCROLL_AREA_CSS",
+       "label": "SCROLL_AREA_CSS",
+       "kind": "value",
+       "path": "src/style.ts",
+       "line": 450
       },
       {
        "id": "src/style.ts#GK_CSS",
        "label": "GK_CSS",
        "kind": "value",
        "path": "src/style.ts",
-       "line": 463
+       "line": 469
       }
      ]
     },
@@ -3539,7 +3581,7 @@
      "label": "subgraph.ts",
      "kind": "file",
      "path": "src/subgraph.ts",
-     "lines": 37,
+     "lines": 57,
      "unordered": true,
      "children": [
       {
@@ -3550,11 +3592,25 @@
        "line": 7
       },
       {
+       "id": "src/subgraph.ts#projectLayers",
+       "label": "projectLayers",
+       "kind": "function",
+       "path": "src/subgraph.ts",
+       "line": 25
+      },
+      {
+       "id": "src/subgraph.ts#withFloorMembership",
+       "label": "withFloorMembership",
+       "kind": "function",
+       "path": "src/subgraph.ts",
+       "line": 47
+      },
+      {
        "id": "src/subgraph.ts#subgraphFloors",
        "label": "subgraphFloors",
        "kind": "function",
        "path": "src/subgraph.ts",
-       "line": 32
+       "line": 53
       }
      ]
     },
@@ -3563,7 +3619,7 @@
      "label": "tree.ts",
      "kind": "file",
      "path": "src/tree.ts",
-     "lines": 177,
+     "lines": 179,
      "unordered": true,
      "children": [
       {
@@ -3585,42 +3641,42 @@
        "label": "treeNodes",
        "kind": "function",
        "path": "src/tree.ts",
-       "line": 39
+       "line": 47
       },
       {
        "id": "src/tree.ts#composeTrees",
        "label": "composeTrees",
        "kind": "function",
        "path": "src/tree.ts",
-       "line": 50
+       "line": 53
       },
       {
        "id": "src/tree.ts#multipleRoots",
        "label": "multipleRoots",
        "kind": "function",
        "path": "src/tree.ts",
-       "line": 127
+       "line": 129
       },
       {
        "id": "src/tree.ts#rootError",
        "label": "rootError",
        "kind": "function",
        "path": "src/tree.ts",
-       "line": 132
+       "line": 134
       },
       {
        "id": "src/tree.ts#physicalEdges",
        "label": "physicalEdges",
        "kind": "value",
        "path": "src/tree.ts",
-       "line": 136
+       "line": 138
       },
       {
        "id": "src/tree.ts#serializeTree",
        "label": "serializeTree",
        "kind": "function",
        "path": "src/tree.ts",
-       "line": 142
+       "line": 144
       }
      ]
     },
@@ -3629,7 +3685,7 @@
      "label": "view.ts",
      "kind": "file",
      "path": "src/view.ts",
-     "lines": 207,
+     "lines": 196,
      "unordered": true,
      "children": [
       {
@@ -3644,70 +3700,70 @@
        "label": "FULL_VIEW",
        "kind": "value",
        "path": "src/view.ts",
-       "line": 28
+       "line": 27
       },
       {
        "id": "src/view.ts#planeView",
        "label": "planeView",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 40
+       "line": 30
       },
       {
        "id": "src/view.ts#isFiltering",
        "label": "isFiltering",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 57
+       "line": 46
       },
       {
        "id": "src/view.ts#isNarrowing",
        "label": "isNarrowing",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 63
+       "line": 52
       },
       {
        "id": "src/view.ts#originView",
        "label": "originView",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 69
+       "line": 58
       },
       {
        "id": "src/view.ts#ResolvedView",
        "label": "ResolvedView",
        "kind": "type",
        "path": "src/view.ts",
-       "line": 77
+       "line": 66
       },
       {
        "id": "src/view.ts#resolveView",
        "label": "resolveView",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 90
+       "line": 79
       },
       {
        "id": "src/view.ts#parseQuery",
        "label": "parseQuery",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 135
+       "line": 124
       },
       {
        "id": "src/view.ts#queryMarker",
        "label": "queryMarker",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 146
+       "line": 135
       },
       {
        "id": "src/view.ts#searchNodes",
        "label": "searchNodes",
        "kind": "function",
        "path": "src/view.ts",
-       "line": 165
+       "line": 154
       }
      ]
     }
@@ -3763,11 +3819,6 @@
   {
    "source": "src/animate.ts",
    "target": "src/model.ts#GraphModel",
-   "kind": "uses-type"
-  },
-  {
-   "source": "src/animate.ts",
-   "target": "src/model.ts#GraphNode",
    "kind": "uses-type"
   },
   {
@@ -4378,6 +4429,11 @@
   {
    "source": "src/elements.ts",
    "target": "src/diff.ts#DIFF_FLAG",
+   "kind": "uses"
+  },
+  {
+   "source": "src/elements.ts",
+   "target": "src/diff.ts#KEPT_FLAG",
    "kind": "uses"
   },
   {
@@ -6132,6 +6188,16 @@
   },
   {
    "source": "src/react/GraphCanvas.tsx",
+   "target": "src/subgraph.ts",
+   "kind": "imports"
+  },
+  {
+   "source": "src/react/GraphCanvas.tsx",
+   "target": "src/subgraph.ts#projectLayers",
+   "kind": "uses"
+  },
+  {
+   "source": "src/react/GraphCanvas.tsx",
    "target": "src/react/useSubgraph.ts",
    "kind": "imports"
   },
@@ -6144,11 +6210,6 @@
    "source": "src/react/GraphCanvas.tsx",
    "target": "src/react/Toolbar.tsx",
    "kind": "imports"
-  },
-  {
-   "source": "src/react/GraphCanvas.tsx",
-   "target": "src/react/Toolbar.tsx#ALL_CONTROLS",
-   "kind": "uses"
   },
   {
    "source": "src/react/GraphCanvas.tsx",
@@ -6877,6 +6938,11 @@
   },
   {
    "source": "src/react/input.ts",
+   "target": "src/react/touch.ts#HOLD_MS",
+   "kind": "uses"
+  },
+  {
+   "source": "src/react/input.ts",
    "target": "src/react/touch.ts#tapPair",
    "kind": "uses"
   },
@@ -6888,6 +6954,11 @@
   {
    "source": "src/react/input.ts",
    "target": "src/react/touch.ts#Point",
+   "kind": "uses-type"
+  },
+  {
+   "source": "src/react/input.ts",
+   "target": "src/react/touch.ts#TouchCue",
    "kind": "uses-type"
   },
   {
@@ -6942,13 +7013,13 @@
   },
   {
    "source": "src/react/useSubgraph.ts",
-   "target": "src/layers.ts",
-   "kind": "imports"
+   "target": "src/model.ts#originsOf",
+   "kind": "uses"
   },
   {
    "source": "src/react/useSubgraph.ts",
-   "target": "src/layers.ts#deriveLayers",
-   "kind": "uses"
+   "target": "src/layers.ts",
+   "kind": "imports"
   },
   {
    "source": "src/react/useSubgraph.ts",
@@ -6988,6 +7059,11 @@
   {
    "source": "src/react/useSubgraph.ts",
    "target": "src/subgraph.ts#subgraphFloors",
+   "kind": "uses"
+  },
+  {
+   "source": "src/react/useSubgraph.ts",
+   "target": "src/subgraph.ts#withFloorMembership",
    "kind": "uses"
   },
   {

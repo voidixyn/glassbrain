@@ -1,11 +1,11 @@
 # flask
 
-> Using `npx glassbrain`, map the public API in https://github.com/pallets/flask/tree/d086db8/src/flask module by module, then trace a request through its calls and imports.
+> Using `npx glassbrain`
+>
+> Map the full public API under [Flask’s src/flask](https://github.com/pallets/flask/tree/d086db8/src/flask) by module. Explain each entry point’s role, then trace the functions that handle an HTTP request from application entry to response.
 
-OpenCode ran this single user message with `deepseek/deepseek-flash` and a local glassbrain `0.2.0-alpha.18`.
-
-The working directory contained the public [Flask source at d086db8](https://github.com/pallets/flask/tree/d086db8/src/flask), licensed under BSD-3-Clause.
+OpenCode ran the task with DeepSeek Flash and glassbrain 0.2.0. Both workspaces contained the [Flask source at d086db8](https://github.com/pallets/flask/tree/d086db8/src/flask), licensed under BSD-3-Clause.
 
 Saved snapshots: `1-map`.
 
-[Recorded prompt and final reply](../../reading-demo/flask/graph-run.json)
+[Recorded prompts and replies](../../reading-demo/flask/graph-run.json)

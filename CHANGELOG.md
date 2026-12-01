@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- CLI help asks authors to handwrite graph JSON and explicitly rules out generator scripts. The example shows how to split a large graph into one file per branch.
+- The example gallery and Markdown comparison include refreshed reading examples, including a three-pass 4ga Boards comparison and a guide to *The Brothers Karamazov*.
+
 ## 0.2.0
 
 ### What's new

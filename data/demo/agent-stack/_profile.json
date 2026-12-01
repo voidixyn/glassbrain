@@ -1,48 +1,63 @@
 {
   "nodePalette": {
-    "root": "#0f172a",
-    "layer": "#1d4ed8",
-    "component": "#0ea5e9",
-    "model": "#7c3aed",
-    "tool": "#059669",
-    "protocol": "#ea580c",
-    "primitive": "#16a34a",
-    "transport": "#64748b",
-    "object": "#db2777",
-    "correction": "#dc2626"
+    "area": "#6366f1",
+    "component": "#22c55e"
   },
   "edgePalette": {
-    "uses": "#2563eb",
-    "invokes": "#059669",
-    "proposes": "#9333ea",
-    "conforms": "#64748b",
-    "discovers": "#d97706",
-    "complements": "#b91c1c",
-    "corrects": "#dc2626"
+    "calls": "#2563eb",
+    "uses": "#64748b",
+    "returns": "#0891b2",
+    "gates": "#dc2626",
+    "exposes": "#16a34a",
+    "delegates": "#d97706",
+    "trace": "#e11d48"
+  },
+  "nodeSize": {
+    "area": 1.25
   },
   "kindLabels": {
-    "root": "Stack",
-    "layer": "Layer",
-    "component": "Component",
-    "model": "Model",
-    "tool": "Tool",
-    "protocol": "Protocol",
-    "primitive": "Primitive",
-    "transport": "Transport / binding",
-    "object": "Data object",
-    "correction": "Spec check / correction"
+    "area": "Area",
+    "component": "Component"
+  },
+  "edgeLabels": {
+    "calls": "calls",
+    "uses": "uses",
+    "returns": "returns",
+    "gates": "gates",
+    "exposes": "exposes",
+    "delegates": "delegates",
+    "trace": "trace step"
   },
   "appearance": {
-    "defaultView": "layers"
+    "defaultView": "sector"
   },
+  "detail": {
+    "line": [
+      {
+        "key": "spec",
+        "label": "Specification"
+      },
+      {
+        "key": "correction",
+        "label": "Specification Correction"
+      }
+    ],
+    "list": [
+      {
+        "key": "trace",
+        "label": "Traced Task"
+      }
+    ]
+  },
+  "rootLabel": "AI Agent Stack",
   "demo": {
-    "order": 2,
+    "order": 4,
     "description": {
-      "en": "Agent protocols and tools checked against official sources",
-      "zh": "对照官方规范查看模型、工具、MCP 和 A2A 的关系。"
+      "en": "Agent roles, protocol boundaries, and a worked example",
+      "zh": "从模型、宿主和工具读到 MCP 与 A2A 的协作实例"
     },
     "prompt": {
-      "en": "Using `npx glassbrain`, map the agent stack in two passes, then check how models, tools, MCP and A2A fit together against the official specs and flag corrections."
+      "en": "Using `npx glassbrain`\nBuild a field guide to the AI agent stack in two passes. First map five areas: models and context, host runtime, tools and services, MCP, and A2A. Within each, explain the main components, their responsibilities, and what they exchange with one another. Then check the map against the official [MCP](https://modelcontextprotocol.io/specification/2025-11-25/architecture) and [A2A](https://a2a-protocol.org/v1.0.0/specification/) specifications, correct it, and trace one task that uses both a tool and another agent."
     }
   }
 }

@@ -500,6 +500,15 @@ test('tree: a deep graph is cut at the line limit and says how much is left', ()
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('help: authors handwrite JSON and split large graphs by branch', () => {
+  const help = run('--help').stdout;
+  assert.ok(help.includes('[ DATA ]\n  Handwrite your graph in JSON. Do not use a script to generate it.'));
+  const structure = help.split('[ STRUCTURE ]\n')[1].split('\n[ APPEARANCE ]')[0];
+  assert.ok(structure.includes('Each nonempty pass must form one tree after all files are combined.'));
+  assert.ok(structure.includes('Within a pass, fragments with the same id fill missing fields.'));
+  assert.ok(structure.includes('To expand a, start in a.json. Write its subtree in `nodes` and leave {"id":"a"} in the parent\'s `children`.'));
+});
+
 test('help: the example is valid JSON once the notes are stripped, and its edge has both ends', () => {
   const help = execFileSync('node', [CLI, '--help'], { encoding: 'utf8' });
   const tail = 'kind": "uses" } ] }';
@@ -693,11 +702,11 @@ test('mixed leaf roles are advisory and keep their original reading order', () =
   fs.rmSync(dir,{recursive:true,force:true});
 });
 
-test('alpha6 help retains the old template and example line count with exactly two fewer lines',()=>{
+test('help retains the compact template and example line count',()=>{
   const old=fs.readFileSync(path.join(FX,'help-alpha5.txt'),'utf8').trimEnd();
   assert.doesNotMatch(run('--help').stdout,/unordered/);
   const current=run('--help').stdout.trimEnd();
-  assert.equal(current.split('\n').length,old.split('\n').length-2);
+  assert.equal(current.split('\n').length,old.split('\n').length-1);
   assert.deepEqual(current.match(/^\[ .* \]$/gm),old.match(/^\[ .* \]$/gm));
   const example=(s:string)=>s.slice(s.indexOf('    { "nodes"'),s.indexOf('\n\n  GUIDELINES')).split('\n').length;
   assert.equal(example(current),example(old));

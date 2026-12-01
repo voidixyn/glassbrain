@@ -2,7 +2,7 @@
 export const helpText = (graphSchema: string, profileSchema: string, guides: string) => `glassbrain: open, diff and lint a knowledge graph, written as plain JSON.
 
 [ DATA ]
-  JSON with two arrays, \`nodes\` and \`edges\`. Each nonempty pass must form one tree after all files are combined. Nest every other node in its parent's \`children\`.
+  Handwrite your graph in JSON. Do not use a script to generate it.
     { "nodes": [
       { "id": "start", "label": "Start", "kind": "folder", "children": [      // the root
         { "id": "login", "label": "Login", "kind": "file",                     // first child
@@ -22,18 +22,19 @@ export const helpText = (graphSchema: string, profileSchema: string, guides: str
   Full schema: ${graphSchema}
 
 [ STRUCTURE ]
-  * For most cases, one graph is enough. Just write one, unless the task calls for more. *
+  Start with one graph. Its JSON files can share a folder.
 
-  But you can keep multiple ones. Use them for staged workflows, diffs, or version control.
-  One folder per pass; folder names set the order. For example:
+  To expand a, start in a.json. Write its subtree in \`nodes\` and leave {"id":"a"} in the parent's \`children\`.
+  For revisions, use one folder per pass in reading order by folder name. Each pass holds a complete graph.
 
     kg/
     ├── _profile.json             colors, shared by every pass (see [ APPEARANCE ])
-    ├── 1-skeleton/graph.json     a graph (see [ DATA ])
-    ├── 2-filled/graph.json       each pass is the whole graph: copy the last, edit the copy
-    └── 3-linked/graph.json       then lint, and diff against the pass before
+    ├── 1-draft/outline.json      root lists its children in order: [{"id":"a"},{"id":"b"}]
+    ├── 1-draft/a.json            expands a: {"nodes":[{"id":"a","children":[{"id":"c"}]}]}
+    └── 2-revised/graph.json      optional next pass: copy the previous graph, then edit
 
-  Inside a pass, same ids fill absent fields; conflicting values or child-id sequences error. Split by area when needed.
+  Within a pass, fragments with the same id fill missing fields. Conflicting values or child-id sequences are errors.
+  Each nonempty pass must form one tree after all files are combined.
 
 [ APPEARANCE ]
   kg/_profile.json, shared by every pass, also when opening a pass file directly.

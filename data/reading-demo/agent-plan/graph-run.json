@@ -1,7 +1,15 @@
 {
   "model": "deepseek/deepseek-flash",
-  "session": "ses_dd3bd287fffeUXjwDip7lUce1s",
-  "prompt": "\"Using `npx glassbrain` to map each decision and failure path in depth, save a step-by-step plan for an offline notes editor that follows Alice and Bob’s conflicting edits from the first local save through a lost acknowledgement to what each sees after reconnecting.\"",
-  "reply": "Saved the plan to `kg/plan/graph.json` (140 nodes, 44 edges) and rendered `plan.html`.\n\n`npx glassbrain lint kg` reports **0 errors, 0 warnings**. The five ordered stages cover local durability, Alice/Bob’s offline saves, lost-ack retry and dedupe, reconnect and merge/conflict resolution, and each writer’s post-reconnect view with failure-injection tests.",
-  "file": "plan.html"
+  "session": "ses_dd03c8f0affeOiuVKeRBj1nyot",
+  "turns": [
+    {
+      "prompt": "Using `npx glassbrain`\nI’m designing a shared notes editor. Alice and Bob edit the same note offline, then reconnect one after the other. Write the full sync plan. At each step, show what each device and the server store, how conflicting edits merge, and what each person sees.",
+      "reply": "Saved the full plan to `kg/1-plan/graph.json` with `kg/_profile.json`. `npx glassbrain lint kg` reports **0 errors, 0 warnings, 0 info**.\n\nThe graph walks Steps 0–6: baseline → both offline → Alice reconnects first → Bob reconnects second → convergence → verification. Each step records the server, Alice, and Bob stores plus what each person sees. Concurrent inserts merge deterministically, the title is resolved by LWW (**Bob wins**), and both users converge on:\n\n```text\nWeekend Trip (Bob)\nPacking:\n- passport + visa (expires 2027)\n- charger\n- adapter\n- sunscreen\n```\n\nView with `npx glassbrain kg`."
+    },
+    {
+      "prompt": "Add one condition. The server saved Alice’s edit, but its acknowledgement was lost, so her device retries. Keep the original plan and revise it to show how duplicate writes are prevented and what Alice sees.",
+      "reply": "Revised plan saved to `kg/2-revised/graph.json`; the original `kg/1-plan/graph.json` is untouched. `npx glassbrain lint kg` checks both versions: **0 errors, 0 warnings, 0 info**.\n\nThe revision adds **Step 3** (server saves Alice’s push, ack lost) and **Step 3b** (Alice retries the same `a1–a3` IDs). The server deduplicates by `(actor, counter)`, so no second append, merge, version bump, or broadcast occurs. Alice sees a **pending** badge after the lost ack, then the unchanged document with exactly one `+ visa` and one `- adapter` and a **synced** badge after the retry. Bob’s later merge and the final note are unchanged."
+    }
+  ],
+  "file": "agent-plan.html"
 }

@@ -1,35 +1,62 @@
 {
   "nodePalette": {
-    "package": "#0f172a",
-    "folder": "#94a3b8",
-    "module": "#6366f1",
-    "class": "#f59e0b",
+    "module": "#4f46e5",
+    "group": "#94a3b8",
+    "class": "#0ea5e9",
     "function": "#10b981",
-    "type": "#8b5cf6",
+    "attribute": "#f59e0b",
     "signal": "#ef4444",
-    "proxy": "#14b8a6",
-    "constant": "#a855f7",
-    "step": "#0ea5e9"
+    "type": "#8b5cf6",
+    "pipeline": "#ec4899"
   },
   "edgePalette": {
-    "imports": "#64748b",
     "calls": "#2563eb",
-    "emits": "#dc2626",
-    "then": "#0ea5e9",
-    "uses": "#7c3aed",
-    "defined-in": "#a3a3a3"
+    "uses": "#64748b",
+    "emits": "#ef4444",
+    "reads": "#0d9488",
+    "writes": "#b45309",
+    "creates": "#7c3aed",
+    "registers": "#db2777",
+    "inherits": "#475569",
+    "then": "#f59e0b",
+    "returns": "#059669"
+  },
+  "kindLabels": {
+    "module": "Module",
+    "group": "Group",
+    "class": "Class",
+    "function": "Function",
+    "attribute": "Attribute / alias",
+    "signal": "Signal",
+    "type": "Typing alias",
+    "pipeline": "Request step",
+    "calls": "calls",
+    "uses": "uses",
+    "emits": "emits",
+    "reads": "reads",
+    "writes": "writes",
+    "creates": "creates",
+    "registers": "registers",
+    "inherits": "inherits",
+    "then": "then",
+    "returns": "returns"
   },
   "appearance": {
     "defaultView": "layers"
   },
+  "rootLabel": "Flask public API",
   "demo": {
-    "order": 3,
+    "order": 2,
     "description": {
-      "en": "Flask public API and request handling at d086db8",
-      "zh": "按模块查看 Flask 的公共 API，追踪一次请求。"
+      "en": "Flask’s public API by module and the path of a request",
+      "zh": "按模块读 Flask 的公共 API，追踪一次请求"
     },
     "prompt": {
-      "en": "Using `npx glassbrain`, map the public API in https://github.com/pallets/flask/tree/d086db8/src/flask module by module, then trace a request through its calls and imports."
+      "en": "Using `npx glassbrain`\nMap the full public API under [Flask’s src/flask](https://github.com/pallets/flask/tree/d086db8/src/flask) by module. Explain each entry point’s role, then trace the functions that handle an HTTP request from application entry to response."
+    },
+    "view": {
+      "labelSpacing": 12,
+      "semanticOpacity": 0.32
     }
   }
 }

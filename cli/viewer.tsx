@@ -26,6 +26,7 @@ import { fixText } from '../src/prompts/fix';
 export interface Payload {
   lint?: { firstFixPass?: string; input: string; findings: Finding[]; paletteTarget?: PaletteTarget };
   title: string;
+  display?: { labelSpacing?: number; semanticOpacity?: number };
   profile: Record<string, unknown> | null;
   versions: { name: string; fixBase?: string; profile?: Record<string, unknown> | null; input?: string; sources: { origin: string; text: string }[] }[];
   layouts: Record<string, Record<string, { x: number; y: number }>> | null;
@@ -198,6 +199,8 @@ function App() {
           profile={profile}
           theme={theme}
           compareWith={compareWith}
+          labelSpacing={data.display?.labelSpacing}
+          semanticOpacity={data.display?.semanticOpacity}
           sourceFiles={sourceFiles}
           layout={data.layouts?.[name] ?? null}
           layoutMode="fresh"

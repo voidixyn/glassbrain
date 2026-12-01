@@ -2,7 +2,7 @@
 
 **Know what your agent knows.**
 
-Ask your agent to map a codebase, reconcile two sources, or walk through a plan. Add `using npx glassbrain` to the prompt. Open the HTML file to explore what it found and compare what changed between passes.
+Ask your agent to map a codebase, reconcile two sources, read a novel, or revise a plan. Add `using npx glassbrain` to the prompt. Open the HTML file to explore what it found and compare what changed between passes.
 
 ![An agent prompt ending with “flag where the docs and UI disagree, using npx glassbrain”](docs/media/composer.jpg)
 
@@ -12,9 +12,9 @@ Ask your agent to map a codebase, reconcile two sources, or walk through a plan.
 
 [**Explore the examples →**](https://voidixyn.github.io/glassbrain/) Choose an example for a prompt to try or an import command to run. Pick a version to explore that pass.
 
-For **4ga Boards**, the first two passes map user journeys from the docs and the client source. The third links them and flags discrepancies. For example, the board guide lists CSV export, while the import/export guide and the client use `.tgz`.
+For **4ga Boards**, open **inventories** to see the documentation and client readings together. Switch to **merged** to explore actions by product area. Open an action to check its source evidence.
 
-![Three passes over 4ga Boards, from docs and UI inventories to linked journeys and discrepancies](docs/media/grow.webp)
+![Two source inventories become one product map of 4ga Boards](docs/media/grow.webp)
 
 An agent writes two arrays. Nested `children` give the graph its hierarchy and reading order. Edges connect nodes across branches.
 
@@ -44,9 +44,9 @@ Step from one pass to the next to watch new nodes grow from their parents. Open 
 
 ### Follow a sequence or explore a layer
 
-In **Flow** (left), follow a Boards journey from a documented action to its UI counterpart. In **Layers** (right), explore Flask’s public API by module and trace the calls that handle a request.
+In **Flow** (left), follow two collaborators editing a shared note offline and reconnecting. In **Layers** (right), explore Flask’s public API by module and trace the calls that handle a request.
 
-![Full Demo 1 screenshots of Boards in Flow (259 nodes, 67 edges) and Flask in Layers (245 nodes, 121 edges).](docs/media/flow-and-layers.webp)
+![Full Demo 1 screenshots of offline notes in Flow and Flask in Layers.](docs/media/flow-and-layers.webp)
 
 ## 3. Every brain, on demand
 
@@ -55,12 +55,13 @@ In **Flow** (left), follow a Boards journey from a documented action to its UI c
 | When you want to… | Open the example |
 |---|---|
 | Follow a request through a codebase, or see how its structure changed between revisions | [Flask functions and calls](https://voidixyn.github.io/glassbrain/?snapshot=flask/1-map) · [glassbrain’s own source](https://voidixyn.github.io/glassbrain/?snapshot=glassbrain-src/2-later) |
-| Check where product documentation and implementation disagree | [Boards user stories and prerequisites](https://voidixyn.github.io/glassbrain/?snapshot=boards/3-linked) |
-| Revisit research and trace a claim to its sources | [Agent protocols and products](https://voidixyn.github.io/glassbrain/?snapshot=agent-stack/2-filled) · [Papers and citations](https://voidixyn.github.io/glassbrain/?snapshot=citations/2-2026) |
-| Review an implementation plan or trace what happens when an agent’s tool call fails | [Offline edits and a lost acknowledgement](https://voidixyn.github.io/glassbrain/?snapshot=agent-plan/1-plan) · [Calendar agent execution paths](https://voidixyn.github.io/glassbrain/?snapshot=how-agents-work/1-map) |
+| Check where product documentation and implementation disagree | [Boards capability maps and discrepancies](https://voidixyn.github.io/glassbrain/?snapshot=boards/2-merged) |
+| Read a novel by book, character, and theme | [The Brothers Karamazov](https://voidixyn.github.io/glassbrain/compare.html?snapshot=karamazov/1-guide) |
+| Learn a field by connecting roles, protocols, and an example | [Agent stack and specifications](https://voidixyn.github.io/glassbrain/?snapshot=agent-stack/2-filled) |
+| Review a design after a new requirement | [Compare the offline sync plans](https://voidixyn.github.io/glassbrain/compare.html?snapshot=agent-plan/2-revised) |
 | Explore a graph or linked notes you already have | [Graphify’s Flask export](https://voidixyn.github.io/glassbrain/?snapshot=graphify-flask/graphify-out) · [MCP wiki](https://voidixyn.github.io/glassbrain/?snapshot=mcp-wiki/notes) |
 
-The six native examples used OpenCode and DeepSeek. The two imports keep their original sources. The source example compares glassbrain 0.1.4 with 0.2.0-alpha.14 using snapshots generated from code. [Example sources and run records](data/demo/README.md#the-datasets)
+The five native examples used OpenCode and DeepSeek. The two imports keep their original sources. The source example compares glassbrain 0.1.4 with 0.2.0 using snapshots generated from code. [Example sources and run records](data/demo/README.md#the-datasets)
 
 ### Not good at
 

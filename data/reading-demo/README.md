@@ -1,13 +1,15 @@
 # Reading demo recordings
 
-Each graph was authored from one user message in a fresh OpenCode session with DeepSeek Flash. Each of the three reading examples pairs it with a second session that wrote Markdown. The task after the format prefix is identical. Both bubbles show the actual submitted task and the recorded final answer. The graph runs used a locally installed glassbrain `0.2.0-alpha.18`.
+Four examples pair an independently authored Markdown document with a graph made using glassbrain 0.2.0. Both sessions received the same English task and inputs. Each run record lists the model, session, prompts and replies. The offline notes case includes the original and revised Markdown documents alongside the two graph snapshots.
 
-- **agent-plan** · [Graph](<agent-plan/graph-run.json>) · [Markdown](<agent-plan/markdown-run.json>)
-- **flask** · [Graph](<flask/graph-run.json>) · [Markdown](<flask/markdown-run.json>)
-- **how-agents-work** · [Graph](<how-agents-work/graph-run.json>) · [Markdown](<how-agents-work/markdown-run.json>)
-- **boards** · [Graph](<boards/graph-run.json>)
-- **citations** · [Graph](<citations/graph-run.json>)
-- **agent-stack** · [Graph](<agent-stack/graph-run.json>)
+| Case | Graph run | Markdown run |
+|---|---|---|
+| flask | [Graph](flask/graph-run.json) | [Markdown](flask/markdown-run.json) |
+| karamazov | [Graph](karamazov/graph-run.json) | [Markdown](karamazov/markdown-run.json) |
+| agent-stack | [Graph](agent-stack/graph-run.json) | [Markdown](agent-stack/markdown-run.json) |
+| agent-plan | [Graph](agent-plan/graph-run.json) | [Markdown](agent-plan/markdown-run.json) |
+
+[Boards graph run](boards/graph-run.json) records the reconciliation prompt and the independent documentation and client readings used in the full demo.
 
 ## Readable information
 

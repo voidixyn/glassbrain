@@ -1,9 +1,13 @@
 # agent-plan
 
-> Using `npx glassbrain` to map each decision and failure path in depth, save a step-by-step plan for an offline notes editor that follows Alice and Bob’s conflicting edits from the first local save through a lost acknowledgement to what each sees after reconnecting.
+> Using `npx glassbrain`
+>
+> I’m designing a shared notes editor. Alice and Bob edit the same note offline, then reconnect one after the other. Write the full sync plan. At each step, show what each device and the server store, how conflicting edits merge, and what each person sees.
 
-OpenCode ran this single user message with `deepseek/deepseek-flash` and a local glassbrain `0.2.0-alpha.18`.
+> Add one condition. The server saved Alice’s edit, but its acknowledgement was lost, so her device retries. Keep the original plan and revise it to show how duplicate writes are prevented and what Alice sees.
 
-Saved snapshots: `1-plan`.
+OpenCode ran the task with DeepSeek Flash and glassbrain 0.2.0. Both runs received the follow-up in their original session. The first snapshot and document were preserved alongside the complete revisions.
 
-[Recorded prompt and final reply](../../reading-demo/agent-plan/graph-run.json)
+Saved snapshots: `1-plan`, `2-revised`.
+
+[Recorded prompts and replies](../../reading-demo/agent-plan/graph-run.json)

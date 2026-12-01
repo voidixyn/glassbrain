@@ -30,7 +30,7 @@ const write = (rel, obj) => {
 /* The shipped versions come from two revisions that predate the public history. To regenerate from revisions
  * of your checkout: GLASSBRAIN_REVS=<old>,<new> node scripts/gen-demo-data.mjs */
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
-const [oldRev, newRev] = (process.env.GLASSBRAIN_REVS ?? 'aab9203,6fbce6a').split(',');
+const [oldRev, newRev] = (process.env.GLASSBRAIN_REVS ?? 'aab9203,cdd13ec').split(',');
 const REVS = [['1-early', oldRev], ['2-later', newRev]];
 const haveRevs = REVS.every(([, rev]) => { try { execFileSync('git', ['cat-file', '-e', `${rev}^{commit}`], { cwd: root, stdio: 'ignore' }); return true; } catch { return false; } });
 
@@ -108,7 +108,7 @@ write('glassbrain-src/_profile.json', {
   style: [{ selector: 'edge.uses-type', style: { 'line-style': 'dashed' } }],
   kindLabels: { file: 'File', component: 'Component', function: 'Function', class: 'Class', type: 'Type', value: 'Constant',
     imports: 'imports', 're-exports': 're-exports', uses: 'uses', 'uses-type': 'uses type' },
-  demo: { order: 9, description: { en: 'The library source at 0.1.4 and 0.2.0-alpha.14', zh: '这个库在 0.1.4 和 0.2.0-alpha.14 的源码' },
+  demo: { order: 9, description: { en: 'The library source at 0.1.4 and 0.2.0', zh: '这个库在 0.1.4 和 0.2.0 的源码' },
     command: 'npx glassbrain view data/demo/glassbrain-src', view: { labelSpacing: 12, semanticOpacity: 0.34 } },
   detail: { line: [{ key: 'path', label: 'PATH' }, { key: 'line', label: 'LINE' }, { key: 'lines', label: 'LINES' }] },
 });

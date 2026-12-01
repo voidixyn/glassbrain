@@ -1,7 +1,11 @@
 {
   "model": "deepseek/deepseek-flash",
-  "session": "ses_dd3b1c539ffe2WDxjmg7GbSOJS",
-  "prompt": "\"Using `npx glassbrain`, map the agent stack in two passes, then check how models, tools, MCP and A2A fit together against the official specs and flag corrections.\"",
-  "reply": "Mapped in two passes and rendered the graph:\n\n- `1-skeleton/graph.json` — 60 nodes, 0 edges\n- `2-filled/graph.json` — 60 nodes, 31 edges; diff: 0 added/removed, 60 descriptions filled, 31 edges added\n- `agent-stack.html` — rendered page\n- `lint --strict`: **0 errors, 0 warnings** (3 informational structure notes)\n\n**How they fit:** the model proposes tool calls; the harness owns context and executes/routes them. Tools are typed callables. MCP is the vertical host/client/server link to tools, resources, and prompts; A2A is the horizontal link between independent agents via Agent Cards, Tasks, Messages, Parts, and Artifacts. MCP and A2A complement each other.\n\n**Corrections flagged in `spec-check`:**\n\n1. MCP is **not** agent-to-agent, and A2A does **not** replace MCP.\n2. The model never executes tools; the harness or MCP server does.\n3. MCP `2026-07-28` is stateless: no `initialize`/`Mcp-Session-Id`; per-request `_meta` and mandatory `server/discover`.\n4. MCP uses **Streamable HTTP**, not deprecated HTTP+SSE; roots, sampling, and logging are deprecated.\n5. MCP has three server primitives — tools, resources, **and prompts** — not tools only.\n6. A2A v1.0 serves Agent Cards at `/.well-known/agent-card.json`; `protocolVersion` is per `AgentInterface`, with `supportedInterfaces[]`.\n7. A2A v1.0 has **three bindings** — JSON-RPC, gRPC, HTTP+JSON/REST — not JSON-RPC only; its unified `Part` no longer uses a `kind` discriminator.",
+  "session": "ses_dcf86ecaeffeGHa3JF1VId56HN",
+  "turns": [
+    {
+      "prompt": "Using `npx glassbrain`\nBuild a field guide to the AI agent stack in two passes. First map five areas: models and context, host runtime, tools and services, MCP, and A2A. Within each, explain the main components, their responsibilities, and what they exchange with one another. Then check the map against the official [MCP](https://modelcontextprotocol.io/specification/2025-11-25/architecture) and [A2A](https://a2a-protocol.org/v1.0.0/specification/) specifications, correct it, and trace one task that uses both a tool and another agent.",
+      "reply": "Saved `kg/1-skeleton/graph.json` (five-area map) and `kg/2-filled/graph.json` (spec-checked corrections: MCP host/1:1 sessions, A2A Agent Card/Task/opaque execution, plus highlighted `trace` edges for the revenue-briefing task). Shared styling and detail fields are in `kg/_profile.json`.\n\n`npx glassbrain lint kg --strict` passes with 0 errors and 0 warnings; one info remains for the five root branches."
+    }
+  ],
   "file": "agent-stack.html"
 }

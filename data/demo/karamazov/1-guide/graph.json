@@ -1,0 +1,2015 @@
+{
+  "name": "The Brothers Karamazov — Books, Events, Characters, Themes",
+  "nodes": [
+    {
+      "id": "bk",
+      "label": "The Brothers Karamazov",
+      "kind": "work",
+      "description": "Fyodor Dostoevsky's final novel (1880), in Constance Garnett's translation. A murder mystery, a family tragedy, and a philosophical inquiry into God, freedom, suffering, and love, traced here through its twelve books and epilogue.",
+      "children": [
+        {
+          "id": "cast",
+          "label": "Dramatis Personae",
+          "kind": "section",
+          "description": "The Karamazov family, the women who divide them, the monastery, and the town. Each character is linked to the events they drive and to the relationships that define them.",
+          "children": [
+            {
+              "id": "cast-family",
+              "label": "The Karamazovs",
+              "kind": "group",
+              "description": "Fyodor and his four sons: the legitimate Dmitri, Ivan, and Alyosha, and the illegitimate servant Smerdyakov.",
+              "children": [
+                {
+                  "id": "fyodor",
+                  "label": "Fyodor Pavlovitch Karamazov",
+                  "kind": "character",
+                  "description": "A dissolute, miserly landowner and buffoon whose two marriages produce Dmitri, Ivan, and Alyosha; his sensual greed and neglect of his sons make him the novel's absent-yet-omnipresent father. His rivalry with Dmitri over Grushenka and his hoarded three thousand roubles set the murder plot in motion."
+                },
+                {
+                  "id": "dmitri",
+                  "label": "Dmitri (Mitya) Karamazov",
+                  "kind": "character",
+                  "description": "The eldest Karamazov, a passionate, impulsive officer torn between degradation and nobility. He is betrothed to Katerina Ivanovna yet obsessed with Grushenka, quarrels with his father over money and love, and is tried for a parricide he did not commit."
+                },
+                {
+                  "id": "ivan",
+                  "label": "Ivan Karamazov",
+                  "kind": "character",
+                  "description": "The intellectual second son, author of 'The Grand Inquisitor' and a tortured atheist. His theory that everything is lawful without God, and his silent consent to Smerdyakov's crime, make him morally complicit in his father's murder."
+                },
+                {
+                  "id": "alyosha",
+                  "label": "Alyosha Karamazov",
+                  "kind": "character",
+                  "description": "The youngest son and the novel's spiritual hero, a novice under Father Zossima. His active love, compassion for the schoolboys, and loyalty to his brothers let him serve as witness, reconciler, and the bearer of Zossima's teaching into the world."
+                },
+                {
+                  "id": "smerdyakov",
+                  "label": "Pavel Fyodorovitch Smerdyakov",
+                  "kind": "character",
+                  "description": "Fyodor's illegitimate son by the holy fool Lizaveta, raised as a servant. Cynical, resentful, and epileptic, he murders Fyodor and then destroys himself, embodying the cold logic of Ivan's ideas turned into action."
+                }
+              ]
+            },
+            {
+              "id": "cast-women",
+              "label": "Women and Rivals",
+              "kind": "group",
+              "description": "The two women whose love and pride divide the Karamazov brothers, and the Hohlakov daughter who tests Alyosha's vocation.",
+              "children": [
+                {
+                  "id": "katerina",
+                  "label": "Katerina Ivanovna Verhovtsev",
+                  "kind": "character",
+                  "description": "A proud, self-sacrificing young woman betrothed to Dmitri after he humiliated her. Her love is inseparable from wounded pride; at the trial her testimony becomes the decisive act of betrayal."
+                },
+                {
+                  "id": "grushenka",
+                  "label": "Agrafena Alexandrovna (Grushenka)",
+                  "kind": "character",
+                  "description": "A beautiful, strong-willed woman kept by the merchant Samsonov, desired by both Fyodor and Dmitri. Her passion for Dmitri and her story of the onion mark a movement from vindictiveness toward humility and love."
+                },
+                {
+                  "id": "lise",
+                  "label": "Lise Hohlakov",
+                  "kind": "character",
+                  "description": "Madame Hohlakov's clever, nervous daughter, who proposes marriage to Alyosha in a letter and later turns to cruelty and self-laceration, a study in precocious willfulness."
+                }
+              ]
+            },
+            {
+              "id": "cast-monastery",
+              "label": "The Monastery",
+              "kind": "group",
+              "description": "The elder, his faithful disciple, and his ascetic rival: the novel's laboratory of faith.",
+              "children": [
+                {
+                  "id": "zossima",
+                  "label": "Father Zossima",
+                  "kind": "character",
+                  "description": "The elder and spiritual father of Alyosha, whose teachings on active love, responsibility for all, and hell as the pain of not loving form the novel's moral center. His death and the scandal of his corrupting body test Alyosha's faith."
+                },
+                {
+                  "id": "paissy",
+                  "label": "Father Païssy",
+                  "kind": "character",
+                  "description": "A learned monk and Zossima's faithful disciple, who reads the Gospel over the elder's body and embodies sober monastic devotion."
+                },
+                {
+                  "id": "ferapont",
+                  "label": "Father Ferapont",
+                  "kind": "character",
+                  "description": "An ascetic fanatic and opponent of Zossima's eldership; his theatrical sanctity and hostility sharpen the monastery's conflict over living faith."
+                }
+              ]
+            },
+            {
+              "id": "cast-town",
+              "label": "Town and Society",
+              "kind": "group",
+              "description": "The hostess, officials, merchant, and liberal landowner who surround the Karamazov scandal.",
+              "children": [
+                {
+                  "id": "hohlakov",
+                  "label": "Madame Hohlakov",
+                  "kind": "character",
+                  "description": "A wealthy, excitable widow and hostess, mother of Lise; her fashionable religiosity and matchmaking provide comic and satiric relief."
+                },
+                {
+                  "id": "perhotin",
+                  "label": "Pyotr Ilyitch Perhotin",
+                  "kind": "character",
+                  "description": "A young official who witnesses Mitya's bloody hands and sets the investigation in motion, launching his own career on the case."
+                },
+                {
+                  "id": "miusov",
+                  "label": "Miüsov",
+                  "kind": "character",
+                  "description": "A liberal landowner and distant relative, Fyodor's foil at the monastery; his rationalism and vanity expose the shallowness of progressive society."
+                },
+                {
+                  "id": "samsonov",
+                  "label": "Kuzma Samsonov",
+                  "kind": "character",
+                  "description": "An old merchant and Grushenka's protector, who refuses Dmitri's desperate request for three thousand roubles and sends him on a futile errand."
+                },
+                {
+                  "id": "rakitin",
+                  "label": "Rakitin",
+                  "kind": "character",
+                  "description": "A cynical young seminarian and social climber, Alyosha's foil, who uses the Karamazov scandal to advance himself."
+                }
+              ]
+            },
+            {
+              "id": "cast-household",
+              "label": "Servants and the Snegiryovs",
+              "kind": "group",
+              "description": "The old servant who raises the sons, the humiliated captain, his dying boy, and the schoolboy who leads his friends.",
+              "children": [
+                {
+                  "id": "grigory",
+                  "label": "Grigory Vassilyevitch",
+                  "kind": "character",
+                  "description": "Fyodor's old, incorruptible servant, who raises Dmitri and Smerdyakov and tries to defend his master on the murder night; his testimony helps convict Dmitri."
+                },
+                {
+                  "id": "snegiryov",
+                  "label": "Captain Snegiryov",
+                  "kind": "character",
+                  "description": "A retired captain, proud and humiliated, whose family's poverty and whose son Ilusha's suffering become the novel's most intimate test of compassion."
+                },
+                {
+                  "id": "ilusha",
+                  "label": "Ilusha Snegiryov",
+                  "kind": "character",
+                  "description": "Snegiryov's frail, brave son, bullied by schoolboys after his father's humiliation. His illness and death gather the boys and Alyosha into a community of memory."
+                },
+                {
+                  "id": "kolya",
+                  "label": "Kolya Krassotkin",
+                  "kind": "character",
+                  "description": "A precocious, proud schoolboy who befriends Ilusha and leads the boys; his idealism and need to dominate are tempered by Alyosha's example."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "story",
+          "label": "The Narrative",
+          "kind": "section",
+          "description": "Every book and chapter in reading order. Chapter nodes are the anchors used by the events and themes in this graph.",
+          "children": [
+            {
+              "id": "part1",
+              "label": "Part I",
+              "kind": "part",
+              "description": "Books I–III: the family history, the monastery gathering, and the sensualist backstory.",
+              "children": [
+                {
+                  "id": "book1",
+                  "label": "Book I. The History Of A Family",
+                  "kind": "book",
+                  "description": "Fyodor's marriages, the scattering of his sons, and Alyosha's entry into the monastery establish the family's moral inheritance.",
+                  "children": [
+                    {
+                      "id": "b1c1",
+                      "label": "I. Fyodor Pavlovitch Karamazov",
+                      "kind": "chapter",
+                      "description": "The narrator introduces Fyodor Pavlovitch: a buffoonish, acquisitive landowner whose two marriages and neglect of his sons set the novel's disastrous family in motion."
+                    },
+                    {
+                      "id": "b1c2",
+                      "label": "II. He Gets Rid Of His Eldest Son",
+                      "kind": "chapter",
+                      "description": "Fyodor ships the young Dmitri off to relatives, then cheats him of his mother's inheritance; the eldest son grows up fatherless and resentful."
+                    },
+                    {
+                      "id": "b1c3",
+                      "label": "III. The Second Marriage And The Second Family",
+                      "kind": "chapter",
+                      "description": "Fyodor's second wife, Sofia, dies after years of misery; Ivan and Alyosha are left to servants and benefactors, so that all three brothers are moral orphans."
+                    },
+                    {
+                      "id": "b1c4",
+                      "label": "IV. The Third Son, Alyosha",
+                      "kind": "chapter",
+                      "description": "Alyosha's gentle, unworldly character is traced to his mother's piety and his early reading of the Gospels; he enters the monastery as a novice under Zossima."
+                    },
+                    {
+                      "id": "b1c5",
+                      "label": "V. Elders",
+                      "kind": "chapter",
+                      "description": "The narrator explains the institution of the starets (elder) and the controversy it provokes, preparing the conflict between living faith and institutional suspicion."
+                    }
+                  ]
+                },
+                {
+                  "id": "book2",
+                  "label": "Book II. An Unfortunate Gathering",
+                  "kind": "book",
+                  "description": "The family meets at the monastery to settle its quarrel; Fyodor's buffoonery and Zossima's bow to Dmitri turn a legal errand into prophecy.",
+                  "children": [
+                    {
+                      "id": "b2-m1",
+                      "label": "The Elder's Cell (I–IV)",
+                      "kind": "group",
+                      "description": "The visitors arrive, Fyodor performs, and Zossima receives the faithful before Dmitri appears.",
+                      "children": [
+                        {
+                          "id": "b2c1",
+                          "label": "I. They Arrive At The Monastery",
+                          "kind": "chapter",
+                          "description": "Miüsov, Kalganov, Fyodor, and Ivan arrive at the monastery for the family meeting; Dmitri is late, and the inheritance quarrel is brought before the elder."
+                        },
+                        {
+                          "id": "b2c2",
+                          "label": "II. The Old Buffoon",
+                          "kind": "chapter",
+                          "description": "In Zossima's cell Fyodor performs grotesque buffoonery, mocking the monks and his family; his vanity turns the sacred space into a stage."
+                        },
+                        {
+                          "id": "b2c3",
+                          "label": "III. Peasant Women Who Have Faith",
+                          "kind": "chapter",
+                          "description": "Zossima receives peasant women, including a grieving mother, and speaks of prayer, healing, and the wrongs of the meek; faith appears as compassion rather than doctrine."
+                        },
+                        {
+                          "id": "b2c4",
+                          "label": "IV. A Lady Of Little Faith",
+                          "kind": "chapter",
+                          "description": "Madame Hohlakov confesses her fashionable unbelief and her wish to believe; Zossima answers that love in action is harsh and particular, unlike love in dreams."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b2-m2",
+                      "label": "The Scandal (V–VIII)",
+                      "kind": "group",
+                      "description": "The debate, Dmitri's arrival, the elder's prophetic bow, and the disgrace at the Father Superior's table.",
+                      "children": [
+                        {
+                          "id": "b2c5",
+                          "label": "V. So Be It! So Be It!",
+                          "kind": "chapter",
+                          "description": "The company debates Church, State, and the authority of elders while waiting for Dmitri; Ivan's modern ideas clash with Zossima's living faith."
+                        },
+                        {
+                          "id": "b2c6",
+                          "label": "VI. Why Is Such A Man Alive?",
+                          "kind": "chapter",
+                          "description": "Dmitri arrives and the inheritance quarrel explodes; Zossima bows to the ground before him, a gesture read as prophecy of Mitya's coming suffering."
+                        },
+                        {
+                          "id": "b2c7",
+                          "label": "VII. A Young Man Bent On A Career",
+                          "kind": "chapter",
+                          "description": "Zossima privately tells Alyosha that his place is not in the monastery forever; he blesses him for service in the world and foretells trial."
+                        },
+                        {
+                          "id": "b2c8",
+                          "label": "VIII. The Scandalous Scene",
+                          "kind": "chapter",
+                          "description": "At the Father Superior's table Fyodor denounces the monks and Dmitri in a frenzy; the family gathering ends in public disgrace and open enmity."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "book3",
+                  "label": "Book III. The Sensualists",
+                  "kind": "book",
+                  "description": "Backstory and confession: Smerdyakov's origin, Dmitri's passion for Grushenka, and the father-son rivalry that makes murder thinkable.",
+                  "children": [
+                    {
+                      "id": "b3-m1",
+                      "label": "Servants and Origins (I–II)",
+                      "kind": "group",
+                      "description": "The household and the rape of Lizaveta, from which Smerdyakov is born.",
+                      "children": [
+                        {
+                          "id": "b3c1",
+                          "label": "I. In The Servants' Quarters",
+                          "kind": "chapter",
+                          "description": "The narrator describes Fyodor's household, the faithful servant Grigory and his wife Marfa, and the strange young servant Smerdyakov."
+                        },
+                        {
+                          "id": "b3c2",
+                          "label": "II. Lizaveta",
+                          "kind": "chapter",
+                          "description": "The story of Lizaveta, the holy fool whom Fyodor violates; her child, Pavel, is raised by Grigory and becomes Smerdyakov."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b3-m2",
+                      "label": "Mitya's Three Confessions (III–V)",
+                      "kind": "group",
+                      "description": "Dmitri's account of Katerina, his humiliation of her, and his consuming passion for Grushenka.",
+                      "children": [
+                        {
+                          "id": "b3c3",
+                          "label": "III. The Confession Of A Passionate Heart—In Verse",
+                          "kind": "chapter",
+                          "description": "Dmitri, waiting in the summer-house, pours out to Alyosha the story of his first meeting with Katerina and the money he squandered."
+                        },
+                        {
+                          "id": "b3c4",
+                          "label": "IV. The Confession Of A Passionate Heart—In Anecdote",
+                          "kind": "chapter",
+                          "description": "Dmitri recounts how Katerina came to him for money and he humiliated her; the episode binds love to shame and self-laceration."
+                        },
+                        {
+                          "id": "b3c5",
+                          "label": "V. The Confession Of A Passionate Heart—'Heels Up'",
+                          "kind": "chapter",
+                          "description": "Dmitri confesses his consuming passion for Grushenka and his hatred of his father, who is his rival for her; he admits he could kill."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b3-m3",
+                      "label": "The Father's House (VI–XI)",
+                      "kind": "group",
+                      "description": "Fyodor, Ivan, and Smerdyakov at table; Dmitri's violent intrusion; the ruined reputations of Katerina and Mitya.",
+                      "children": [
+                        {
+                          "id": "b3c6",
+                          "label": "VI. Smerdyakov",
+                          "kind": "chapter",
+                          "description": "Alyosha finds Fyodor and Ivan at dinner; Smerdyakov's sardonic presence and the old man's coarseness darken the household."
+                        },
+                        {
+                          "id": "b3c7",
+                          "label": "VII. The Controversy",
+                          "kind": "chapter",
+                          "description": "Fyodor, Ivan, Grigory, and Smerdyakov argue over faith, miracles, and military honor; Smerdyakov's cold logic alarms even Ivan."
+                        },
+                        {
+                          "id": "b3c8",
+                          "label": "VIII. Over The Brandy",
+                          "kind": "chapter",
+                          "description": "Fyodor and Ivan drink and talk of women, hell, and Karamazov sensuality; the father's cynicism and the son's disgust are set side by side."
+                        },
+                        {
+                          "id": "b3c9",
+                          "label": "IX. The Sensualists",
+                          "kind": "chapter",
+                          "description": "Dmitri bursts into his father's house, attacks Grigory, and confronts Fyodor; the scene nearly becomes parricide."
+                        },
+                        {
+                          "id": "b3c10",
+                          "label": "X. Both Together",
+                          "kind": "chapter",
+                          "description": "Alyosha, caught between the warring parties, feels the coming catastrophe; he carries messages between Dmitri and Katerina."
+                        },
+                        {
+                          "id": "b3c11",
+                          "label": "XI. Another Reputation Ruined",
+                          "kind": "chapter",
+                          "description": "Alyosha tells Mitya of the Katerina-Grushenka scene; Mitya laughs at Katerina's humiliation, foretells his own base plan, and receives Lise's proposal letter."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "part2",
+              "label": "Part II",
+              "kind": "part",
+              "description": "Books IV–VI: lacerations, Ivan's rebellion, and Zossima's testament.",
+              "children": [
+                {
+                  "id": "book4",
+                  "label": "Book IV. Lacerations",
+                  "kind": "book",
+                  "description": "Alyosha moves through the town's wounded pride: the Snegiryovs' poverty, Katerina's cruelty to Grushenka, and the money trampled in the sand.",
+                  "children": [
+                    {
+                      "id": "b4c1",
+                      "label": "I. Father Ferapont",
+                      "kind": "chapter",
+                      "description": "Zossima's last day: he takes communion and blesses the monks, while the fanatic Ferapont embodies a rival, harsher sanctity."
+                    },
+                    {
+                      "id": "b4c2",
+                      "label": "II. At His Father's",
+                      "kind": "chapter",
+                      "description": "Fyodor, alone and uneasy, schemes to wait for Grushenka; his fear and greed tighten the trap around the family."
+                    },
+                    {
+                      "id": "b4c3",
+                      "label": "III. A Meeting With The Schoolboys",
+                      "kind": "chapter",
+                      "description": "Alyosha sees schoolboys tormenting Ilusha and intervenes, opening the novel's second plot of childhood suffering and reconciliation."
+                    },
+                    {
+                      "id": "b4c4",
+                      "label": "IV. At The Hohlakovs'",
+                      "kind": "chapter",
+                      "description": "At the Hohlakovs', Madame Hohlakov's chatter and Lise's fragility surround Alyosha; fashionable faith contrasts with the Snegiryovs' raw need."
+                    },
+                    {
+                      "id": "b4c5",
+                      "label": "V. A Laceration In The Drawing-Room",
+                      "kind": "chapter",
+                      "description": "Katerina's proud generosity turns to cruelty in the drawing-room; she and Grushenka wound each other, and Alyosha is caught between them."
+                    },
+                    {
+                      "id": "b4c6",
+                      "label": "VI. A Laceration In The Cottage",
+                      "kind": "chapter",
+                      "description": "Alyosha visits the Snegiryovs' crowded poverty; Ilusha, defending his father, bites Alyosha's hand."
+                    },
+                    {
+                      "id": "b4c7",
+                      "label": "VII. And In The Open Air",
+                      "kind": "chapter",
+                      "description": "Snegiryov first accepts Katerina's two hundred roubles, then tramples them in a frenzy of wounded pride, choosing honor over food."
+                    }
+                  ]
+                },
+                {
+                  "id": "book5",
+                  "label": "Book V. Pro And Contra",
+                  "kind": "book",
+                  "description": "Ivan's unbelief reaches its climax in Rebellion and The Grand Inquisitor, while Smerdyakov plants the idea of the murder.",
+                  "children": [
+                    {
+                      "id": "b5c1",
+                      "label": "I. The Engagement",
+                      "kind": "chapter",
+                      "description": "Katerina lies ill after the scene; Alyosha tells Lise the story of the trampled money, and their childhood intimacy rekindles around her proposal of marriage."
+                    },
+                    {
+                      "id": "b5c2",
+                      "label": "II. Smerdyakov With A Guitar",
+                      "kind": "chapter",
+                      "description": "Alyosha overhears Smerdyakov singing to Marya Kondratyevna and voicing his hatred of Russia and his own birth, a prelude to the crime."
+                    },
+                    {
+                      "id": "b5c3",
+                      "label": "III. The Brothers Make Friends",
+                      "kind": "chapter",
+                      "description": "At the tavern Ivan confesses his unbelief to Alyosha and sketches his rejection of a world created by a God who permits suffering."
+                    },
+                    {
+                      "id": "b5c4",
+                      "label": "IV. Rebellion",
+                      "kind": "chapter",
+                      "description": "Ivan recites cases of tortured children and returns his ticket to a harmony purchased by their tears, the novel's sharpest theodicy."
+                    },
+                    {
+                      "id": "b5c5",
+                      "label": "V. The Grand Inquisitor",
+                      "kind": "chapter",
+                      "description": "Ivan's poem imagines Christ returning to Seville and being imprisoned by the Inquisitor, who defends bread, miracle, and authority against freedom."
+                    },
+                    {
+                      "id": "b5c6",
+                      "label": "VI. For Awhile A Very Obscure One",
+                      "kind": "chapter",
+                      "description": "Ivan returns home and Smerdyakov insinuates that Ivan need only leave and the murder will happen, planting the idea Ivan will later call a hint."
+                    },
+                    {
+                      "id": "b5c7",
+                      "label": "VII. 'It's Always Worth While Speaking To A Clever Man'",
+                      "kind": "chapter",
+                      "description": "Ivan and Smerdyakov discuss the coming crime; Ivan leaves for Moscow, believing his silence has given permission."
+                    }
+                  ]
+                },
+                {
+                  "id": "book6",
+                  "label": "Book VI. The Russian Monk",
+                  "kind": "book",
+                  "description": "Zossima's deathbed life and teaching set active love, repentance, and responsibility for all against Ivan's rebellion.",
+                  "children": [
+                    {
+                      "id": "b6c1",
+                      "label": "I. Father Zossima And His Visitors",
+                      "kind": "chapter",
+                      "description": "The dying Zossima receives visitors and repeats his teaching that each is responsible for all."
+                    },
+                    {
+                      "id": "b6c2",
+                      "label": "II. The Duel",
+                      "kind": "chapter",
+                      "description": "Zossima's youth of dissipation ends with a duel he refuses and a conversion that turns him toward the monastery."
+                    },
+                    {
+                      "id": "b6c3",
+                      "label": "III. Conversations And Exhortations Of Father Zossima",
+                      "kind": "chapter",
+                      "description": "Zossima teaches active love, the hell of unloving isolation, and the story of the mysterious visitor who confessed a murder, grounding the novel's ethic in lived repentance."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "part3",
+              "label": "Part III",
+              "kind": "part",
+              "description": "Books VII–IX: Alyosha's crisis, Mitya's catastrophe, and the investigation.",
+              "children": [
+                {
+                  "id": "book7",
+                  "label": "Book VII. Alyosha",
+                  "kind": "book",
+                  "description": "The elder's body corrupts, Alyosha's faith is tested, and Grushenka's onion story and the vision at Cana restore him.",
+                  "children": [
+                    {
+                      "id": "b7c1",
+                      "label": "I. The Breath Of Corruption",
+                      "kind": "chapter",
+                      "description": "Zossima's corpse putrefies before the expected miracle, scandalizing the monastery and shaking Alyosha's faith."
+                    },
+                    {
+                      "id": "b7c2",
+                      "label": "II. A Critical Moment",
+                      "kind": "chapter",
+                      "description": "Tempted to despair and led by Rakitin toward Grushenka, Alyosha stands on the edge of rebellion."
+                    },
+                    {
+                      "id": "b7c3",
+                      "label": "III. An Onion",
+                      "kind": "chapter",
+                      "description": "Grushenka tells the parable of the onion and turns toward a new, humble love; her story catches Alyosha up in compassion rather than lust."
+                    },
+                    {
+                      "id": "b7c4",
+                      "label": "IV. Cana Of Galilee",
+                      "kind": "chapter",
+                      "description": "At the coffin Alyosha dreams of Christ at the wedding feast at Cana and wakes to embrace the earth, renewing his vocation."
+                    }
+                  ]
+                },
+                {
+                  "id": "book8",
+                  "label": "Book VIII. Mitya",
+                  "kind": "book",
+                  "description": "Dmitri's frantic search for three thousand roubles ends in the garden, at Mokroe, and in arrest for a murder he did not commit.",
+                  "children": [
+                    {
+                      "id": "b8-m1",
+                      "label": "The Hunt for Money (I–V)",
+                      "kind": "group",
+                      "description": "Samsonov, Lyagavy, the gold mines, the garden, and the discovery that Grushenka has gone.",
+                      "children": [
+                        {
+                          "id": "b8c1",
+                          "label": "I. Kuzma Samsonov",
+                          "kind": "chapter",
+                          "description": "Mitya, frantic for three thousand roubles, appeals to the old merchant Samsonov, who refuses and sends him on a fruitless errand."
+                        },
+                        {
+                          "id": "b8c2",
+                          "label": "II. Lyagavy",
+                          "kind": "chapter",
+                          "description": "Mitya tries to sell his claim through the buyer nicknamed Lyagavy, but the deal collapses and his desperation deepens."
+                        },
+                        {
+                          "id": "b8c3",
+                          "label": "III. Gold-Mines",
+                          "kind": "chapter",
+                          "description": "Mitya's gold-mine hopes and his meeting with Grushenka alternate; she puts him off and he swings between jealousy and trust."
+                        },
+                        {
+                          "id": "b8c4",
+                          "label": "IV. In The Dark",
+                          "kind": "chapter",
+                          "description": "Mitya climbs into his father's garden, sees the lighted window, and strikes Grigory as he flees, leaving blood on his hands."
+                        },
+                        {
+                          "id": "b8c5",
+                          "label": "V. A Sudden Resolution",
+                          "kind": "chapter",
+                          "description": "Fenya tells Mitya that Grushenka has gone to Mokroe with her Polish officer; he resolves to follow at once."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b8-m2",
+                      "label": "Mokroe and Arrest (VI–VIII)",
+                      "kind": "group",
+                      "description": "The night journey, the reunion with Grushenka and her first lover, and the police raid.",
+                      "children": [
+                        {
+                          "id": "b8c6",
+                          "label": "VI. 'I Am Coming, Too!'",
+                          "kind": "chapter",
+                          "description": "Mitya races to Mokroe through the night, thinking of Grushenka and her first love, and arrives determined to see her once more."
+                        },
+                        {
+                          "id": "b8c7",
+                          "label": "VII. The First And Rightful Lover",
+                          "kind": "chapter",
+                          "description": "At Mokroe Mitya finds Grushenka with the Pole and joins the revelry in a fever of jealousy and self-surrender."
+                        },
+                        {
+                          "id": "b8c8",
+                          "label": "VIII. Delirium",
+                          "kind": "chapter",
+                          "description": "The orgy at Mokroe ends when the police surround the house and charge Mitya with his father's murder; he cries 'I understand!' and collapses."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "book9",
+                  "label": "Book IX. The Preliminary Investigation",
+                  "kind": "book",
+                  "description": "The evidence, the interrogation, and Mitya's dream of the weeping babe turn the arrest into a moral ordeal.",
+                  "children": [
+                    {
+                      "id": "b9-m1",
+                      "label": "The Discovery (I–II)",
+                      "kind": "group",
+                      "description": "Perhotin's suspicions and the alarm that brings the police to Fyodor's house.",
+                      "children": [
+                        {
+                          "id": "b9c1",
+                          "label": "I. The Beginning Of Perhotin's Official Career",
+                          "kind": "chapter",
+                          "description": "Perhotin pieces together the bloody hands, the pestle, and the locked house, and sets the investigation in motion."
+                        },
+                        {
+                          "id": "b9c2",
+                          "label": "II. The Alarm",
+                          "kind": "chapter",
+                          "description": "The alarm is raised: the police find Fyodor's body and the gravely injured Grigory, and hurry to Mokroe."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b9-m2",
+                      "label": "The Three Ordeals (III–V)",
+                      "kind": "group",
+                      "description": "Mitya's interrogation, strip search, and the tightening case against him.",
+                      "children": [
+                        {
+                          "id": "b9c3",
+                          "label": "III. The Sufferings Of A Soul, The First Ordeal",
+                          "kind": "chapter",
+                          "description": "Mitya is interrogated at Mokroe; he protests his innocence and tries to explain the money and the blood."
+                        },
+                        {
+                          "id": "b9c4",
+                          "label": "IV. The Second Ordeal",
+                          "kind": "chapter",
+                          "description": "Mitya is searched and questioned; blood, money, and the letter accumulate as evidence against him."
+                        },
+                        {
+                          "id": "b9c5",
+                          "label": "V. The Third Ordeal",
+                          "kind": "chapter",
+                          "description": "The third ordeal tightens the case; Mitya's explanations falter before the prosecutors."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b9-m3",
+                      "label": "Evidence and the Babe (VI–IX)",
+                      "kind": "group",
+                      "description": "The prosecutor's contradictions, Mitya's secret, the witnesses, and the dream that changes him.",
+                      "children": [
+                        {
+                          "id": "b9c6",
+                          "label": "VI. The Prosecutor Catches Mitya",
+                          "kind": "chapter",
+                          "description": "The prosecutor catches Mitya in contradictions, and the charge of parricide hardens."
+                        },
+                        {
+                          "id": "b9c7",
+                          "label": "VII. Mitya's Great Secret. Received With Hisses",
+                          "kind": "chapter",
+                          "description": "Mitya reveals the fifteen hundred roubles sewn into his clothes and the secret of Katerina's sacrificed money."
+                        },
+                        {
+                          "id": "b9c8",
+                          "label": "VIII. The Evidence Of The Witnesses. The Babe",
+                          "kind": "chapter",
+                          "description": "Grushenka testifies for Mitya; exhausted, he dreams of a weeping babe in a burnt village and awakens with a new pity."
+                        },
+                        {
+                          "id": "b9c9",
+                          "label": "IX. They Carry Mitya Away",
+                          "kind": "chapter",
+                          "description": "Mitya is formally committed to prison, and the investigation gives way to the long wait for trial."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "part4",
+              "label": "Part IV",
+              "kind": "part",
+              "description": "Books X–XII: the boys, Ivan's collapse, and the trial.",
+              "children": [
+                {
+                  "id": "book10",
+                  "label": "Book X. The Boys",
+                  "kind": "book",
+                  "description": "Ilusha's illness and Kolya's bravado gather the schoolboys around Alyosha, preparing the novel's final image of community.",
+                  "children": [
+                    {
+                      "id": "b10c1",
+                      "label": "I. Kolya Krassotkin",
+                      "kind": "chapter",
+                      "description": "The precocious, proud schoolboy Kolya Krassotkin and his anxious mother are sketched as a study in premature adulthood."
+                    },
+                    {
+                      "id": "b10c2",
+                      "label": "II. Children",
+                      "kind": "chapter",
+                      "description": "Alyosha befriends the schoolboys and learns the story of their persecution of Ilusha."
+                    },
+                    {
+                      "id": "b10c3",
+                      "label": "III. The Schoolboy",
+                      "kind": "chapter",
+                      "description": "Kolya confronts Alyosha with a mixture of defiance and hunger for recognition."
+                    },
+                    {
+                      "id": "b10c4",
+                      "label": "IV. The Lost Dog",
+                      "kind": "chapter",
+                      "description": "Kolya tells the story of Zhuchka, the dog he tormented, and his attempt at atonement, revealing the moral seriousness beneath his bravado."
+                    },
+                    {
+                      "id": "b10c5",
+                      "label": "V. By Ilusha's Bedside",
+                      "kind": "chapter",
+                      "description": "The boys gather at Ilusha's bedside, and Alyosha's patient love begins to heal the feud."
+                    },
+                    {
+                      "id": "b10c6",
+                      "label": "VI. Precocity",
+                      "kind": "chapter",
+                      "description": "Kolya's precocity and Snegiryov's grief mix tenderness and exhibition in the crowded sickroom."
+                    },
+                    {
+                      "id": "b10c7",
+                      "label": "VII. Ilusha",
+                      "kind": "chapter",
+                      "description": "The doctor pronounces Ilusha's case hopeless, and the household prepares for death as Alyosha ministers to the family."
+                    }
+                  ]
+                },
+                {
+                  "id": "book11",
+                  "label": "Book XI. Ivan",
+                  "kind": "book",
+                  "description": "Grushenka's transformation, Mitya's secret, and Ivan's three interviews with Smerdyakov lead to confession, the Devil, and suicide.",
+                  "children": [
+                    {
+                      "id": "b11-m1",
+                      "label": "Alyosha Among the Living (I–V)",
+                      "kind": "group",
+                      "description": "Grushenka's grief, Lise's cruelty, Mitya's hymn, and Katerina's fatal wavering on the eve of trial.",
+                      "children": [
+                        {
+                          "id": "b11c1",
+                          "label": "I. At Grushenka's",
+                          "kind": "chapter",
+                          "description": "After Mitya's arrest Grushenka falls ill and emerges chastened, her love for Mitya now joined to a jealous fear of Katerina."
+                        },
+                        {
+                          "id": "b11c2",
+                          "label": "II. The Injured Foot",
+                          "kind": "chapter",
+                          "description": "Madame Hohlakov's injured foot and Perhotin's attentions frame a comic interlude, while Lise's agitation deepens."
+                        },
+                        {
+                          "id": "b11c3",
+                          "label": "III. A Little Demon",
+                          "kind": "chapter",
+                          "description": "Lise's cruelty and self-laceration show a will turning inward; her bond with Alyosha becomes another failed experiment in love."
+                        },
+                        {
+                          "id": "b11c4",
+                          "label": "IV. A Hymn And A Secret",
+                          "kind": "chapter",
+                          "description": "On the eve of trial Mitya tells Alyosha of Ivan's escape plan and of the hymn of suffering he would betray by running to America."
+                        },
+                        {
+                          "id": "b11c5",
+                          "label": "V. Not You, Not You!",
+                          "kind": "chapter",
+                          "description": "Katerina, torn between love and wounded pride, prepares the testimony that will destroy Mitya; Ivan's madness becomes visible."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b11-m2",
+                      "label": "Ivan and Smerdyakov (VI–VIII)",
+                      "kind": "group",
+                      "description": "Three interviews in which the servant's malice forces the truth of the murder on Ivan.",
+                      "children": [
+                        {
+                          "id": "b11c6",
+                          "label": "VI. The First Interview With Smerdyakov",
+                          "kind": "chapter",
+                          "description": "Ivan's first interview with Smerdyakov: the servant's insolence and hints begin to break Ivan's self-possession."
+                        },
+                        {
+                          "id": "b11c7",
+                          "label": "VII. The Second Visit To Smerdyakov",
+                          "kind": "chapter",
+                          "description": "The second visit deepens the duel of wills; Smerdyakov's malice drives Ivan toward the truth he does not want to hear."
+                        },
+                        {
+                          "id": "b11c8",
+                          "label": "VIII. The Third And Last Interview With Smerdyakov",
+                          "kind": "chapter",
+                          "description": "Smerdyakov confesses that he murdered Fyodor and insists Ivan knew and consented; he gives Ivan the money and destroys Ivan's self-image."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b11-m3",
+                      "label": "The Devil and the Truth (IX–X)",
+                      "kind": "group",
+                      "description": "Ivan's hallucination and the news of Smerdyakov's suicide.",
+                      "children": [
+                        {
+                          "id": "b11c9",
+                          "label": "IX. The Devil. Ivan's Nightmare",
+                          "kind": "chapter",
+                          "description": "The Devil visits Ivan as a shabby, garrulous gentleman, embodying Ivan's own thoughts and self-contempt."
+                        },
+                        {
+                          "id": "b11c10",
+                          "label": "X. 'It Was He Who Said That'",
+                          "kind": "chapter",
+                          "description": "Smerdyakov hangs himself, and Ivan, told by Alyosha, breaks down and resolves to confess at the trial."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "book12",
+                  "label": "Book XII. A Judicial Error",
+                  "kind": "book",
+                  "description": "The trial turns fact into rhetoric; the jury convicts Mitya, and the novel exposes the gap between legal and moral truth.",
+                  "children": [
+                    {
+                      "id": "b12-m1",
+                      "label": "The Trial Opens (I–V)",
+                      "kind": "group",
+                      "description": "The courtroom, the witnesses, the medical experts, and Katerina's catastrophic testimony.",
+                      "children": [
+                        {
+                          "id": "b12c1",
+                          "label": "I. The Fatal Day",
+                          "kind": "chapter",
+                          "description": "The trial opens in a packed courtroom; the Karamazov case has become a national spectacle."
+                        },
+                        {
+                          "id": "b12c2",
+                          "label": "II. Dangerous Witnesses",
+                          "kind": "chapter",
+                          "description": "Witnesses testify to Mitya's threats, his debts, and his movements, building the prosecution's case."
+                        },
+                        {
+                          "id": "b12c3",
+                          "label": "III. The Medical Experts And A Pound Of Nuts",
+                          "kind": "chapter",
+                          "description": "Doctors debate Mitya's sanity, and the pound of nuts becomes a grotesque detail in the argument over premeditation."
+                        },
+                        {
+                          "id": "b12c4",
+                          "label": "IV. Fortune Smiles On Mitya",
+                          "kind": "chapter",
+                          "description": "Fortune seems to smile on Mitya as the defense scores points and the audience expects an acquittal."
+                        },
+                        {
+                          "id": "b12c5",
+                          "label": "V. A Sudden Catastrophe",
+                          "kind": "chapter",
+                          "description": "Katerina's testimony and Mitya's letter produce a sudden catastrophe for the defense."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b12-m2",
+                      "label": "The Prosecutor (VI–IX)",
+                      "kind": "group",
+                      "description": "Ippolit Kirillovitch's speech: character sketches, national history, Smerdyakov, and the galloping troika.",
+                      "children": [
+                        {
+                          "id": "b12c6",
+                          "label": "VI. The Prosecutor's Speech. Sketches Of Character",
+                          "kind": "chapter",
+                          "description": "The prosecutor paints Mitya as a sensualist and parricide and sketches the Karamazov family as a moral type."
+                        },
+                        {
+                          "id": "b12c7",
+                          "label": "VII. An Historical Survey",
+                          "kind": "chapter",
+                          "description": "The prosecutor surveys Russian history and character, arguing that the case reflects a national crisis."
+                        },
+                        {
+                          "id": "b12c8",
+                          "label": "VIII. A Treatise On Smerdyakov",
+                          "kind": "chapter",
+                          "description": "The prosecutor treats Smerdyakov as a symptom of the corruption that produced the murder."
+                        },
+                        {
+                          "id": "b12c9",
+                          "label": "IX. The Galloping Troika. The End Of The Prosecutor's Speech.",
+                          "kind": "chapter",
+                          "description": "The prosecutor ends with the image of the galloping troika, and the courtroom is swept by his rhetoric."
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b12-m3",
+                      "label": "The Defense and the Verdict (X–XIV)",
+                      "kind": "group",
+                      "description": "Fetyukovich's plea, the prosecutor's rebuttal, Mitya's last word, and the jury's verdict.",
+                      "children": [
+                        {
+                          "id": "b12c10",
+                          "label": "X. The Speech For The Defense. An Argument That Cuts Both Ways",
+                          "kind": "chapter",
+                          "description": "Fetyukovich begins the defense, attacking the prosecution's psychology and pleading for a generous reading of the evidence."
+                        },
+                        {
+                          "id": "b12c11",
+                          "label": "XI. There Was No Money. There Was No Robbery",
+                          "kind": "chapter",
+                          "description": "The defense argues that there was no money and therefore no robbery, undermining the charge's motive."
+                        },
+                        {
+                          "id": "b12c12",
+                          "label": "XII. And There Was No Murder Either",
+                          "kind": "chapter",
+                          "description": "The defense argues that there was no murder by Mitya either, pointing to Smerdyakov and the absence of proof."
+                        },
+                        {
+                          "id": "b12c13",
+                          "label": "XIII. A Corrupter Of Thought",
+                          "kind": "chapter",
+                          "description": "The prosecutor rebuts the defense, warning that excusing parricide undermines family, faith, and society."
+                        },
+                        {
+                          "id": "b12c14",
+                          "label": "XIV. The Peasants Stand Firm",
+                          "kind": "chapter",
+                          "description": "The jury finds Mitya guilty on every count; he protests his innocence and forgives Katerina as the courtroom erupts."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "epilogue",
+              "label": "Epilogue",
+              "kind": "part",
+              "description": "After the trial: escape, a moment of truth, and mourning.",
+              "children": [
+                {
+                  "id": "epibook",
+                  "label": "Epilogue",
+                  "kind": "book",
+                  "description": "Three chapters after the trial: the escape plan, a moment of truth between Katerina and Mitya, and Ilusha's funeral.",
+                  "children": [
+                    {
+                      "id": "epc1",
+                      "label": "I. Plans For Mitya's Escape",
+                      "kind": "chapter",
+                      "description": "Five days after the trial Alyosha visits Katerina to discuss Mitya's escape while Ivan lies delirious in her care."
+                    },
+                    {
+                      "id": "epc2",
+                      "label": "II. For A Moment The Lie Becomes Truth",
+                      "kind": "chapter",
+                      "description": "In hospital Mitya tells Alyosha he intends to escape with Grushenka, dreams of returning to Russia, and asks to see Katerina. She visits and they ask each other for forgiveness."
+                    },
+                    {
+                      "id": "epc3",
+                      "label": "III. Ilusha's Funeral. The Speech At The Stone",
+                      "kind": "chapter",
+                      "description": "Ilusha is buried, and at the stone Alyosha binds the boys in a compact of memory and love, promising resurrection and the saving power of a good childhood memory."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "events",
+          "label": "Main Events",
+          "kind": "section",
+          "description": "The novel's causal spine, grouped by part and book. Each event is anchored to the chapter where it happens and connected to the characters who drive it.",
+          "children": [
+            {
+              "id": "evpart1",
+              "label": "Part I Events",
+              "kind": "part",
+              "description": "Books I–III: the family's past becomes the present quarrel.",
+              "children": [
+                {
+                  "id": "evbook1",
+                  "label": "Book I Events",
+                  "kind": "group",
+                  "description": "The family history and Alyosha's vocation.",
+                  "children": [
+                    {
+                      "id": "e1",
+                      "label": "Fyodor's marriages scatter his sons",
+                      "kind": "event",
+                      "description": "Fyodor's two marriages and his debauchery leave Dmitri cheated of his inheritance, Ivan and Alyosha motherless, and all three sons moral orphans (I.1–3)."
+                    },
+                    {
+                      "id": "e2",
+                      "label": "The sons return to the district",
+                      "kind": "event",
+                      "description": "Dmitri comes to claim his inheritance, Ivan arrives with modern ideas, and Alyosha enters the monastery, setting three life-choices side by side (I.2–4)."
+                    },
+                    {
+                      "id": "e3",
+                      "label": "Alyosha becomes Zossima's novice",
+                      "kind": "event",
+                      "description": "The narrator explains the contested institution of the elder, framing the novel's struggle between living faith and institutional suspicion (I.4–5)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook2",
+                  "label": "Book II Events",
+                  "kind": "group",
+                  "description": "The monastery gathering and its scandal.",
+                  "children": [
+                    {
+                      "id": "e4",
+                      "label": "The family assembles at the monastery",
+                      "kind": "event",
+                      "description": "Miüsov, Fyodor, Ivan, and Kalganov arrive to submit the inheritance quarrel to Zossima; Dmitri is conspicuously late (II.1)."
+                    },
+                    {
+                      "id": "e5",
+                      "label": "Fyodor's buffoonery in the elder's cell",
+                      "kind": "event",
+                      "description": "Fyodor clowns and insults the monks, turning family shame into public theatre (II.2)."
+                    },
+                    {
+                      "id": "e6",
+                      "label": "Zossima receives the faithful",
+                      "kind": "event",
+                      "description": "Peasant women and Madame Hohlakov bring grief and doubt; Zossima answers with active love rather than abstract proof (II.3–4)."
+                    },
+                    {
+                      "id": "e7",
+                      "label": "Zossima bows to Dmitri",
+                      "kind": "event",
+                      "description": "When Dmitri finally arrives, the elder bows to the ground before him, a prophetic gesture that links Mitya's coming suffering to the novel's redemptive design (II.5–6)."
+                    },
+                    {
+                      "id": "e8",
+                      "label": "The scandal at the Father Superior's table",
+                      "kind": "event",
+                      "description": "Fyodor denounces the monks and Dmitri; the family gathering ends in public disgrace and open enmity (II.7–8)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook3",
+                  "label": "Book III Events",
+                  "kind": "group",
+                  "description": "Origins, confessions, and the near-parricide.",
+                  "children": [
+                    {
+                      "id": "e9",
+                      "label": "Smerdyakov's origin",
+                      "kind": "event",
+                      "description": "Lizaveta, the holy fool violated by Fyodor, dies in childbirth; Grigory raises the boy Pavel, who becomes the household's cold-eyed servant (III.1–2)."
+                    },
+                    {
+                      "id": "e10",
+                      "label": "Mitya's confession in the summer-house",
+                      "kind": "event",
+                      "description": "Dmitri tells Alyosha of Katerina's sacrifice, his own humiliation of her, and his consuming passion for Grushenka; he admits he could kill his father (III.3–5)."
+                    },
+                    {
+                      "id": "e11",
+                      "label": "Alyosha at his father's table",
+                      "kind": "event",
+                      "description": "Fyodor, Ivan, and Smerdyakov display the household's coarseness and cynicism, with Smerdyakov's malice directed at Ivan (III.6)."
+                    },
+                    {
+                      "id": "e12",
+                      "label": "The controversy over faith",
+                      "kind": "event",
+                      "description": "Grigory's story of a martyred soldier provokes Fyodor's mockery and Smerdyakov's cold logic; the household argues about God, Russia, and honor (III.7)."
+                    },
+                    {
+                      "id": "e13",
+                      "label": "Over the brandy",
+                      "kind": "event",
+                      "description": "Fyodor and Ivan talk of women, hell, and Karamazov sensuality, exposing the father's cynical voluptuousness and the son's disgust (III.8)."
+                    },
+                    {
+                      "id": "e14",
+                      "label": "Mitya bursts into his father's house",
+                      "kind": "event",
+                      "description": "Dmitri attacks Grigory and confronts Fyodor, nearly committing the parricide that will later be blamed on him (III.9–10)."
+                    },
+                    {
+                      "id": "e15",
+                      "label": "Another reputation ruined",
+                      "kind": "event",
+                      "description": "Mitya learns from Alyosha of the Katerina-Grushenka scene, laughs at Katerina's humiliation, and foretells his own base plan and disgrace; Lise's proposal letter reaches Alyosha (III.11)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "evpart2",
+              "label": "Part II Events",
+              "kind": "part",
+              "description": "Books IV–VI: wounded pride, rebellion, and the monk's testament.",
+              "children": [
+                {
+                  "id": "evbook4",
+                  "label": "Book IV Events",
+                  "kind": "group",
+                  "description": "Lacerations of pride and compassion.",
+                  "children": [
+                    {
+                      "id": "e16",
+                      "label": "Zossima's last day",
+                      "kind": "event",
+                      "description": "The elder takes communion and blesses the monks while the fanatic Ferapont embodies a rival, harsher sanctity (IV.1)."
+                    },
+                    {
+                      "id": "e17",
+                      "label": "Alyosha at his father's",
+                      "kind": "event",
+                      "description": "Fyodor, alone and uneasy, schemes to wait for Grushenka; the father's fear and greed tighten the trap (IV.2)."
+                    },
+                    {
+                      "id": "e18",
+                      "label": "The schoolboys and Ilusha",
+                      "kind": "event",
+                      "description": "Alyosha sees boys tormenting Ilusha and intervenes, opening the novel's second plot of childhood suffering and reconciliation (IV.3)."
+                    },
+                    {
+                      "id": "e19",
+                      "label": "At the Hohlakovs'",
+                      "kind": "event",
+                      "description": "Madame Hohlakov's chatter and Lise's fragility surround Alyosha; the household's fashionable faith contrasts with the Snegiryovs' raw need (IV.4)."
+                    },
+                    {
+                      "id": "e20",
+                      "label": "Katerina humiliates Grushenka",
+                      "kind": "event",
+                      "description": "In the drawing-room Katerina's proud generosity turns to cruelty; the two women wound each other, and Alyosha is caught between them (IV.5)."
+                    },
+                    {
+                      "id": "e21",
+                      "label": "The captain's cottage",
+                      "kind": "event",
+                      "description": "Alyosha visits the Snegiryovs' crowded poverty; Ilusha, defending his father, bites Alyosha's hand (IV.6)."
+                    },
+                    {
+                      "id": "e22",
+                      "label": "The laceration in the open air",
+                      "kind": "event",
+                      "description": "Snegiryov first accepts Katerina's two hundred roubles, then tramples them in a frenzy of wounded pride, choosing honor over food (IV.7)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook5",
+                  "label": "Book V Events",
+                  "kind": "group",
+                  "description": "Ivan's rebellion, the Inquisitor, and Smerdyakov's hints.",
+                  "children": [
+                    {
+                      "id": "e23",
+                      "label": "The engagement",
+                      "kind": "event",
+                      "description": "Katerina lies ill after the scene; Alyosha tells Lise the story of the trampled money, and their childhood intimacy rekindles around her proposal of marriage (V.1)."
+                    },
+                    {
+                      "id": "e24",
+                      "label": "Smerdyakov with a guitar",
+                      "kind": "event",
+                      "description": "Alyosha overhears Smerdyakov singing to Marya Kondratyevna and voicing his hatred of Russia and his own birth, a prelude to his crime (V.2)."
+                    },
+                    {
+                      "id": "e25",
+                      "label": "The brothers make friends",
+                      "kind": "event",
+                      "description": "At the tavern Ivan confesses his unbelief to Alyosha and sketches his rejection of a world created by a God who permits suffering (V.3)."
+                    },
+                    {
+                      "id": "e26",
+                      "label": "Rebellion",
+                      "kind": "event",
+                      "description": "Ivan recites cases of tortured children and returns his ticket to a harmony purchased by their tears, the novel's sharpest theodicy (V.4)."
+                    },
+                    {
+                      "id": "e27",
+                      "label": "The Grand Inquisitor",
+                      "kind": "event",
+                      "description": "Ivan's poem imagines Christ returning to Seville and being imprisoned by the Inquisitor, who defends bread, miracle, and authority against freedom (V.5)."
+                    },
+                    {
+                      "id": "e28",
+                      "label": "Smerdyakov's hints",
+                      "kind": "event",
+                      "description": "Ivan returns home and Smerdyakov insinuates that Ivan need only leave and the murder will happen, planting the idea Ivan will later call a hint (V.6)."
+                    },
+                    {
+                      "id": "e29",
+                      "label": "Speaking to a clever man",
+                      "kind": "event",
+                      "description": "Ivan and Smerdyakov discuss the coming crime; Ivan leaves for Moscow, believing his silence has given permission (V.7)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook6",
+                  "label": "Book VI Events",
+                  "kind": "group",
+                  "description": "Zossima's life and teaching.",
+                  "children": [
+                    {
+                      "id": "e30",
+                      "label": "Zossima's final conversations",
+                      "kind": "event",
+                      "description": "The dying elder receives visitors and repeats his teaching that each is responsible for all (VI.1)."
+                    },
+                    {
+                      "id": "e31",
+                      "label": "The duel and conversion",
+                      "kind": "event",
+                      "description": "Zossima's youth of dissipation ends with a duel he refuses and a conversion that turns him toward the monastery (VI.2)."
+                    },
+                    {
+                      "id": "e32",
+                      "label": "The Russian monk's exhortations",
+                      "kind": "event",
+                      "description": "Zossima teaches active love, the hell of unloving isolation, and the story of the mysterious visitor who confessed a murder, grounding the novel's ethic in lived repentance (VI.3)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "evpart3",
+              "label": "Part III Events",
+              "kind": "part",
+              "description": "Books VII–IX: crisis, crime, and investigation.",
+              "children": [
+                {
+                  "id": "evbook7",
+                  "label": "Book VII Events",
+                  "kind": "group",
+                  "description": "Alyosha's crisis and renewal.",
+                  "children": [
+                    {
+                      "id": "e33",
+                      "label": "The body corrupts",
+                      "kind": "event",
+                      "description": "Zossima's corpse putrefies before the expected miracle, scandalizing the monastery and shaking Alyosha's faith (VII.1)."
+                    },
+                    {
+                      "id": "e34",
+                      "label": "Alyosha's critical moment",
+                      "kind": "event",
+                      "description": "Tempted to despair and led by Rakitin toward Grushenka, Alyosha stands on the edge of rebellion (VII.2)."
+                    },
+                    {
+                      "id": "e35",
+                      "label": "An onion",
+                      "kind": "event",
+                      "description": "Grushenka tells the parable of the onion and turns toward a new, humble love; her story catches Alyosha up in compassion rather than lust (VII.3)."
+                    },
+                    {
+                      "id": "e36",
+                      "label": "Cana of Galilee",
+                      "kind": "event",
+                      "description": "At the coffin Alyosha dreams of Christ at the wedding feast and wakes to embrace the earth, renewing his vocation (VII.4)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook8",
+                  "label": "Book VIII Events",
+                  "kind": "group",
+                  "description": "Mitya's hunt for money, the garden, Mokroe, and arrest.",
+                  "children": [
+                    {
+                      "id": "e37",
+                      "label": "The hunt for three thousand",
+                      "kind": "event",
+                      "description": "Mitya tries Samsonov, the buyer Lyagavy, and a gold-mine scheme, but every door closes; his need for money becomes a need for a sign (VIII.1–3)."
+                    },
+                    {
+                      "id": "e38",
+                      "label": "In the dark",
+                      "kind": "event",
+                      "description": "Mitya climbs into his father's garden, sees the lighted window, and strikes Grigory as he flees, leaving blood on his hands (VIII.4)."
+                    },
+                    {
+                      "id": "e39",
+                      "label": "A sudden resolution",
+                      "kind": "event",
+                      "description": "Fenya tells Mitya that Grushenka has gone to Mokroe with her Polish officer; he resolves to follow at once (VIII.5)."
+                    },
+                    {
+                      "id": "e40",
+                      "label": "Mokroe and the first lover",
+                      "kind": "event",
+                      "description": "Mitya races to Mokroe, finds Grushenka with the Pole, and joins the revelry in a fever of jealousy and self-surrender (VIII.6–7)."
+                    },
+                    {
+                      "id": "e41",
+                      "label": "The arrest",
+                      "kind": "event",
+                      "description": "Police surround the Mokroe house and charge Mitya with his father's murder; he cries 'I understand!' and collapses (VIII.8)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook9",
+                  "label": "Book IX Events",
+                  "kind": "group",
+                  "description": "The investigation and Mitya's dream.",
+                  "children": [
+                    {
+                      "id": "e42",
+                      "label": "Perhotin's alarm",
+                      "kind": "event",
+                      "description": "Perhotin and the police piece together the bloody hands, the pestle, and the locked house, and hasten to Mokroe (IX.1–2)."
+                    },
+                    {
+                      "id": "e43",
+                      "label": "The first ordeal",
+                      "kind": "event",
+                      "description": "Mitya is interrogated at Mokroe, protests his innocence, and tries to explain the money and the blood (IX.3)."
+                    },
+                    {
+                      "id": "e44",
+                      "label": "The second and third ordeals",
+                      "kind": "event",
+                      "description": "Mitya is searched and questioned; the evidence of blood, money, and the letter accumulates (IX.4–5)."
+                    },
+                    {
+                      "id": "e45",
+                      "label": "The prosecutor catches Mitya",
+                      "kind": "event",
+                      "description": "Contradictions in Mitya's story are exposed as the investigators close in (IX.6)."
+                    },
+                    {
+                      "id": "e46",
+                      "label": "Mitya's great secret",
+                      "kind": "event",
+                      "description": "Mitya reveals the fifteen hundred roubles sewn into his clothes and the secret of Katerina's sacrificed money (IX.7)."
+                    },
+                    {
+                      "id": "e47",
+                      "label": "The witnesses and the babe",
+                      "kind": "event",
+                      "description": "Grushenka testifies for Mitya; exhausted, he dreams of a weeping babe in a burnt village and awakens with a new pity that will sustain him (IX.8)."
+                    },
+                    {
+                      "id": "e48",
+                      "label": "They carry Mitya away",
+                      "kind": "event",
+                      "description": "Mitya is formally committed to prison, and the investigation gives way to the long wait for trial (IX.9)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "evpart4",
+              "label": "Part IV Events",
+              "kind": "part",
+              "description": "Books X–XII: the boys, Ivan's collapse, and the trial.",
+              "children": [
+                {
+                  "id": "evbook10",
+                  "label": "Book X Events",
+                  "kind": "group",
+                  "description": "Ilusha's illness and the schoolboys.",
+                  "children": [
+                    {
+                      "id": "e49",
+                      "label": "Kolya Krassotkin introduced",
+                      "kind": "event",
+                      "description": "The precocious, proud schoolboy and his anxious mother are sketched as a study in premature adulthood (X.1)."
+                    },
+                    {
+                      "id": "e50",
+                      "label": "The boys reconcile with Ilusha",
+                      "kind": "event",
+                      "description": "Alyosha brings the schoolboys to Ilusha's bedside, turning persecutors into friends (X.2–3)."
+                    },
+                    {
+                      "id": "e51",
+                      "label": "The lost dog",
+                      "kind": "event",
+                      "description": "Kolya tells the story of Zhuchka, the dog he tormented, and his attempt at atonement, revealing the moral seriousness beneath his bravado (X.4)."
+                    },
+                    {
+                      "id": "e52",
+                      "label": "By Ilusha's bedside",
+                      "kind": "event",
+                      "description": "The boys gather around the dying Ilusha; Kolya's precocity and Snegiryov's grief mix tenderness and exhibition (X.5–6)."
+                    },
+                    {
+                      "id": "e53",
+                      "label": "Ilusha's last days",
+                      "kind": "event",
+                      "description": "The doctor pronounces Ilusha's case hopeless, and the household prepares for death as Alyosha ministers to the family (X.7)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook11",
+                  "label": "Book XI Events",
+                  "kind": "group",
+                  "description": "Grushenka, Lise, Mitya's secret, Ivan's interviews, the Devil, and the suicide.",
+                  "children": [
+                    {
+                      "id": "e54",
+                      "label": "Grushenka's transformation",
+                      "kind": "event",
+                      "description": "After Mitya's arrest Grushenka falls ill and emerges chastened, her love for Mitya now joined to a jealous fear of Katerina (XI.1)."
+                    },
+                    {
+                      "id": "e55",
+                      "label": "Lise's little demon",
+                      "kind": "event",
+                      "description": "Lise's cruelty and self-laceration show a will turning inward; her bond with Alyosha becomes another failed experiment in love (XI.2–3)."
+                    },
+                    {
+                      "id": "e56",
+                      "label": "Mitya's hymn and secret",
+                      "kind": "event",
+                      "description": "On the eve of trial Mitya tells Alyosha of Ivan's escape plan and of the hymn of suffering he would betray by running to America (XI.4)."
+                    },
+                    {
+                      "id": "e57",
+                      "label": "Katerina's fatal wavering",
+                      "kind": "event",
+                      "description": "Katerina, torn between love and wounded pride, prepares the testimony that will destroy Mitya; Ivan's madness becomes visible (XI.5)."
+                    },
+                    {
+                      "id": "e58",
+                      "label": "The first and second interviews with Smerdyakov",
+                      "kind": "event",
+                      "description": "Smerdyakov's insolence and hints drive Ivan toward the truth he does not want to hear (XI.6–7)."
+                    },
+                    {
+                      "id": "e59",
+                      "label": "Smerdyakov's confession",
+                      "kind": "event",
+                      "description": "Smerdyakov admits he murdered Fyodor and insists Ivan knew and consented; he gives Ivan the money and destroys Ivan's self-image (XI.8)."
+                    },
+                    {
+                      "id": "e60",
+                      "label": "Ivan's nightmare",
+                      "kind": "event",
+                      "description": "The Devil visits Ivan as a shabby, garrulous gentleman, embodying Ivan's own thoughts and self-contempt (XI.9)."
+                    },
+                    {
+                      "id": "e61",
+                      "label": "Smerdyakov's suicide",
+                      "kind": "event",
+                      "description": "Smerdyakov hangs himself, and Ivan, told by Alyosha, breaks down and resolves to confess at the trial (XI.10)."
+                    }
+                  ]
+                },
+                {
+                  "id": "evbook12",
+                  "label": "Book XII Events",
+                  "kind": "group",
+                  "description": "The trial, the speeches, and the verdict.",
+                  "children": [
+                    {
+                      "id": "e62",
+                      "label": "The trial opens",
+                      "kind": "event",
+                      "description": "The courtroom fills with spectators and witnesses; the Karamazov case becomes a national spectacle (XII.1–2)."
+                    },
+                    {
+                      "id": "e63",
+                      "label": "The medical experts",
+                      "kind": "event",
+                      "description": "Doctors debate Mitya's sanity, and the pound of nuts becomes a grotesque detail in the argument over premeditation (XII.3)."
+                    },
+                    {
+                      "id": "e64",
+                      "label": "Fortune smiles, then catastrophe",
+                      "kind": "event",
+                      "description": "Mitya's prospects brighten until Katerina's testimony and Mitya's letter produce a sudden catastrophe for the defense (XII.4–5)."
+                    },
+                    {
+                      "id": "e65",
+                      "label": "The prosecutor's speech",
+                      "kind": "event",
+                      "description": "Ippolit Kirillovitch paints Mitya as a sensualist and parricide, reads the Karamazov family as a symptom of Russia's moral disease, and ends with the image of the galloping troika (XII.6–9)."
+                    },
+                    {
+                      "id": "e66",
+                      "label": "The defense",
+                      "kind": "event",
+                      "description": "Fetyukovich argues that there was no money and no murder, attacking the prosecution's psychology and pleading for mercy (XII.10–12)."
+                    },
+                    {
+                      "id": "e67",
+                      "label": "A corrupter of thought",
+                      "kind": "event",
+                      "description": "The prosecutor rebuts the defense, warning that excusing parricide undermines family and faith (XII.13)."
+                    },
+                    {
+                      "id": "e68",
+                      "label": "The verdict",
+                      "kind": "event",
+                      "description": "The jury finds Mitya guilty on every count; he protests his innocence and forgives Katerina as the courtroom erupts (XII.14)."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "evepilogue",
+              "label": "Epilogue Events",
+              "kind": "part",
+              "description": "After the trial: escape, truth, and mourning.",
+              "children": [
+                {
+                  "id": "evep",
+                  "label": "Epilogue Events",
+                  "kind": "group",
+                  "description": "The novel's three closing movements.",
+                  "children": [
+                    {
+                      "id": "e69",
+                      "label": "Plans for escape",
+                      "kind": "event",
+                      "description": "Alyosha and Katerina discuss Mitya's escape while Ivan lies delirious in Katerina's care (Epilogue.1)."
+                    },
+                    {
+                      "id": "e70",
+                      "label": "For a moment the lie becomes truth",
+                      "kind": "event",
+                      "description": "Mitya discusses escaping with Grushenka and eventually returning to Russia. His hospital meeting with Katerina brings a moment of reconciliation (Epilogue.2)."
+                    },
+                    {
+                      "id": "e71",
+                      "label": "Ilusha's funeral and the speech at the stone",
+                      "kind": "event",
+                      "description": "Alyosha binds the boys in a compact of memory and love, promising resurrection and insisting that a good childhood memory can save a life (Epilogue.3)."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "themes",
+          "label": "Interpretive Themes",
+          "kind": "section",
+          "description": "The novel's major ideas, each grounded in the chapters where it is most sharply dramatized.",
+          "children": [
+            {
+              "id": "themes-faith",
+              "label": "Faith, Freedom, and Doubt",
+              "kind": "group",
+              "description": "The novel's theological argument: theodicy, freedom, active love, and the psychology of unbelief.",
+              "children": [
+                {
+                  "id": "theme-theodicy",
+                  "label": "Theodicy and the suffering of children",
+                  "kind": "theme",
+                  "description": "The problem of evil is concentrated in the suffering of children. Ivan's Rebellion refuses a harmony bought with their tears, while Zossima and Alyosha answer with active love and responsibility for all."
+                },
+                {
+                  "id": "theme-freedom",
+                  "label": "Freedom, miracle, and authority",
+                  "kind": "theme",
+                  "description": "The Grand Inquisitor argues that men cannot bear freedom and must be ruled by bread, miracle, and mystery; Zossima's faith instead invites a free love."
+                },
+                {
+                  "id": "theme-activelove",
+                  "label": "Active love versus love in dreams",
+                  "kind": "theme",
+                  "description": "Zossima teaches that real love is harsh, particular, and patient; Alyosha practices it with the Snegiryovs and the schoolboys, while Ivan's abstract love for humanity collapses before actual neighbors."
+                },
+                {
+                  "id": "theme-doubt",
+                  "label": "Doubt, madness, and the double",
+                  "kind": "theme",
+                  "description": "Ivan's devil and Alyosha's crisis show faith and unbelief as internal struggles rather than simple doctrines; the double externalizes what the mind cannot master."
+                }
+              ]
+            },
+            {
+              "id": "themes-sin",
+              "label": "Sin, Suffering, and Pride",
+              "kind": "group",
+              "description": "The novel's moral psychology: sensuality, parricide, expiation, and self-laceration.",
+              "children": [
+                {
+                  "id": "theme-sensuality",
+                  "label": "The Karamazov sensuality",
+                  "kind": "theme",
+                  "description": "The insect and the Madonna: sensuality, beauty, and degradation are intertwined. Dmitri's confessions and the novel's imagery of Sodom and the ideal show eros as both destructive and revelatory."
+                },
+                {
+                  "id": "theme-parricide",
+                  "label": "Parricide and the father's guilt",
+                  "kind": "theme",
+                  "description": "Parricide is the novel's central crime and symbol. Fyodor's fatherhood is a travesty, and the murder exposes the mutual guilt of fathers and sons and the fragility of family order."
+                },
+                {
+                  "id": "theme-suffering",
+                  "label": "Suffering and redemption",
+                  "kind": "theme",
+                  "description": "Suffering is both curse and vocation. Mitya's dream of the babe and his hymn from underground turn punishment into a path of compassion and expiation."
+                },
+                {
+                  "id": "theme-pride",
+                  "label": "Pride, humiliation, and laceration",
+                  "kind": "theme",
+                  "description": "Katerina, Snegiryov, and Lise wound themselves through wounded pride, making suffering a performance as well as a reality; the novel calls this self-laceration."
+                }
+              ]
+            },
+            {
+              "id": "themes-memory",
+              "label": "Memory, Justice, and Russia",
+              "kind": "group",
+              "description": "The novel's social and closing vision: childhood memory, legal versus moral truth, and the Russian destiny.",
+              "children": [
+                {
+                  "id": "theme-memory",
+                  "label": "Memory, childhood, and resurrection",
+                  "kind": "theme",
+                  "description": "Alyosha's speech at the stone claims that one good childhood memory can preserve a person from evil, linking the novel's end to its beginning and to the promise of resurrection."
+                },
+                {
+                  "id": "theme-justice",
+                  "label": "Legal truth versus moral truth",
+                  "kind": "theme",
+                  "description": "The trial can establish facts and still miss the truth; the novel contrasts courtroom rhetoric with the inner confessions of Smerdyakov and Ivan."
+                },
+                {
+                  "id": "theme-russia",
+                  "label": "The Russian soul and the galloping troika",
+                  "kind": "theme",
+                  "description": "Zossima's monk and the prosecutor's Russia compete for the novel's vision of national destiny; the galloping troika is both a warning and an image of irreversible momentum."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "source": "fyodor", "target": "dmitri", "kind": "family", "label": "father of" },
+    { "source": "fyodor", "target": "ivan", "kind": "family", "label": "father of" },
+    { "source": "fyodor", "target": "alyosha", "kind": "family", "label": "father of" },
+    { "source": "fyodor", "target": "smerdyakov", "kind": "family", "label": "unacknowledged father of" },
+    { "source": "dmitri", "target": "ivan", "kind": "family", "label": "brother of" },
+    { "source": "dmitri", "target": "alyosha", "kind": "family", "label": "brother of" },
+    { "source": "ivan", "target": "alyosha", "kind": "family", "label": "brother of" },
+    { "source": "smerdyakov", "target": "dmitri", "kind": "family", "label": "half-brother of" },
+    { "source": "smerdyakov", "target": "ivan", "kind": "family", "label": "half-brother of" },
+    { "source": "smerdyakov", "target": "alyosha", "kind": "family", "label": "half-brother of" },
+    { "source": "snegiryov", "target": "ilusha", "kind": "family", "label": "father of" },
+    { "source": "dmitri", "target": "grushenka", "kind": "love", "label": "passionately loves" },
+    { "source": "grushenka", "target": "dmitri", "kind": "love", "label": "loves and torments" },
+    { "source": "dmitri", "target": "katerina", "kind": "love", "label": "betrothed to" },
+    { "source": "katerina", "target": "dmitri", "kind": "love", "label": "proudly devoted to" },
+    { "source": "ivan", "target": "katerina", "kind": "love", "label": "loves" },
+    { "source": "katerina", "target": "ivan", "kind": "love", "label": "drawn to" },
+    { "source": "fyodor", "target": "grushenka", "kind": "love", "label": "lusts after" },
+    { "source": "fyodor", "target": "dmitri", "kind": "love", "label": "rivals for Grushenka" },
+    { "source": "dmitri", "target": "ivan", "kind": "love", "label": "rivals for Katerina" },
+    { "source": "grushenka", "target": "katerina", "kind": "love", "label": "jealous rival of" },
+    { "source": "lise", "target": "alyosha", "kind": "love", "label": "childishly betrothed to" },
+    { "source": "alyosha", "target": "lise", "kind": "love", "label": "tenderly attached to" },
+    { "source": "zossima", "target": "alyosha", "kind": "mentors", "label": "spiritual mentor of" },
+    { "source": "zossima", "target": "paissy", "kind": "mentors", "label": "guides" },
+    { "source": "smerdyakov", "target": "fyodor", "kind": "serves", "label": "serves and murders" },
+    { "source": "grigory", "target": "fyodor", "kind": "serves", "label": "serves and defends" },
+    { "source": "smerdyakov", "target": "ivan", "kind": "conflict", "label": "blackmails and accuses" },
+    { "source": "ivan", "target": "smerdyakov", "kind": "conflict", "label": "denies complicity with" },
+    { "source": "katerina", "target": "grushenka", "kind": "conflict", "label": "humiliates" },
+    { "source": "ferapont", "target": "zossima", "kind": "conflict", "label": "opposes" },
+    { "source": "rakitin", "target": "alyosha", "kind": "conflict", "label": "mocks and exploits" },
+    { "source": "dmitri", "target": "grigory", "kind": "conflict", "label": "attacks" },
+    { "source": "ivan", "target": "fyodor", "kind": "conflict", "label": "despises" },
+    { "source": "kolya", "target": "ilusha", "kind": "conflict", "label": "tormented, then reconciled with" },
+    { "source": "fyodor", "target": "e4", "kind": "involves", "label": "joins the family gathering" },
+    { "source": "fyodor", "target": "e5", "kind": "involves", "label": "plays the buffoon" },
+    { "source": "fyodor", "target": "e8", "kind": "involves", "label": "provokes the scandal" },
+    { "source": "fyodor", "target": "e14", "kind": "involves", "label": "is confronted by Dmitri" },
+    { "source": "fyodor", "target": "e38", "kind": "involves", "label": "is watched from the garden" },
+    { "source": "fyodor", "target": "e41", "kind": "involves", "label": "is murdered before the arrest" },
+    { "source": "dmitri", "target": "e7", "kind": "involves", "label": "receives the elder's bow" },
+    { "source": "dmitri", "target": "e10", "kind": "involves", "label": "confesses to Alyosha" },
+    { "source": "dmitri", "target": "e14", "kind": "involves", "label": "attacks Grigory and confronts his father" },
+    { "source": "dmitri", "target": "e37", "kind": "involves", "label": "desperately seeks money" },
+    { "source": "dmitri", "target": "e38", "kind": "involves", "label": "enters the garden" },
+    { "source": "dmitri", "target": "e41", "kind": "involves", "label": "is arrested" },
+    { "source": "dmitri", "target": "e47", "kind": "involves", "label": "dreams of the babe" },
+    { "source": "dmitri", "target": "e56", "kind": "involves", "label": "reveals the escape plan" },
+    { "source": "dmitri", "target": "e68", "kind": "involves", "label": "is found guilty" },
+    { "source": "dmitri", "target": "e70", "kind": "involves", "label": "meets Katerina" },
+    { "source": "alyosha", "target": "e3", "kind": "involves", "label": "becomes Zossima's novice" },
+    { "source": "alyosha", "target": "e6", "kind": "involves", "label": "witnesses Zossima's ministry" },
+    { "source": "alyosha", "target": "e18", "kind": "involves", "label": "intervenes with the schoolboys" },
+    { "source": "alyosha", "target": "e21", "kind": "involves", "label": "visits the Snegiryovs" },
+    { "source": "alyosha", "target": "e22", "kind": "involves", "label": "sees the money trampled" },
+    { "source": "alyosha", "target": "e34", "kind": "involves", "label": "passes through crisis" },
+    { "source": "alyosha", "target": "e36", "kind": "involves", "label": "is renewed at the coffin" },
+    { "source": "alyosha", "target": "e50", "kind": "involves", "label": "reconciles the boys" },
+    { "source": "alyosha", "target": "e56", "kind": "involves", "label": "hears Mitya's secret" },
+    { "source": "alyosha", "target": "e61", "kind": "involves", "label": "brings news of the suicide" },
+    { "source": "alyosha", "target": "e71", "kind": "involves", "label": "delivers the speech at the stone" },
+    { "source": "ivan", "target": "e12", "kind": "involves", "label": "debates faith at table" },
+    { "source": "ivan", "target": "e13", "kind": "involves", "label": "drinks with his father" },
+    { "source": "ivan", "target": "e25", "kind": "involves", "label": "confesses unbelief" },
+    { "source": "ivan", "target": "e26", "kind": "involves", "label": "recites the children's sufferings" },
+    { "source": "ivan", "target": "e27", "kind": "involves", "label": "tells the Grand Inquisitor" },
+    { "source": "ivan", "target": "e28", "kind": "involves", "label": "receives Smerdyakov's hints" },
+    { "source": "ivan", "target": "e29", "kind": "involves", "label": "leaves for Moscow" },
+    { "source": "ivan", "target": "e58", "kind": "involves", "label": "interviews Smerdyakov" },
+    { "source": "ivan", "target": "e59", "kind": "involves", "label": "hears the confession" },
+    { "source": "ivan", "target": "e60", "kind": "involves", "label": "is visited by the Devil" },
+    { "source": "ivan", "target": "e61", "kind": "involves", "label": "breaks down after the suicide" },
+    { "source": "smerdyakov", "target": "e9", "kind": "involves", "label": "is born to Lizaveta" },
+    { "source": "smerdyakov", "target": "e11", "kind": "involves", "label": "serves at table" },
+    { "source": "smerdyakov", "target": "e24", "kind": "involves", "label": "sings with a guitar" },
+    { "source": "smerdyakov", "target": "e28", "kind": "involves", "label": "hints at murder" },
+    { "source": "smerdyakov", "target": "e29", "kind": "involves", "label": "receives Ivan's permission" },
+    { "source": "smerdyakov", "target": "e58", "kind": "involves", "label": "receives Ivan" },
+    { "source": "smerdyakov", "target": "e59", "kind": "involves", "label": "confesses the murder" },
+    { "source": "smerdyakov", "target": "e61", "kind": "involves", "label": "hangs himself" },
+    { "source": "katerina", "target": "e10", "kind": "involves", "label": "is the subject of Mitya's confession" },
+    { "source": "katerina", "target": "e20", "kind": "involves", "label": "confronts Grushenka" },
+    { "source": "katerina", "target": "e22", "kind": "involves", "label": "sends money to Snegiryov" },
+    { "source": "katerina", "target": "e57", "kind": "involves", "label": "wavers before the trial" },
+    { "source": "katerina", "target": "e64", "kind": "involves", "label": "testifies and betrays Mitya" },
+    { "source": "katerina", "target": "e70", "kind": "involves", "label": "meets Mitya" },
+    { "source": "grushenka", "target": "e10", "kind": "involves", "label": "is the object of Mitya's passion" },
+    { "source": "grushenka", "target": "e20", "kind": "involves", "label": "is confronted by Katerina" },
+    { "source": "grushenka", "target": "e35", "kind": "involves", "label": "tells the story of the onion" },
+    { "source": "grushenka", "target": "e39", "kind": "involves", "label": "leaves for Mokroe" },
+    { "source": "grushenka", "target": "e40", "kind": "involves", "label": "reunites with Mitya and her first lover" },
+    { "source": "grushenka", "target": "e47", "kind": "involves", "label": "testifies for Mitya" },
+    { "source": "grushenka", "target": "e54", "kind": "involves", "label": "is transformed by grief" },
+    { "source": "zossima", "target": "e3", "kind": "involves", "label": "accepts Alyosha as novice" },
+    { "source": "zossima", "target": "e6", "kind": "involves", "label": "receives the faithful" },
+    { "source": "zossima", "target": "e7", "kind": "involves", "label": "bows to Dmitri" },
+    { "source": "zossima", "target": "e16", "kind": "involves", "label": "blesses the monks" },
+    { "source": "zossima", "target": "e30", "kind": "involves", "label": "teaches on his deathbed" },
+    { "source": "zossima", "target": "e31", "kind": "involves", "label": "recounts his conversion" },
+    { "source": "zossima", "target": "e32", "kind": "involves", "label": "lays out his ethic" },
+    { "source": "zossima", "target": "e33", "kind": "involves", "label": "his body corrupts" },
+    { "source": "lise", "target": "e15", "kind": "involves", "label": "writes to Alyosha" },
+    { "source": "lise", "target": "e23", "kind": "involves", "label": "renews intimacy with Alyosha" },
+    { "source": "lise", "target": "e55", "kind": "involves", "label": "turns to cruelty" },
+    { "source": "snegiryov", "target": "e18", "kind": "involves", "label": "is humiliated by Dmitri" },
+    { "source": "snegiryov", "target": "e21", "kind": "involves", "label": "receives Alyosha in poverty" },
+    { "source": "snegiryov", "target": "e22", "kind": "involves", "label": "tramples the money" },
+    { "source": "snegiryov", "target": "e53", "kind": "involves", "label": "watches Ilusha die" },
+    { "source": "snegiryov", "target": "e71", "kind": "involves", "label": "mourns at the funeral" },
+    { "source": "ilusha", "target": "e18", "kind": "involves", "label": "is bullied" },
+    { "source": "ilusha", "target": "e21", "kind": "involves", "label": "bites Alyosha" },
+    { "source": "ilusha", "target": "e50", "kind": "involves", "label": "is reconciled with the boys" },
+    { "source": "ilusha", "target": "e53", "kind": "involves", "label": "dies" },
+    { "source": "ilusha", "target": "e71", "kind": "involves", "label": "is buried" },
+    { "source": "kolya", "target": "e49", "kind": "involves", "label": "is introduced" },
+    { "source": "kolya", "target": "e50", "kind": "involves", "label": "reconciles with Ilusha" },
+    { "source": "kolya", "target": "e51", "kind": "involves", "label": "tells of the lost dog" },
+    { "source": "kolya", "target": "e52", "kind": "involves", "label": "visits Ilusha" },
+    { "source": "kolya", "target": "e71", "kind": "involves", "label": "leads the boys at the stone" },
+    { "source": "rakitin", "target": "e34", "kind": "involves", "label": "leads Alyosha to Grushenka" },
+    { "source": "rakitin", "target": "e35", "kind": "involves", "label": "witnesses Grushenka's story" },
+    { "source": "hohlakov", "target": "e6", "kind": "involves", "label": "brings her doubt to Zossima" },
+    { "source": "hohlakov", "target": "e19", "kind": "involves", "label": "hosts Alyosha" },
+    { "source": "hohlakov", "target": "e23", "kind": "involves", "label": "nurses Katerina and promotes Lise" },
+    { "source": "perhotin", "target": "e42", "kind": "involves", "label": "raises the alarm" },
+    { "source": "perhotin", "target": "e62", "kind": "involves", "label": "testifies at the trial" },
+    { "source": "miusov", "target": "e4", "kind": "involves", "label": "arrives at the monastery" },
+    { "source": "miusov", "target": "e8", "kind": "involves", "label": "is scandalized at dinner" },
+    { "source": "samsonov", "target": "e37", "kind": "involves", "label": "refuses Mitya's request" },
+    { "source": "grigory", "target": "e9", "kind": "involves", "label": "raises Smerdyakov" },
+    { "source": "grigory", "target": "e14", "kind": "involves", "label": "is attacked by Dmitri" },
+    { "source": "grigory", "target": "e38", "kind": "involves", "label": "is struck in the garden" },
+    { "source": "grigory", "target": "e42", "kind": "involves", "label": "gives evidence" },
+    { "source": "paissy", "target": "e33", "kind": "involves", "label": "reads the Gospel over the body" },
+    { "source": "paissy", "target": "e30", "kind": "involves", "label": "attends Zossima" },
+    { "source": "ferapont", "target": "e16", "kind": "involves", "label": "embodies rival sanctity" },
+    { "source": "ferapont", "target": "e33", "kind": "involves", "label": "gloats over the corruption" },
+    { "source": "e1", "target": "b1c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e1", "target": "b1c2", "kind": "occurs", "label": "continues in" },
+    { "source": "e2", "target": "b1c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e2", "target": "b1c2", "kind": "occurs", "label": "begins in" },
+    { "source": "e3", "target": "b1c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e3", "target": "b1c5", "kind": "occurs", "label": "is explained in" },
+    { "source": "e4", "target": "b2c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e5", "target": "b2c2", "kind": "occurs", "label": "occurs in" },
+    { "source": "e6", "target": "b2c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e6", "target": "b2c4", "kind": "occurs", "label": "continues in" },
+    { "source": "e7", "target": "b2c6", "kind": "occurs", "label": "occurs in" },
+    { "source": "e8", "target": "b2c8", "kind": "occurs", "label": "occurs in" },
+    { "source": "e9", "target": "b3c1", "kind": "occurs", "label": "begins in" },
+    { "source": "e9", "target": "b3c2", "kind": "occurs", "label": "is told in" },
+    { "source": "e10", "target": "b3c3", "kind": "occurs", "label": "begins in" },
+    { "source": "e10", "target": "b3c4", "kind": "occurs", "label": "continues in" },
+    { "source": "e10", "target": "b3c5", "kind": "occurs", "label": "climaxes in" },
+    { "source": "e11", "target": "b3c6", "kind": "occurs", "label": "occurs in" },
+    { "source": "e12", "target": "b3c7", "kind": "occurs", "label": "occurs in" },
+    { "source": "e13", "target": "b3c8", "kind": "occurs", "label": "occurs in" },
+    { "source": "e14", "target": "b3c9", "kind": "occurs", "label": "occurs in" },
+    { "source": "e14", "target": "b3c10", "kind": "occurs", "label": "continues in" },
+    { "source": "e15", "target": "b3c11", "kind": "occurs", "label": "occurs in" },
+    { "source": "e16", "target": "b4c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e17", "target": "b4c2", "kind": "occurs", "label": "occurs in" },
+    { "source": "e18", "target": "b4c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e19", "target": "b4c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e20", "target": "b4c5", "kind": "occurs", "label": "occurs in" },
+    { "source": "e21", "target": "b4c6", "kind": "occurs", "label": "occurs in" },
+    { "source": "e22", "target": "b4c7", "kind": "occurs", "label": "occurs in" },
+    { "source": "e23", "target": "b5c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e24", "target": "b5c2", "kind": "occurs", "label": "occurs in" },
+    { "source": "e25", "target": "b5c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e26", "target": "b5c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e27", "target": "b5c5", "kind": "occurs", "label": "occurs in" },
+    { "source": "e28", "target": "b5c6", "kind": "occurs", "label": "occurs in" },
+    { "source": "e29", "target": "b5c7", "kind": "occurs", "label": "occurs in" },
+    { "source": "e30", "target": "b6c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e31", "target": "b6c2", "kind": "occurs", "label": "occurs in" },
+    { "source": "e32", "target": "b6c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e33", "target": "b7c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e34", "target": "b7c2", "kind": "occurs", "label": "occurs in" },
+    { "source": "e35", "target": "b7c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e36", "target": "b7c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e37", "target": "b8c1", "kind": "occurs", "label": "begins in" },
+    { "source": "e37", "target": "b8c2", "kind": "occurs", "label": "continues in" },
+    { "source": "e37", "target": "b8c3", "kind": "occurs", "label": "continues in" },
+    { "source": "e38", "target": "b8c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e39", "target": "b8c5", "kind": "occurs", "label": "occurs in" },
+    { "source": "e40", "target": "b8c6", "kind": "occurs", "label": "begins in" },
+    { "source": "e40", "target": "b8c7", "kind": "occurs", "label": "continues in" },
+    { "source": "e41", "target": "b8c8", "kind": "occurs", "label": "occurs in" },
+    { "source": "e42", "target": "b9c1", "kind": "occurs", "label": "begins in" },
+    { "source": "e42", "target": "b9c2", "kind": "occurs", "label": "continues in" },
+    { "source": "e43", "target": "b9c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e44", "target": "b9c4", "kind": "occurs", "label": "begins in" },
+    { "source": "e44", "target": "b9c5", "kind": "occurs", "label": "continues in" },
+    { "source": "e45", "target": "b9c6", "kind": "occurs", "label": "occurs in" },
+    { "source": "e46", "target": "b9c7", "kind": "occurs", "label": "occurs in" },
+    { "source": "e47", "target": "b9c8", "kind": "occurs", "label": "occurs in" },
+    { "source": "e48", "target": "b9c9", "kind": "occurs", "label": "occurs in" },
+    { "source": "e49", "target": "b10c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e50", "target": "b10c2", "kind": "occurs", "label": "begins in" },
+    { "source": "e50", "target": "b10c3", "kind": "occurs", "label": "continues in" },
+    { "source": "e51", "target": "b10c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e52", "target": "b10c5", "kind": "occurs", "label": "begins in" },
+    { "source": "e52", "target": "b10c6", "kind": "occurs", "label": "continues in" },
+    { "source": "e53", "target": "b10c7", "kind": "occurs", "label": "occurs in" },
+    { "source": "e54", "target": "b11c1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e55", "target": "b11c2", "kind": "occurs", "label": "begins in" },
+    { "source": "e55", "target": "b11c3", "kind": "occurs", "label": "continues in" },
+    { "source": "e56", "target": "b11c4", "kind": "occurs", "label": "occurs in" },
+    { "source": "e57", "target": "b11c5", "kind": "occurs", "label": "occurs in" },
+    { "source": "e58", "target": "b11c6", "kind": "occurs", "label": "begins in" },
+    { "source": "e58", "target": "b11c7", "kind": "occurs", "label": "continues in" },
+    { "source": "e59", "target": "b11c8", "kind": "occurs", "label": "occurs in" },
+    { "source": "e60", "target": "b11c9", "kind": "occurs", "label": "occurs in" },
+    { "source": "e61", "target": "b11c10", "kind": "occurs", "label": "occurs in" },
+    { "source": "e62", "target": "b12c1", "kind": "occurs", "label": "begins in" },
+    { "source": "e62", "target": "b12c2", "kind": "occurs", "label": "continues in" },
+    { "source": "e63", "target": "b12c3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e64", "target": "b12c4", "kind": "occurs", "label": "begins in" },
+    { "source": "e64", "target": "b12c5", "kind": "occurs", "label": "climaxes in" },
+    { "source": "e65", "target": "b12c6", "kind": "occurs", "label": "begins in" },
+    { "source": "e65", "target": "b12c7", "kind": "occurs", "label": "continues in" },
+    { "source": "e65", "target": "b12c8", "kind": "occurs", "label": "continues in" },
+    { "source": "e65", "target": "b12c9", "kind": "occurs", "label": "climaxes in" },
+    { "source": "e66", "target": "b12c10", "kind": "occurs", "label": "begins in" },
+    { "source": "e66", "target": "b12c11", "kind": "occurs", "label": "continues in" },
+    { "source": "e66", "target": "b12c12", "kind": "occurs", "label": "continues in" },
+    { "source": "e67", "target": "b12c13", "kind": "occurs", "label": "occurs in" },
+    { "source": "e68", "target": "b12c14", "kind": "occurs", "label": "occurs in" },
+    { "source": "e69", "target": "epc1", "kind": "occurs", "label": "occurs in" },
+    { "source": "e70", "target": "epc2", "kind": "occurs", "label": "occurs in" },
+    { "source": "e71", "target": "epc3", "kind": "occurs", "label": "occurs in" },
+    { "source": "e7", "target": "e41", "kind": "causes", "label": "foreshadows Mitya's passion and arrest" },
+    { "source": "e10", "target": "e38", "kind": "causes", "label": "fuels the father-son quarrel" },
+    { "source": "e14", "target": "e41", "kind": "causes", "label": "makes Mitya the prime suspect" },
+    { "source": "e20", "target": "e57", "kind": "causes", "label": "wounds Katerina's pride" },
+    { "source": "e26", "target": "e27", "kind": "causes", "label": "leads into the poem" },
+    { "source": "e28", "target": "e29", "kind": "causes", "label": "prompts Ivan's departure" },
+    { "source": "e29", "target": "e59", "kind": "causes", "label": "makes Ivan complicit" },
+    { "source": "e37", "target": "e39", "kind": "causes", "label": "ends in Mokroe" },
+    { "source": "e38", "target": "e41", "kind": "causes", "label": "supplies the evidence" },
+    { "source": "e39", "target": "e40", "kind": "causes", "label": "takes Mitya to Mokroe" },
+    { "source": "e40", "target": "e41", "kind": "causes", "label": "leads to the arrest" },
+    { "source": "e57", "target": "e64", "kind": "causes", "label": "produces the catastrophe" },
+    { "source": "e59", "target": "e61", "kind": "causes", "label": "drives Smerdyakov to suicide" },
+    { "source": "e60", "target": "e61", "kind": "causes", "label": "breaks Ivan" },
+    { "source": "e64", "target": "e68", "kind": "causes", "label": "seals the verdict" },
+    { "source": "e68", "target": "e69", "kind": "causes", "label": "prompts the escape plan" },
+    { "source": "e33", "target": "e34", "kind": "causes", "label": "triggers the crisis" },
+    { "source": "e34", "target": "e36", "kind": "causes", "label": "turns into renewal" },
+    { "source": "e35", "target": "e36", "kind": "causes", "label": "prepares Alyosha's renewal" },
+    { "source": "e5", "target": "e8", "kind": "causes", "label": "sets the tone of scandal" },
+    { "source": "theme-theodicy", "target": "b5c4", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-theodicy", "target": "b2c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-theodicy", "target": "b9c8", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-theodicy", "target": "b10c7", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-theodicy", "target": "epc3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-freedom", "target": "b5c5", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-freedom", "target": "b2c5", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-freedom", "target": "b5c6", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-freedom", "target": "b6c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-activelove", "target": "b2c4", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-activelove", "target": "b6c1", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-activelove", "target": "b6c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-activelove", "target": "b4c6", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-activelove", "target": "epc3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-doubt", "target": "b11c9", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-doubt", "target": "b5c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-doubt", "target": "b7c2", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-doubt", "target": "b12c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-sensuality", "target": "b3c5", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-sensuality", "target": "b3c8", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-sensuality", "target": "b5c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-sensuality", "target": "b8c7", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-parricide", "target": "b1c1", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-parricide", "target": "b3c9", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-parricide", "target": "b11c8", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-parricide", "target": "b12c13", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-parricide", "target": "b12c14", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-suffering", "target": "b9c8", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-suffering", "target": "b11c4", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-suffering", "target": "b8c8", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-suffering", "target": "epc2", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-pride", "target": "b4c5", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-pride", "target": "b4c7", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-pride", "target": "b11c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-pride", "target": "b3c4", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-memory", "target": "epc3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-memory", "target": "b10c5", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-memory", "target": "b7c4", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-justice", "target": "b12c1", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-justice", "target": "b12c6", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-justice", "target": "b12c14", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-justice", "target": "b9c7", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-justice", "target": "epc2", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-russia", "target": "b6c3", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-russia", "target": "b12c9", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-russia", "target": "b12c7", "kind": "grounds", "label": "grounded in" },
+    { "source": "theme-russia", "target": "b5c5", "kind": "grounds", "label": "grounded in" }
+  ]
+}

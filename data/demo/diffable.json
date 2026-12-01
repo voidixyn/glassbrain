@@ -1,6 +1,6 @@
 [
   ["glassbrain-src/1-early", "glassbrain-src/2-later"],
-  ["boards/1-docs", "boards/2-client", "boards/3-linked"],
-  ["citations/1-2022", "citations/2-2026"],
+  ["boards/1-inventories", "boards/2-merged", "boards/3-linked"],
+  ["agent-plan/1-plan", "agent-plan/2-revised"],
   ["agent-stack/1-skeleton", "agent-stack/2-filled"]
 ]

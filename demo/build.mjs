@@ -11,7 +11,7 @@
  * committed) a full build inlines into the page word for word. So the published one takes only the datasets named below:
  * a new publishable dataset must be named here.
  */
-const PUBLIC = ['boards', 'agent-stack', 'flask', 'agent-plan', 'how-agents-work', 'citations', 'graphify-flask', 'mcp-wiki', 'glassbrain-src'];
+const PUBLIC = ['boards', 'agent-stack', 'flask', 'agent-plan', 'karamazov', 'graphify-flask', 'mcp-wiki', 'glassbrain-src'];
 const isPublic = process.argv.includes('--public');
 import esbuild from 'esbuild';
 import { readingDocument, graphStats } from './readable.mjs';
@@ -101,36 +101,43 @@ const bundle = await esbuild.build({
 const js = bundle.outputFiles[0].text;
 
 // Both pages can open directly from disk. Only the reading demo carries Markdown.
-const readingCases = ['flask', 'agent-plan', 'how-agents-work'];
-const readingData = Object.fromEntries(Object.entries(data).filter(([p]) => readingCases.includes(p.split('/')[0])));
+const readingCases = ['flask', 'karamazov', 'agent-stack', 'agent-plan'];
 const documents = {};
-for (const project of readingCases) {
+for (const project of ['boards', ...readingCases]) {
   const dir = path.join(root, 'data/reading-demo', project);
   const run = file => JSON.parse(fs.readFileSync(path.join(dir, file + '-run.json'), 'utf8'));
-  const on = run('graph'), off = run('markdown');
-  const graphName = on.file, markdownName = off.file;
-  const markdown = fs.readFileSync(path.join(dir, markdownName), 'utf8');
+  const on = run('graph');
+  const profilePath = project + '/_profile.json';
+  const metadata = JSON.parse(data[profilePath]);
+  const tasks = [metadata.demo.prompt, metadata.demo.followUp].filter(Boolean);
+  if (on.turns.length !== tasks.length || tasks.some((p, i) => p.en !== on.turns[i].prompt)) {
+    throw new Error(project + ': displayed graph prompts differ from the recording');
+  }
+  metadata.demo.runModel = on.model;
+  data[profilePath] = JSON.stringify(metadata);
+  if (!readingCases.includes(project)) continue;
+  const off = run('markdown');
   const paths = versionPaths.filter(v => v.startsWith(project + '/'));
   const { versions, profile, layouts } = load(path.join(root_demo, paths.length === 1 ? paths[0] : project));
-  const message = r => r.prompt.replace(/^"([\s\S]*)"$/, '$1');
-  const prompt = message(on), markdownPrompt = message(off);
-  const mdPrefix = 'In a detailed Markdown document,';
-  const task = markdownPrompt.slice(mdPrefix.length + 1);
-  const graphPrefix = prompt.slice(0, -(task.length + 1));
-  if (!task || markdownPrompt !== mdPrefix + ' ' + task || prompt !== graphPrefix + ' ' + task ||
-      !graphPrefix.startsWith('Using `npx glassbrain`') || prompt !== profile?.demo?.prompt?.en) {
-    throw new Error(project + ': the demo prompt and the two recorded tasks must match');
-  }
+  if (off.turns.length !== tasks.length) throw new Error(project + ': missing recorded turn');
+  const turns = tasks.map((prompt, i) => {
+    const mdPrompt = i ? prompt.en : 'In a Markdown document\n' + prompt.en.slice(prompt.en.indexOf('\n') + 1);
+    if (off.turns[i].prompt !== mdPrompt) throw new Error(project + ': recorded prompts differ');
+    const file = off.turns[i].file;
+    const markdown = fs.readFileSync(path.join(dir, file), 'utf8');
+    return { graphTurn: on.turns[i], markdownTurn: off.turns[i], file, markdown, ...readingDocument(markdown) };
+  });
   const counts = {};
   for (const v of versions) {
     const config = v.profile ?? profile;
     counts[v.name] = graphStats(parseSources(v.sources, profileFromJson(project, config)), config);
   }
   documents[project] = {
-    on: on.reply, off: off.reply, graphName, markdownName, graphPrefix, mdPrefix, task, markdown, ...readingDocument(markdown),
-    graphStats: counts, graph: { title: project, versions, profile, layouts, start: { at: versions.length - 1, compare: false } },
+    graphName: on.file, graphModel: on.model, markdownModel: off.model, turns, graphStats: counts,
+    graph: { title: project, versions, profile, layouts, display: profile.demo.view, start: { at: versions.length - 1, compare: turns.length > 1 } },
   };
 }
+const readingData = Object.fromEntries(Object.entries(data).filter(([p]) => readingCases.includes(p.split('/')[0])));
 const viewerJs = (await esbuild.build({
   entryPoints: [path.join(root, 'cli/viewer.tsx')], bundle: true, write: false, format: 'iife',
   jsx: 'automatic', minify: true, target: ['es2020'], legalComments: 'eof',

@@ -1,0 +1,382 @@
+{
+  "name": "Offline-First Shared Notes — Full Sync Plan (revised)",
+  "nodes": [
+    {
+      "id": "sync-plan",
+      "label": "Offline-First Shared Notes — Full Sync Plan (revised)",
+      "kind": "plan",
+      "description": "A concrete sync plan for a shared note edited offline by Alice and Bob, then reconnected one after the other.\n\nThe note is a CRDT document. Each device keeps a replica plus a durable outbox; the server keeps a canonical op log, a snapshot, and per-client acknowledgements. Merge is deterministic everywhere, so the order of reconnection changes what each person sees *during* the sync but never the final document.\n\n**Revision:** the server saves Alice's push, but her acknowledgement is lost. Alice retries the same ops; Step 3b shows the duplicate-safe retry and what Alice sees.\n\nStart with [the model and scenario](node:foundations), then walk [the timeline](node:timeline). The exact conflict rules live in [conflict resolution](node:merge), and the promises are in [guarantees](node:guarantees).",
+      "children": [
+        {
+          "id": "foundations",
+          "label": "Model and scenario",
+          "kind": "area",
+          "description": "The data model both devices and the server share, followed by the concrete starting point for Alice and Bob.",
+          "children": [
+            {
+              "id": "data-model",
+              "label": "Data model and replicas",
+              "kind": "area",
+              "description": "Note `note-42` is replicated on Alice's laptop, Bob's phone, and the server. Every replica stores the same three things: the document, a version vector, and a durable outbox. The server additionally stores the append-only log and one ack vector per client. Merge code is identical on clients and server; the server never invents a user-visible conflict policy.",
+              "children": [
+                {
+                  "id": "doc-state",
+                  "label": "Note document",
+                  "kind": "concept",
+                  "description": "The note is CRDT text plus LWW metadata. The body is a sequence of characters or blocks with stable IDs `(actor, counter)`; the title is a last-writer-wins register. The baseline seed ops are `srv:1` (title), `srv:2` (body block `Packing:\\n- passport`), and `srv:3` (body block `- charger`)."
+                },
+                {
+                  "id": "op-model",
+                  "label": "Operations and stable IDs",
+                  "kind": "concept",
+                  "description": "Every local change becomes an immutable op: `insert`, `delete`, `set-title` (and `format` when rich text is added). Each op carries an actor (`alice`, `bob`, `srv`), a per-actor counter, a Lamport timestamp, and an anchor or dependency. Deletes write tombstones instead of erasing history.\n\nThe pair `(actor, counter)` is unique and is the idempotency key: a retry resends the same IDs, and an already-seen pair is a no-op. Stable IDs make replay, diffing, and deduplication exact."
+                },
+                {
+                  "id": "version-vector",
+                  "label": "Version vector (causal frontier)",
+                  "kind": "concept",
+                  "description": "A map from actor to the highest contiguous counter seen, for example `{srv:3, alice:3, bob:3}`. Peers exchange vectors to request only missing ranges. The server stores one ack vector per client; each device stores its own vector plus the last server ack it received."
+                },
+                {
+                  "id": "outbox",
+                  "label": "Durable outbox",
+                  "kind": "concept",
+                  "description": "Each device persists unsent ops alongside the document. An op leaves the outbox only after the server acknowledges a vector that covers it. If the ack is lost, the ops stay queued and are retried with the same `(actor, counter)` IDs; a retry is not a new edit. Resending after a crash or lost ack is safe because server appends are idempotent."
+                },
+                {
+                  "id": "server",
+                  "label": "Server store",
+                  "kind": "concept",
+                  "description": "The server keeps (a) the append-only op log, (b) a current CRDT snapshot, (c) each client's ack vector, and (d) the pending delta for offline clients. On receipt it validates dependencies, checks `(actor, counter)` for duplicates, appends only unseen ops, merges, acks the sender, and broadcasts genuinely new ops to other online clients. A retry that is already stored gets the current ack but is not appended, merged again, or re-broadcast. The server is authoritative for durability, not for conflict policy."
+                }
+              ]
+            },
+            {
+              "id": "scenario",
+              "label": "Scenario: Alice, Bob, and note-42",
+              "kind": "area",
+              "description": "Both devices start fully synced at baseline v1. Both go offline before editing, so their changes are concurrent. Alice reconnects first, Bob second. No other writers are involved. During Alice's first reconnect the server saves her push but her ack is lost, so she retries before Bob returns.",
+              "children": [
+                {
+                  "id": "cast",
+                  "label": "Cast and starting point",
+                  "kind": "concept",
+                  "description": "Alice edits on laptop actor `alice`. Bob edits on phone actor `bob`. Server actor `srv` holds the canonical log. At the start both clients are online and have pulled v1 for `note-42`. They then both lose network."
+                },
+                {
+                  "id": "baseline",
+                  "label": "Baseline v1",
+                  "kind": "concept",
+                  "description": "The shared starting document:\n\n```\ntitle: Weekend trip\n\nPacking:\n- passport\n- charger\n```\n\nServer state vector `{srv:3}`, log `srv:1–3`. Alice and Bob each hold the same document with the same vector and an empty outbox."
+                },
+                {
+                  "id": "assumptions",
+                  "label": "Assumptions and non-goals",
+                  "kind": "concept",
+                  "description": "Assumes one active device per actor, plain text plus simple metadata, and no schema migration during the sync. Network delivery may duplicate, delay, or reorder messages, including acknowledgements; devices may crash. Attachments, permissions, and rich-text formatting need their own CRDT rules and are out of scope for this note."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "timeline",
+          "label": "Sync timeline",
+          "kind": "area",
+          "description": "Steps 0–6, plus Step 3b for a lost acknowledgement and retry. Each step lists the server, Alice's replica, Bob's replica, and what each person sees. Network state is explicit because reconnection order and lost acks affect interim views but not the final document.",
+          "children": [
+            {
+              "id": "phase-a",
+              "label": "Phase A — Shared baseline (online)",
+              "kind": "phase",
+              "description": "Both clients are online and have acknowledged v1. There are no pending ops anywhere.",
+              "children": [
+                {
+                  "id": "step-0",
+                  "label": "Step 0 — Baseline v1",
+                  "kind": "step",
+                  "description": "**Network:** both online; no pending ops.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | title `Weekend trip`; body `Packing:\\n- passport\\n- charger` | `{srv:3}` | log `srv:1–3`; acks Alice `{srv:3}`, Bob `{srv:3}` |\n| Alice | same document | `{srv:3}` | outbox empty |\n| Bob | same document | `{srv:3}` | outbox empty |\n\n**Alice sees:** title `Weekend trip` and two bullets. **Bob sees:** exactly the same. Both show a synced badge."
+                }
+              ]
+            },
+            {
+              "id": "phase-b",
+              "label": "Phase B — Offline divergence",
+              "kind": "phase",
+              "description": "Both devices lose network before either offline edit. They edit from the same v1, so neither change includes the other's causal context.",
+              "children": [
+                {
+                  "id": "step-1-alice",
+                  "label": "Step 1 — Alice edits offline",
+                  "kind": "step",
+                  "description": "**Network:** both devices offline. The server still holds v1 and hears nothing.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | v1: title `Weekend trip`; body `Packing:\\n- passport\\n- charger` | `{srv:3}` | log `srv:1–3`; acks Alice and Bob both `{srv:3}` |\n| Alice | title `Weekend trip — final`; body `Packing:\\n- passport + visa\\n- charger\\n- adapter` | `{srv:3, alice:3}` | outbox `a1` set-title L4; `a2` insert ` + visa` after `passport` L5; `a3` insert `\\n- adapter` after `charger` L6 |\n| Bob | still v1 | `{srv:3}` | outbox empty; has not edited yet |\n\n**Alice sees:** her edited note with three bullets. **Bob sees:** the untouched baseline. Neither sees the other's work."
+                },
+                {
+                  "id": "step-2-bob",
+                  "label": "Step 2 — Bob edits offline",
+                  "kind": "step",
+                  "description": "**Network:** both still offline. Bob edits from v1, not from Alice's document.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | v1 unchanged | `{srv:3}` | log `srv:1–3`; no client edits |\n| Alice | unchanged from step 1 | `{srv:3, alice:3}` | outbox `a1–a3` |\n| Bob | title `Weekend Trip (Bob)`; body `Packing:\\n- passport (expires 2027)\\n- charger\\n- sunscreen` | `{srv:3, bob:3}` | outbox `b1` set-title L4; `b2` insert ` (expires 2027)` after `passport` L5; `b3` insert `\\n- sunscreen` after `charger` L6 |\n\n**Alice sees:** her version with ` + visa` and `- adapter`. **Bob sees:** his version with the expiry note and `- sunscreen`. **Server sees:** only the baseline."
+                }
+              ]
+            },
+            {
+              "id": "phase-c",
+              "label": "Phase C — Staggered reconnection",
+              "kind": "phase",
+              "description": "Alice reconnects first. The server merges and stores her branch, but the acknowledgement is lost, so Alice retries; the retry is deduplicated. Bob reconnects second, and the server merges his concurrent branch on top. Each push is a delta request plus an ack by version vector.",
+              "children": [
+                {
+                  "id": "step-3-alice",
+                  "label": "Step 3 — Alice reconnects; ack lost",
+                  "kind": "step",
+                  "description": "**Network:** Alice reconnects; Bob remains offline.\n\n1. Alice sends `hello` with `{srv:3, alice:3}` and outbox `a1–a3`.\n2. Server validates dependencies (all anchor to `srv:2` or `srv:3`), appends `a1–a3`, merges them, and advances to v2.\n3. Server sends the acknowledgement `{srv:3, alice:3}`, but the ack is lost in transit before Alice receives it. Alice cannot tell whether the push was saved, so she keeps `a1–a3` in her outbox and shows a pending badge.\n4. Server queues `a1–a3` for Bob, or Bob will request them by vector on reconnect.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | v2: title `Weekend trip — final`; body `Packing:\\n- passport + visa\\n- charger\\n- adapter` | `{srv:3, alice:3}` | log `srv:1–3, a1–a3`; ack Alice v2 written but lost; Bob ack v1; pending for Bob `a1–a3` |\n| Alice | same as server v2 | `{srv:3, alice:3}` | outbox `a1–a3`; pending badge because the ack was not received |\n| Bob | his own v1 plus offline edits | `{srv:3, bob:3}` | outbox `b1–b3`; offline |\n\n**Alice sees:** title `Weekend trip — final` and three bullets, exactly once each, with a pending badge. Her local document already has ` + visa` and `- adapter`; nothing was duplicated locally. **Bob sees:** his own title and two edited bullets; nothing from Alice yet. The server snapshot already contains Alice's changes once."
+                },
+                {
+                  "id": "step-3b-retry",
+                  "label": "Step 3b — Alice retries; duplicate suppressed",
+                  "kind": "step",
+                  "description": "**Network:** Alice reconnects again (or an ack timeout triggers a retry); Bob is still offline.\n\n1. Alice resends the same ops `a1–a3` with the same `(actor, counter)` IDs and the same vector `{srv:3, alice:3}`. She does not renumber them or create new text.\n2. Server checks each `(actor, counter)` against the log. `a1`, `a2`, and `a3` are already present, so the server performs no append, no second merge, and no version advance.\n3. Server returns the current ack `{srv:3, alice:3}`. The retry is idempotent: the stored version stays v2 and the log still contains `a1–a3` exactly once.\n4. Alice receives the ack, clears `a1–a3` from her outbox, and flips the badge from pending to synced.\n5. The server does not broadcast duplicate ops to Bob. Even if a duplicate arrived at a client, that client would ignore it by `(actor, counter)`.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | v2 unchanged | `{srv:3, alice:3}` | log `srv:1–3, a1–a3` once; ack Alice v2 delivered; pending for Bob `a1–a3` |\n| Alice | same v2 | `{srv:3, alice:3}` | outbox empty; synced badge |\n| Bob | his offline draft | `{srv:3, bob:3}` | outbox `b1–b3`; offline |\n\n**Alice sees:** exactly one ` + visa` and one `- adapter`, unchanged from before the retry; only the badge changes from pending to synced. There is no duplicate title write, no second insertion, and no new version. Duplicate prevention comes from the unique `(actor, counter)` key on the server plus the client reusing the same op IDs on retry."
+                },
+                {
+                  "id": "step-4-bob",
+                  "label": "Step 4 — Bob reconnects second",
+                  "kind": "step",
+                  "description": "**Network:** Bob reconnects after Alice's retry succeeded; Alice stays online. Bob has not seen Alice's ops, so `b1–b3` are concurrent with `a1–a3`.\n\n1. Bob sends `hello` with `{srv:3, bob:3}` and outbox `b1–b3`.\n2. Server sees Bob is missing `a1–a3` and appends `b1–b3` to the v2 log. CRDT merge is commutative and idempotent, so this is identical to merging both offline branches at once.\n3. Merge rules run (see [conflict resolution](node:merge) and [converged note](node:final-note)):\n   - **Title:** `a1` and `b1` are both L4. Greater `(Lamport, actorId)` wins, so Bob's `Weekend Trip (Bob)` beats Alice's `Weekend trip — final`. Both writes stay in history.\n   - **Same anchor:** `a2` and `b2` both insert after `passport` at L5. Sibling inserts sort by `(Lamport, actorId)` ascending: Alice then Bob, giving `passport + visa (expires 2027)`.\n   - **Tail:** `a3` and `b3` both append after `charger` at L6. The same ordering gives `- adapter` then `- sunscreen`.\n   - No deletes occur in this scenario, so no tombstones are involved here.\n4. Server advances to v3, acks Bob at v3, and sends Bob the missing `a1–a3` exactly once.\n5. Bob merges Alice's ops locally and clears his outbox. The server also broadcasts `b1–b3` to Alice, who merges them.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | v3: title `Weekend Trip (Bob)`; body `Packing:\\n- passport + visa (expires 2027)\\n- charger\\n- adapter\\n- sunscreen` | `{srv:3, alice:3, bob:3}` | log `srv:1–3, a1–a3, b1–b3`; both acks v3; no pending |\n| Alice | same v3 | `{srv:3, alice:3, bob:3}` | outbox empty |\n| Bob | same v3 | `{srv:3, alice:3, bob:3}` | outbox empty |\n\n**Alice sees:** her title is replaced by Bob's when `b1` arrives, and the bullets gain Bob's ` (expires 2027)` and `- sunscreen`; no text is lost. **Bob sees:** Alice's ` + visa` and `- adapter` appear; his own edits remain. Both now show the same note, although Alice may notice a title change and a brief merge animation."
+                }
+              ]
+            },
+            {
+              "id": "phase-d",
+              "label": "Phase D — Convergence and verification",
+              "kind": "phase",
+              "description": "Both clients are caught up. The plan verifies that every store materializes the same document and that the history still explains how it got there.",
+              "children": [
+                {
+                  "id": "step-5-converged",
+                  "label": "Step 5 — Both replicas converge",
+                  "kind": "step",
+                  "description": "**Network:** both online, fully caught up.\n\n| Store | Document | Version vector | Log / outbox |\n|---|---|---|---|\n| Server | v3 snapshot | `{srv:3, alice:3, bob:3}` | full log; acks both v3 |\n| Alice | v3 replica | `{srv:3, alice:3, bob:3}` | outbox empty |\n| Bob | v3 replica | `{srv:3, alice:3, bob:3}` | outbox empty |\n\n**Alice sees and Bob sees:** the exact same title and body shown in [the converged note](node:final-note). If either reconnects again, it exchanges vectors and receives no ops; the exchange is idempotent.",
+                  "children": [
+                    {
+                      "id": "final-note",
+                      "label": "Converged note v3",
+                      "kind": "concept",
+                      "description": "Both replicas and the server now materialize this state:\n\n```\ntitle: Weekend Trip (Bob)\n\nPacking:\n- passport + visa (expires 2027)\n- charger\n- adapter\n- sunscreen\n```\n\nHidden history still contains Alice's title write and the original baseline. The visible document is identical on all three stores."
+                    }
+                  ]
+                },
+                {
+                  "id": "step-6-verify",
+                  "label": "Step 6 — Verify, clean up, retain history",
+                  "kind": "step",
+                  "description": "**Verification and cleanup.**\n\n- Compare a canonical content hash of v3 on the server with both clients after their acks; they match.\n- Confirm the log has one copy of each `(actor, counter)` and that Alice's retried `a1–a3` did not create a second write.\n- Persist the version vector and the empty outbox on both devices; clear the synced badge.\n- Keep tombstones and losing writes in the op log until every replica has acked v3. Compaction may follow; never compact below a replica's vector.\n- Expose an optional `History` view so Alice can see her losing title write and Bob can see the original baseline.\n- Any future edit starts from v3 and receives a new Lamport time. No modal conflict dialog was needed."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "merge",
+          "label": "Conflict resolution rules",
+          "kind": "area",
+          "description": "The CRDT defines a deterministic order for every concurrent edit, so the result does not depend on which device reconnects first. Rules apply per item, not by replacing the whole note. Duplicate suppression is separate from conflict resolution: it prevents the same op from being applied twice.",
+          "children": [
+            {
+              "id": "same-anchor",
+              "label": "Same-anchor inserts",
+              "kind": "rule",
+              "description": "Two inserts that name the same left anchor are concurrent. Order them by `(Lamport, actorId)` ascending, then by counter. Example: `a2` (L5, alice) and `b2` (L5, bob) both follow `passport`; Alice sorts first, so the text is `passport + visa (expires 2027)`. Replaying the same ops in either order produces this exact sequence."
+            },
+            {
+              "id": "title-lww",
+              "label": "Metadata: LWW register",
+              "kind": "rule",
+              "description": "Title and other single-value fields are last-writer-wins registers. Compare `(Lamport, actorId)`; the greater value wins, with actor ID as a deterministic tie-break. Here `a1` and `b1` are both L4 and `bob > alice`, so Bob's title wins. The losing write remains in history, not destroyed."
+            },
+            {
+              "id": "delete-edit",
+              "label": "Deletes vs concurrent edits",
+              "kind": "rule",
+              "description": "Deletes create tombstones and never erase op history. Original characters under a tombstone do not reappear. A concurrent insert whose anchor falls inside a deleted range is preserved and re-anchored to the nearest live position; the UI can group such orphaned fragments for cleanup. Example: if Bob deleted `- charger` while Alice inserted ` (USB-C)` after `charger`, the deleted baseline characters stay gone but Alice's ` (USB-C)` fragment survives, and a `History` view can show both intents. If the product requires `delete wins`, enforce it as an application policy on top, not by dropping ops."
+            },
+            {
+              "id": "commutative",
+              "label": "Commutative, associative, idempotent",
+              "kind": "rule",
+              "description": "Merge depends only on the set of ops, not arrival order. Alice-first, Bob-first, and simultaneous delivery all produce v3. Duplicate ops are ignored by `(actor, counter)`. This is why the server can merge each reconnect as it arrives and still converge."
+            },
+            {
+              "id": "causal",
+              "label": "Causal readiness",
+              "kind": "rule",
+              "description": "An op is applied only after its dependencies are present. If `b2` arrived before `srv:2`, the client would buffer it and request the missing range. Version vectors make that request exact. Out-of-order network delivery cannot create a different document."
+            },
+            {
+              "id": "dedupe",
+              "label": "Duplicate suppression and lost acks",
+              "kind": "rule",
+              "description": "The server appends an op only if `(actor, counter)` is unseen; that pair is the idempotency key. A retry after a lost ack carries the same IDs, so the server returns the current ack without appending, merging again, advancing the version, or re-broadcasting. The client keeps ops in its outbox until an ack vector covers them and never renumbers a retry. This prevents duplicate visible insertions such as a second ` + visa` or `- adapter`, and it avoids bumping Lamport time for a replayed op. Client-side duplicate delivery follows the same rule: an already-seen `(actor, counter)` is a no-op."
+            }
+          ]
+        },
+        {
+          "id": "guarantees",
+          "label": "Guarantees and operational notes",
+          "kind": "area",
+          "description": "What the plan promises, and how the implementation handles crashes, duplicates, lost acknowledgements, and user expectations.",
+          "children": [
+            {
+              "id": "sec",
+              "label": "Strong eventual consistency",
+              "kind": "guarantee",
+              "description": "Any two replicas with the same op set have identical state. Convergence does not require a central lock or a conflict dialog; the server's merge and each client's merge produce the same document."
+            },
+            {
+              "id": "no-loss",
+              "label": "No silent loss",
+              "kind": "guarantee",
+              "description": "Ops are immutable. LWW losers and tombstoned text remain in the log and optional history. Visible state may hide them, but a history or restore path can recover them."
+            },
+            {
+              "id": "idempotent",
+              "label": "Crash-, retry-, and lost-ack-safe",
+              "kind": "guarantee",
+              "description": "The outbox survives restarts. If an ack is lost, the ops stay queued and are retried with the same `(actor, counter)` IDs. Server appends are deduplicated by that pair, so the server returns the current ack without a second write or version bump. A client clears only ops covered by the ack vector it receives."
+            },
+            {
+              "id": "order-independent",
+              "label": "Reconnect order does not matter",
+              "kind": "guarantee",
+              "description": "Alice-first, Bob-first, or simultaneous delivery all yield v3. Staggered reconnection and a lost-ack retry are operational details, not merge inputs."
+            },
+            {
+              "id": "ux",
+              "label": "User-visible behavior",
+              "kind": "guarantee",
+              "description": "Local edits apply immediately (optimistic). A sync badge shows offline, pending, retrying, or synced. If an ack is lost, Alice sees pending or retrying until the duplicate-safe retry gets a fresh ack; her document does not gain duplicate text. Remote merges can reorder text or change an LWW title; both users see the same final note. A non-blocking `History` or `Resolve` view can surface losing or re-anchored edits, but the default is no modal conflict prompt."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "outbox",
+      "target": "server",
+      "kind": "syncs",
+      "label": "replays pending ops on reconnect or ack timeout"
+    },
+    {
+      "source": "server",
+      "target": "outbox",
+      "kind": "syncs",
+      "label": "acks coverage and returns missing ops"
+    },
+    {
+      "source": "step-3-alice",
+      "target": "server",
+      "kind": "syncs",
+      "label": "push a1–a3 with vector {srv:3, alice:3}"
+    },
+    {
+      "source": "step-3b-retry",
+      "target": "server",
+      "kind": "syncs",
+      "label": "resend a1–a3 unchanged after the lost ack"
+    },
+    {
+      "source": "step-4-bob",
+      "target": "server",
+      "kind": "syncs",
+      "label": "push b1–b3 with vector {srv:3, bob:3}"
+    },
+    {
+      "source": "same-anchor",
+      "target": "step-4-bob",
+      "kind": "resolves",
+      "label": "orders a2 before b2"
+    },
+    {
+      "source": "title-lww",
+      "target": "step-4-bob",
+      "kind": "resolves",
+      "label": "awards the title to b1"
+    },
+    {
+      "source": "commutative",
+      "target": "step-4-bob",
+      "kind": "resolves",
+      "label": "makes arrival order irrelevant"
+    },
+    {
+      "source": "dedupe",
+      "target": "step-3b-retry",
+      "kind": "resolves",
+      "label": "ignores already-stored a1–a3 and re-acks v2"
+    },
+    {
+      "source": "doc-state",
+      "target": "op-model",
+      "kind": "uses",
+      "label": "materialized from immutable ops"
+    },
+    {
+      "source": "causal",
+      "target": "version-vector",
+      "kind": "uses",
+      "label": "requests only missing ranges"
+    },
+    {
+      "source": "delete-edit",
+      "target": "op-model",
+      "kind": "uses",
+      "label": "writes tombstones instead of erasing"
+    },
+    {
+      "source": "dedupe",
+      "target": "op-model",
+      "kind": "uses",
+      "label": "keys on the unique (actor, counter) pair"
+    },
+    {
+      "source": "final-note",
+      "target": "doc-state",
+      "kind": "uses",
+      "label": "is the visible CRDT state at v3"
+    },
+    {
+      "source": "phase-a",
+      "target": "phase-b",
+      "kind": "precedes"
+    },
+    {
+      "source": "phase-b",
+      "target": "phase-c",
+      "kind": "precedes"
+    },
+    {
+      "source": "phase-c",
+      "target": "phase-d",
+      "kind": "precedes"
+    },
+    {
+      "source": "step-3-alice",
+      "target": "step-3b-retry",
+      "kind": "precedes",
+      "label": "lost ack triggers the retry"
+    },
+    {
+      "source": "step-4-bob",
+      "target": "final-note",
+      "kind": "produces",
+      "label": "merges concurrent branches into v3"
+    },
+    {
+      "source": "step-5-converged",
+      "target": "final-note",
+      "kind": "produces",
+      "label": "confirms every replica materializes v3"
+    }
+  ]
+}

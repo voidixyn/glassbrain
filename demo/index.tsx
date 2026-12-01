@@ -27,7 +27,7 @@ import { StepButton } from '../viewer/controls';
 import { ScrollArea } from '../src/react/ScrollArea';
 import { ignoreOf, inspectGraph, openingView, profileFromJson } from '../cli/model';
 import { HOST } from './host';
-import { Conversation, FormatSwitch, MarkdownFile, GraphFile, graphFile, type GraphStats, type ReadingCopy } from './ReadingDemo';
+import { runLabel, PromptText, Conversation, FormatSwitch, MarkdownFile, GraphFile, graphFile, type GraphStats, type ReadingCopy } from './ReadingDemo';
 import { graphStats } from './readable.mjs';
 import { CSS } from './style';
 
@@ -84,7 +84,7 @@ function diffCandidates(v: VerId): VerId[] {
  */
 type DemoText = Partial<Record<Lang, string>>;
 interface DemoMeta {
-  description?: DemoText; source?: DemoText; prompt?: DemoText; command?: string; commandNote?: DemoText; assetBase?: string; order?: number;
+  description?: DemoText; source?: DemoText; prompt?: DemoText; followUp?: DemoText; runModel?: string; command?: string; commandNote?: DemoText; assetBase?: string; order?: number;
   /** Initial look knob values when switching to this dataset. Graphs with dense nodes and long labels (source code, say) look crowded with the defaults; give them their own here. */
   view?: Partial<Look>;
 }
@@ -342,7 +342,7 @@ const TEXT = {
     gData: 'Data', gLayout: 'Layout', gInteract: 'Interaction', gLook: 'Appearance', gAdvanced: 'Advanced',
     openFolder: 'Open folder…',
     modelIs: 'Source children become parent links in the model', modelMeta: (n: number) => `${n} nodes`,
-    kinds: (n: number) => `${n} kinds`, points: (n: number) => `${n} points`, savedName: 'saved',
+    kindLabels: (n: number) => `${n} custom labels`, points: (n: number) => `${n} points`, savedName: 'saved',
     diffIs: 'Compare with an earlier version',
     profileIs: 'Kinds, colours and detail fields · opening view in appearance.defaultView', profileCode: 'code', pageOnly: 'this page',
     layoutIs: 'This version’s positions · else cache · else layoutMode', noEntry: 'not this version',
@@ -374,7 +374,7 @@ const TEXT = {
     gData: '数据', gLayout: '布局', gInteract: '交互', gLook: '外观', gAdvanced: '高级',
     openFolder: '打开文件夹…',
     modelIs: '源文件的 children 解析为模型中的 parent 关系', modelMeta: (n: number) => `${n} 节点`,
-    kinds: (n: number) => `${n} 种`, points: (n: number) => `${n} 个点`, savedName: '存下的',
+    kindLabels: (n: number) => `${n} 个自定义标签`, points: (n: number) => `${n} 个点`, savedName: '存下的',
     diffIs: '跟更早的一版对比',
     profileIs: '种类、配色与详情字段 · 首屏由 appearance.defaultView 指定', profileCode: '代码', pageOnly: '页面自己的',
     layoutIs: '这一版存下的坐标 · 没有就用缓存 · 再没有按 layoutMode', noEntry: '没有这一版',
@@ -657,10 +657,11 @@ function CopyButton({ text, label, copied, icon = false }: { text: string; label
 
 let lastExample: string | undefined;
 
-function DemoExample({ project, meta, lang, t }: { project: string; meta: DemoMeta; lang: Lang; t: Text }) {
+function DemoExample({ project, meta, lang, t, follow }: { follow: boolean; project: string; meta: DemoMeta; lang: Lang; t: Text }) {
   const [reveal] = useState(() => lastExample !== project);
   useEffect(() => { lastExample = project; }, [project]);
-  const prompt = meta.prompt?.[lang] ?? meta.prompt?.en;
+  const message = follow && meta.followUp ? meta.followUp : meta.prompt;
+  const prompt = message?.en ?? message?.zh;
   const text = prompt ?? meta.command;
   const note = meta.commandNote?.[lang] ?? meta.commandNote?.en;
   const markdown = (s: string) => renderInline(s, { resolveUrl: u => new URL(u, REPO).href });
@@ -670,11 +671,12 @@ function DemoExample({ project, meta, lang, t }: { project: string; meta: DemoMe
   }
   return <div className="f-src f-prompt">
     <div className="example-title">
-      {prompt ? t.agentPrompt : t.shellScript}
+      {prompt ? follow && meta.followUp ? (lang === 'zh' ? '后续提示词' : 'Follow-up prompt') : t.agentPrompt : t.shellScript}
+      {prompt && meta.runModel && <span className="example-context">{runLabel(meta.runModel, lang)}</span>}
       {!prompt && <span className="example-context">{t.repoRoot}</span>}
     </div>
-    <div className={reveal ? 'example-body reveal' : 'example-body'}>
-      {prompt ? markdown(prompt) : <code className="shell-command">
+    <div className={reveal ? 'example-body reveal' : 'example-body'} lang={meta.runModel ? 'en' : undefined}>
+      {prompt ? <PromptText text={prompt} /> : <code className="shell-command">
         {note && <span className="shell-note"># {note}</span>}
         <span className="shell-prefix" aria-hidden="true">$ </span>{text}
       </code>}
@@ -744,7 +746,14 @@ function CodeView(p: { lines: CodeLine[]; head: (extra: ReactNode) => ReactNode;
 function App() {
   const [lang, setLang] = useState<Lang>(query.get('lang') === 'zh' ? 'zh' : 'en');
   const T: Text = TEXT[lang];
-  useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; }, [lang]);
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    if (location.protocol === 'file:') return;
+    const url = new URL(location.href);
+    if (lang === 'zh') url.searchParams.set('lang', lang);
+    else url.searchParams.delete('lang');
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }, [lang]);
   const [mode, setMode] = useState<'browse' | 'diff'>('browse');
   const [rounds, setRounds] = useState<number>(DEFAULT_DIFF_LAYOUT.rounds);
   const [iters, setIters] = useState<number>(DEFAULT_DIFF_LAYOUT.iterations);
@@ -753,6 +762,9 @@ function App() {
   const [cur, setCur] = useState<VerId>(() => {
     const version = query.get('snapshot');
     if (version && VERSIONS.includes(version)) return version;
+    // Keep links to the previous Boards demo pointing at the corresponding pass.
+    if (!documents && version === 'boards/3-linked') return 'boards/2-merged';
+    if (!documents && (version === 'boards/1-docs' || version === 'boards/2-client')) return 'boards/1-inventories';
     const first = versionsOf(PROJECTS[0]);
     return documents ? first[first.length - 1] : first[0];
   });
@@ -928,6 +940,7 @@ function App() {
   const pickProj = (p: string) => {
     if (p !== proj) {
       setDisplayed(null);
+      setMdSelection(null);
       const versions = versionsOf(p);
       setCur(documents ? versions[versions.length - 1] : versions[0]);
     }
@@ -977,7 +990,7 @@ function App() {
     profile: (
       <Row name="profile" k="profile" desc={T.profileIs}>
         <FileChip name={profPick === 'default' ? 'defaultProfile' : profPick === 'loaded' ? T.loadedName : profileText(projOf(cur)) ? '_profile.json' : OWN_PROFILE}
-          meta={T.kinds(Object.keys(canvasProfile.kindLabels).length)}
+          meta={T.kindLabels(Object.keys(canvasProfile.kindLabels).length)}
           text={JSON.stringify(selectedProfile.raw ?? canvasProfile, null, 1)} />
         <Menu label={T.more} items={[
           { label: profileText(projOf(cur)) ? '_profile.json' : OWN_PROFILE, checked: profPick === 'own', onClick: () => setProf('own') },
@@ -1129,18 +1142,24 @@ function App() {
   );
 
   const counterpart = new URL(window.__GB_OTHER_PAGE__ ?? 'index.html', location.href);
-  if (window.__GB_READING_CASES__.includes(proj)) {
+  const hasReading = window.__GB_READING_CASES__.includes(proj);
+  if (query.has('raw')) counterpart.searchParams.set('raw', '');
+  if (hasReading) {
     const selected = proj + '/' + graphPass;
     counterpart.searchParams.set('snapshot', VERSIONS.includes(selected) ? selected : cur);
   }
   if (lang === 'zh') counterpart.searchParams.set('lang', 'zh');
-  const pageLink = <a className="demo-link" href={counterpart.href}>{documents
+  const pageLink = hasReading && <a className="demo-link" href={counterpart.href}>{documents
     ? (lang === 'zh' ? '在完整示例中探索' : 'Explore the full demo')
     : (lang === 'zh' ? '对照 Markdown 阅读' : 'Compare with Markdown')} →</a>;
-  const formatSwitch = <FormatSwitch graph={graph} toggle={() => setGraph(!graph)} />;
-  const filename = (graph ? copy?.graphName : copy?.markdownName) ?? '';
+  const formatSwitch = <FormatSwitch lang={lang} graph={graph} toggle={() => setGraph(!graph)} />;
+  const [mdSelection, setMdSelection] = useState<{ project: string; index: number } | null>(null);
+  const lastTurn = (copy?.turns.length ?? 1) - 1;
+  const mdIndex = mdSelection?.project === proj ? mdSelection.index : lastTurn;
+  const entry = copy?.turns[mdIndex];
+  const filename = (graph ? copy?.graphName : entry?.file) ?? '';
   const saveDelivery = () => {
-    if (copy) download(filename, graph ? graphFile(copy, graphPass) : copy.markdown,
+    if (copy && entry) download(filename, graph ? graphFile(copy, graphPass) : entry.markdown,
       graph ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8');
   };
   return (
@@ -1206,7 +1225,7 @@ function App() {
                 if (!asRef) setCur(v);
                 else if (v !== cur && cands.includes(v)) setPinnedRef(v);
               }} />
-            {mode !== 'diff' && <DemoExample key={proj} project={proj} meta={dp.meta} lang={lang} t={T} />}
+            {mode !== 'diff' && <DemoExample key={proj} project={proj} meta={dp.meta} lang={lang} t={T} follow={cur !== versionsOf(proj)[0]} />}
             {mode === 'diff' && ref_ && (
               <div className="f-diff">
                 <Menu label={T.before} className="pm" items={cands.map((v) => ({ label: projOf(v) === proj ? verLabel(v).name : v, checked: v === ref_, onClick: () => setPinnedRef(v) }))}
@@ -1221,7 +1240,7 @@ function App() {
         </header>
 
         {/* Bottom: one card, props or code. The switch stays in the card's corner; the title scrolls away with the content. */}
-        {copy ? <Conversation key={proj} lang={lang} copy={copy} graph={graph} name={filename}
+        {copy ? <Conversation key={proj} lang={lang} copy={copy} graph={graph} turn={entry!} name={filename}
           stats={displayed?.project === proj ? displayed.stats : copy.graphStats[nameOf(cur)]}
           brain={<Brain />} save={saveDelivery} /> : <section className="card">
           <div className="card-tog" role="group">
@@ -1268,7 +1287,7 @@ function App() {
         {copy ? graph
           ? <GraphFile key={proj} copy={copy} version={graphPass} dark={dark} onPass={(version, model, profile) =>
             setDisplayed({ project: proj, version, stats: graphStats(model, profile) })} />
-          : <MarkdownFile key={proj} copy={copy} name={filename} lang={lang} save={saveDelivery} /> : <GraphCanvas
+          : <MarkdownFile key={proj} copy={copy} index={mdIndex} select={index => setMdSelection({ project: proj, index })} lang={lang} save={saveDelivery} /> : <GraphCanvas
           key={proj}
           datasetKey={proj}
           model={model}

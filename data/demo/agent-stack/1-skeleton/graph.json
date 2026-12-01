@@ -1,174 +1,247 @@
 {
-  "name": "Agent stack — pass 1 skeleton",
+  "name": "AI Agent Stack — Pass 1 Skeleton",
   "nodes": [
     {
-      "id": "root",
-      "label": "Agent stack",
-      "kind": "root",
+      "id": "stack",
+      "label": "AI Agent Stack — Five-Area Field Guide",
+      "kind": "area",
+      "description": "A first-pass field guide to the stack that makes an AI agent work. The map is split into five areas, read in order: **models and context** (the intelligence), the **host runtime** (the orchestrator), **tools and services** (the capabilities and side effects), **MCP** (a standard way to attach context and tools), and **A2A** (a standard way for independent agents to delegate work). Each branch states the component's responsibility and the data or messages it exchanges. This is pass 1: a complete five-area skeleton. Pass 2 checks it against the official MCP and A2A specifications, corrects it, and traces one task that uses both a tool and another agent.",
       "children": [
         {
-          "id": "harness",
-          "label": "Harness / runtime",
-          "kind": "component",
-          "children": [
-            { "id": "loop", "label": "Agent loop", "kind": "component" },
-            { "id": "context", "label": "Context assembly", "kind": "component" },
-            { "id": "tool-router", "label": "Tool router", "kind": "component" },
-            { "id": "a2a-client", "label": "A2A client", "kind": "component" }
-          ]
-        },
-        {
-          "id": "models",
-          "label": "Models",
-          "kind": "layer",
-          "children": [
-            { "id": "llm", "label": "LLM inference", "kind": "model" },
-            { "id": "model-api", "label": "Provider model API", "kind": "model" }
-          ]
-        },
-        {
-          "id": "tools",
-          "label": "Tools",
-          "kind": "layer",
-          "children": [
-            { "id": "tool-schema", "label": "Tool schema", "kind": "tool" },
-            { "id": "local-tools", "label": "Local tools", "kind": "tool" },
-            { "id": "mcp-tools", "label": "MCP tools", "kind": "tool" }
-          ]
-        },
-        {
-          "id": "protocols",
-          "label": "Protocols",
-          "kind": "layer",
+          "id": "models-context",
+          "label": "1 · Models & Context",
+          "kind": "area",
+          "description": "The intelligence layer. A language model turns a token sequence into the next tokens. Context management decides which instructions, messages, tool results, and retrieved documents occupy the model's limited context window. Nothing here has durable memory or direct tool access; the runtime re-invokes the model with new observations.",
           "children": [
             {
-              "id": "mcp",
-              "label": "MCP",
-              "kind": "protocol",
-              "children": [
-                { "id": "mcp-participants", "label": "Host / client / server", "kind": "component" },
-                {
-                  "id": "mcp-primitives",
-                  "label": "Server primitives",
-                  "kind": "component",
-                  "children": [
-                    { "id": "mcp-prim-tools", "label": "Tools", "kind": "primitive" },
-                    { "id": "mcp-prim-resources", "label": "Resources", "kind": "primitive" },
-                    { "id": "mcp-prim-prompts", "label": "Prompts", "kind": "primitive" }
-                  ]
-                },
-                {
-                  "id": "mcp-client-features",
-                  "label": "Client features",
-                  "kind": "component",
-                  "children": [
-                    { "id": "mcp-elicitation", "label": "Elicitation", "kind": "primitive" },
-                    { "id": "mcp-deprecated", "label": "Deprecated features", "kind": "primitive" }
-                  ]
-                },
-                {
-                  "id": "mcp-transports",
-                  "label": "Transports",
-                  "kind": "component",
-                  "children": [
-                    { "id": "mcp-stdio", "label": "stdio", "kind": "transport" },
-                    { "id": "mcp-streamable-http", "label": "Streamable HTTP", "kind": "transport" }
-                  ]
-                },
-                { "id": "mcp-discovery", "label": "Discovery", "kind": "component" }
-              ]
+              "id": "mc-model",
+              "label": "Language Model",
+              "kind": "component",
+              "description": "A pretrained transformer (or ensemble) that generates text and structured output. It reads the assembled prompt and emits either assistant text or a tool/function call. It has no durable memory and no direct access to tools; the runtime re-invokes it with new observations. **Exchanges:** tokens in → text or tool-call tokens out."
             },
             {
-              "id": "a2a",
-              "label": "A2A",
-              "kind": "protocol",
-              "children": [
-                { "id": "a2a-participants", "label": "Client / remote agent", "kind": "component" },
-                { "id": "a2a-card", "label": "Agent Card", "kind": "component" },
-                {
-                  "id": "a2a-objects",
-                  "label": "Data model",
-                  "kind": "component",
-                  "children": [
-                    { "id": "a2a-task", "label": "Task", "kind": "object" },
-                    { "id": "a2a-message", "label": "Message", "kind": "object" },
-                    { "id": "a2a-part", "label": "Part", "kind": "object" },
-                    { "id": "a2a-artifact", "label": "Artifact", "kind": "object" }
-                  ]
-                },
-                {
-                  "id": "a2a-ops",
-                  "label": "Operations",
-                  "kind": "component",
-                  "children": [
-                    { "id": "a2a-send", "label": "SendMessage", "kind": "component" },
-                    { "id": "a2a-stream", "label": "SendStreamingMessage", "kind": "component" },
-                    { "id": "a2a-task-ops", "label": "Task operations", "kind": "component" },
-                    { "id": "a2a-push", "label": "Push notifications", "kind": "component" },
-                    { "id": "a2a-extended-card", "label": "Extended Agent Card", "kind": "component" }
-                  ]
-                },
-                {
-                  "id": "a2a-bindings",
-                  "label": "Protocol bindings",
-                  "kind": "component",
-                  "children": [
-                    { "id": "a2a-jsonrpc", "label": "JSON-RPC", "kind": "transport" },
-                    { "id": "a2a-grpc", "label": "gRPC", "kind": "transport" },
-                    { "id": "a2a-httpjson", "label": "HTTP+JSON/REST", "kind": "transport" }
-                  ]
-                }
-              ]
+              "id": "mc-prompt",
+              "label": "Prompt Assembly",
+              "kind": "component",
+              "description": "Builds the model input from system/developer instructions, tool schemas, conversation history, and retrieved context. It applies templates and ordering rules. **Exchanges:** receives history from the session manager and chunks from retrieval; sends one request payload to the model."
+            },
+            {
+              "id": "mc-context",
+              "label": "Context Window & Conversation State",
+              "kind": "component",
+              "description": "The bounded working set: system prompt, user/assistant turns, tool calls and results, and scratchpads. The runtime owns it and compacts or truncates it when it exceeds the model's window. **Exchanges:** an ordered message list with the model and the session store."
+            },
+            {
+              "id": "mc-retrieval",
+              "label": "Retrieval & Memory",
+              "kind": "component",
+              "description": "Embeds queries, searches a vector or keyword index, and returns relevant chunks, entities, or prior facts. Memory may be thread-scoped or long-lived (user profile, knowledge base). **Exchanges:** query in → ranked chunks or records out to prompt assembly."
+            },
+            {
+              "id": "mc-sampling",
+              "label": "Sampling & Decoding Controls",
+              "kind": "component",
+              "description": "Sets temperature, top-p, max tokens, stop sequences, and structured-output constraints such as a JSON schema. It shapes how deterministic or exploratory the output is. **Exchanges:** parameters attached to each model request."
             }
           ]
         },
         {
-          "id": "spec-check",
-          "label": "Spec check",
-          "kind": "layer",
+          "id": "host-runtime",
+          "label": "2 · Host Runtime",
+          "kind": "area",
+          "description": "The trusted orchestrator that owns the loop. It holds the conversation, calls the model, enforces policy, routes tool calls, and mediates every external connection. In an MCP deployment this process is also the MCP host.",
           "children": [
             {
-              "id": "corr-role",
-              "label": "Role separation",
-              "kind": "correction",
-              "children": [
-                { "id": "corr-mcp-a2a", "label": "MCP is not A2A", "kind": "correction" },
-                { "id": "corr-a2a-replaces", "label": "A2A does not replace MCP", "kind": "correction" }
-              ]
+              "id": "hr-loop",
+              "label": "Agent Loop / Orchestrator",
+              "kind": "component",
+              "description": "Runs the plan-act-observe cycle: assemble a prompt, call the model, parse intent, dispatch tool or agent calls, feed results back, and stop on a final answer. It is the only component that sees the whole conversation. **Exchanges:** model requests and responses, tool results, and delegated task updates."
             },
             {
-              "id": "corr-exec",
-              "label": "Execution and control",
-              "kind": "correction",
-              "children": [
-                { "id": "corr-tool-exec", "label": "Model does not execute tools", "kind": "correction" },
-                { "id": "corr-client-features", "label": "Roots, sampling, logging deprecated", "kind": "correction" }
-              ]
+              "id": "hr-session",
+              "label": "Session & Task State",
+              "kind": "component",
+              "description": "Persists conversation history, working memory, task status, and IDs for messages, tool calls, and tasks. It gives the loop continuity across turns and restarts. **Exchanges:** read/write message and task records with the loop."
             },
             {
-              "id": "corr-version",
-              "label": "Version and discovery drift",
-              "kind": "correction",
-              "children": [
-                { "id": "corr-mcp-state", "label": "MCP is stateless now", "kind": "correction" },
-                { "id": "corr-a2a-card", "label": "Agent Card path and shape", "kind": "correction" },
-                { "id": "corr-mcp-transport", "label": "Streamable HTTP, not HTTP+SSE", "kind": "correction" },
-                { "id": "corr-a2a-bindings", "label": "A2A has three bindings", "kind": "correction" }
-              ]
+              "id": "hr-dispatch",
+              "label": "Tool Router & Dispatcher",
+              "kind": "component",
+              "description": "Validates a requested tool name and arguments against its schema, applies policy, then routes the call to a local handler, an MCP client, or another agent. It normalizes results back into model-consumable content. **Exchanges:** tool call in → structured result or error out."
             },
             {
-              "id": "corr-scope",
-              "label": "Primitive and scope drift",
-              "kind": "correction",
-              "children": [
-                { "id": "corr-mcp-primitives", "label": "MCP is not tools-only", "kind": "correction" },
-                { "id": "corr-model-context", "label": "Model is not the context store", "kind": "correction" }
-              ]
+              "id": "hr-policy",
+              "label": "Policy, Consent & Safety",
+              "kind": "component",
+              "description": "Decides what may run: allow/deny lists, user approval prompts, credential scoping, redaction, rate limits, and audit logging. It gates tool calls, MCP connections, and A2A delegations. **Exchanges:** policy decisions and approval events with the loop and dispatcher."
+            },
+            {
+              "id": "hr-ui",
+              "label": "Client Application & UI",
+              "kind": "component",
+              "description": "The user-facing surface: chat, approvals, streaming output, task dashboards, and settings. It starts sessions and surfaces results. **Exchanges:** user intent in; streamed messages and artifacts out."
+            }
+          ]
+        },
+        {
+          "id": "tools-services",
+          "label": "3 · Tools & Services",
+          "kind": "area",
+          "description": "Everything the agent can call that is not the model itself: typed function tools, their executor and sandbox, external APIs, and the data and secrets behind them. Tools are where side effects happen.",
+          "children": [
+            {
+              "id": "ts-registry",
+              "label": "Tool Registry & Schemas",
+              "kind": "component",
+              "description": "The catalog shown to the model: tool names, descriptions, input JSON schemas, and result contracts. A good registry keeps the tool surface small and unambiguous. **Exchanges:** schema list to prompt assembly; the selected name and arguments back from the model."
+            },
+            {
+              "id": "ts-executor",
+              "label": "Tool Executor / Sandbox",
+              "kind": "component",
+              "description": "Runs the selected function with validated arguments, timeouts, resource limits, and isolation. It handles retries and converts exceptions into structured tool errors. **Exchanges:** validated call in → content or structured result out to the dispatcher."
+            },
+            {
+              "id": "ts-apis",
+              "label": "External APIs & Services",
+              "kind": "component",
+              "description": "REST/GraphQL endpoints, SaaS connectors, databases, and message queues. These are the real systems of record and often have side effects such as writes, payments, or messages. **Exchanges:** authenticated requests in → responses or events out via the executor."
+            },
+            {
+              "id": "ts-data",
+              "label": "Data Stores & Secrets",
+              "kind": "component",
+              "description": "Files, object storage, relational and vector databases, and credential stores. Tools read and write here; secrets are injected at execution time rather than exposed to the model. **Exchanges:** scoped reads and writes plus short-lived credentials."
+            },
+            {
+              "id": "ts-result",
+              "label": "Result Normalizer",
+              "kind": "component",
+              "description": "Truncates, summarizes, redacts, and formats tool output (text, JSON, images, links) so it fits the context window and is safe to show. **Exchanges:** raw tool output in → model- and UI-ready content out."
+            }
+          ]
+        },
+        {
+          "id": "mcp",
+          "label": "4 · Model Context Protocol (MCP)",
+          "kind": "area",
+          "description": "An open JSON-RPC protocol that connects an AI application to external servers exposing tools, resources, and prompts. This first pass uses a simplified client-server view: the application side calls a client, each server is a focused capability provider, and JSON-RPC carries the messages. Pass 2 checks the official architecture and adds the missing host role and session rules.",
+          "children": [
+            {
+              "id": "mcp-client",
+              "label": "MCP Client",
+              "kind": "component",
+              "description": "Connects the host application to one MCP server and routes tool and resource calls. It receives results and notifications and hands them back to the application. **Exchanges:** tool/resource requests out; results, errors, and notifications in."
+            },
+            {
+              "id": "mcp-server",
+              "label": "MCP Server",
+              "kind": "component",
+              "description": "Exposes focused capabilities as MCP primitives. It can be a local process (files, git, database) or a remote service (external APIs). It performs the work and returns typed results. **Exchanges:** primitive calls in; content, errors, and change notifications out."
+            },
+            {
+              "id": "mcp-primitives",
+              "label": "Tools, Resources & Prompts",
+              "kind": "component",
+              "description": "The capabilities a server publishes: resources (context and data to read), tools (functions the model may call), and prompts (reusable templates). The client discovers them at session start. **Exchanges:** list/read/call operations with typed results."
+            },
+            {
+              "id": "mcp-capabilities",
+              "label": "Capability Negotiation",
+              "kind": "component",
+              "description": "At session start the two sides declare what they support: the server advertises resources, tools, and prompts; the client advertises features such as sampling. Only the negotiated features are used. **Exchanges:** capability maps during the initialization handshake."
+            },
+            {
+              "id": "mcp-transport",
+              "label": "JSON-RPC Transport",
+              "kind": "component",
+              "description": "The wire layer: JSON-RPC 2.0 requests, responses, and notifications over a transport such as stdio or streamable HTTP. Messages are correlated by id. **Exchanges:** JSON-RPC frames between client and server."
+            }
+          ]
+        },
+        {
+          "id": "a2a",
+          "label": "5 · Agent2Agent Protocol (A2A)",
+          "kind": "area",
+          "description": "An open protocol that lets one agent call another agent's advertised skills over HTTP and JSON-RPC. This first pass uses a simplified skill-RPC view: the caller sends a request, the remote agent performs work, and a response comes back. Pass 2 checks the official task-oriented, discovery-based model and adds the Agent Card and task lifecycle.",
+          "children": [
+            {
+              "id": "a2a-client",
+              "label": "A2A Client",
+              "kind": "component",
+              "description": "The application or agent that initiates a request on behalf of a user or another system. It selects a remote skill, sends a message, and waits for or streams the response. **Exchanges:** request messages out; responses and updates in."
+            },
+            {
+              "id": "a2a-server",
+              "label": "A2A Server / Remote Agent",
+              "kind": "component",
+              "description": "An agentic system that exposes an A2A endpoint and advertised skills. It receives messages, performs the requested work, and returns results. **Exchanges:** messages in; responses and status updates out."
+            },
+            {
+              "id": "a2a-model",
+              "label": "Message & Skill",
+              "kind": "component",
+              "description": "The request and response payload: a message with a role and content parts, plus the skill being invoked and any structured result. It is the unit the client and server exchange. **Exchanges:** message parts and skill selection in; result content out."
+            },
+            {
+              "id": "a2a-auth",
+              "label": "Authentication & Security",
+              "kind": "component",
+              "description": "The remote agent advertises the security schemes it accepts, and the caller presents credentials on each request. Scopes and authorization are enforced by the server. **Exchanges:** scheme metadata out; credentials and scoped access in."
+            },
+            {
+              "id": "a2a-binding",
+              "label": "HTTP / JSON-RPC Binding",
+              "kind": "component",
+              "description": "The transport binding: HTTP with JSON-RPC methods (and alternatives such as gRPC or REST). Streaming responses use server-sent events. **Exchanges:** operation calls and response or event streams."
             }
           ]
         }
       ]
     }
   ],
-  "edges": []
+  "edges": [
+    { "source": "mc-prompt", "target": "mc-context", "kind": "uses", "label": "reads conversation history" },
+    { "source": "mc-prompt", "target": "mc-retrieval", "kind": "uses", "label": "pulls relevant chunks" },
+    { "source": "mc-prompt", "target": "mc-model", "kind": "calls", "label": "sends assembled prompt" },
+    { "source": "mc-model", "target": "mc-prompt", "kind": "returns", "label": "emits text or tool calls" },
+    { "source": "mc-sampling", "target": "mc-model", "kind": "uses", "label": "sets decoding parameters" },
+
+    { "source": "hr-loop", "target": "mc-model", "kind": "calls", "label": "invokes the model each turn" },
+    { "source": "hr-loop", "target": "hr-session", "kind": "uses", "label": "reads and writes conversation and task state" },
+    { "source": "hr-loop", "target": "hr-dispatch", "kind": "calls", "label": "dispatches tool or agent calls" },
+    { "source": "hr-dispatch", "target": "ts-registry", "kind": "uses", "label": "validates arguments against tool schemas" },
+    { "source": "hr-policy", "target": "hr-dispatch", "kind": "gates", "label": "approves or blocks each call" },
+    { "source": "hr-ui", "target": "hr-loop", "kind": "uses", "label": "starts sessions and sends user intent" },
+    { "source": "hr-loop", "target": "hr-ui", "kind": "returns", "label": "streams answers and artifacts" },
+
+    { "source": "ts-executor", "target": "ts-registry", "kind": "uses", "label": "resolves implementation and schema" },
+    { "source": "ts-executor", "target": "ts-apis", "kind": "calls", "label": "makes authenticated requests" },
+    { "source": "ts-executor", "target": "ts-data", "kind": "uses", "label": "reads and writes data, injects secrets" },
+    { "source": "ts-executor", "target": "ts-result", "kind": "returns", "label": "raw output for normalization" },
+    { "source": "ts-registry", "target": "mc-prompt", "kind": "exposes", "label": "tool schemas for prompt assembly" },
+
+    { "source": "mcp-client", "target": "mcp-server", "kind": "calls", "label": "sends tool and resource requests" },
+    { "source": "mcp-server", "target": "mcp-client", "kind": "returns", "label": "returns results and notifications" },
+    { "source": "mcp-server", "target": "mcp-primitives", "kind": "exposes", "label": "publishes tools, resources, and prompts" },
+    { "source": "mcp-client", "target": "mcp-transport", "kind": "uses", "label": "speaks JSON-RPC over stdio or HTTP" },
+    { "source": "mcp-server", "target": "mcp-transport", "kind": "uses", "label": "serves JSON-RPC requests" },
+    { "source": "mcp-client", "target": "mcp-capabilities", "kind": "uses", "label": "negotiates supported features with the server" },
+    { "source": "mcp-server", "target": "mcp-capabilities", "kind": "exposes", "label": "advertises resources, tools, and prompts" },
+    { "source": "hr-dispatch", "target": "mcp-client", "kind": "calls", "label": "routes MCP tool calls to a client" },
+    { "source": "mcp-server", "target": "ts-apis", "kind": "uses", "label": "wraps external APIs and services" },
+    { "source": "mcp-server", "target": "ts-data", "kind": "uses", "label": "reads local or remote data" },
+
+    { "source": "a2a-client", "target": "a2a-server", "kind": "delegates", "label": "sends a goal to a remote agent" },
+    { "source": "a2a-server", "target": "a2a-client", "kind": "returns", "label": "returns results and status updates" },
+    { "source": "a2a-server", "target": "a2a-model", "kind": "uses", "label": "processes messages and produces results" },
+    { "source": "a2a-client", "target": "a2a-model", "kind": "uses", "label": "builds messages and tracks the request" },
+    { "source": "a2a-client", "target": "a2a-binding", "kind": "uses", "label": "speaks HTTP and JSON-RPC" },
+    { "source": "a2a-server", "target": "a2a-binding", "kind": "uses", "label": "serves requests and streams updates" },
+    { "source": "a2a-client", "target": "a2a-auth", "kind": "uses", "label": "authenticates with a declared scheme" },
+    { "source": "a2a-server", "target": "a2a-auth", "kind": "exposes", "label": "advertises accepted security schemes" },
+    { "source": "hr-loop", "target": "a2a-client", "kind": "calls", "label": "delegates a sub-task to another agent" },
+    { "source": "hr-policy", "target": "a2a-client", "kind": "gates", "label": "authorizes outbound delegation" },
+    { "source": "a2a-server", "target": "mcp-server", "kind": "uses", "label": "may call its own MCP servers privately" }
+  ]
 }

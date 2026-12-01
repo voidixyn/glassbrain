@@ -5,9 +5,9 @@ npm run demo          # → demo/dist/index.html    everything under data/demo/
 npm run demo:public   # → demo/dist/public.html   only the allow-listed datasets (the live demo)
 ```
 
-Each build also writes a companion reading demo (`compare.html`, or `public-compare.html` in the public build). The public pair is mirrored to `site/index.html` and `site/compare.html` for Pages. Link to a version with `?snapshot=project/version` and add `lang=zh` for Chinese.
+Each build also writes a companion reading demo (`compare.html`, or `public-compare.html` in the public build). The public pair is mirrored to `site/index.html` and `site/compare.html` for Pages. Link to a version with `?snapshot=project/version` and add `lang=zh` for Chinese interface labels. The original English prompts, replies, and artifacts stay together with the model attribution and word counts.
 
-The reader shares the explorer’s dataset picker, language and theme. Its three cases pair the CLI’s standalone HTML viewer with a separately authored Markdown file. The file tile downloads the artifact. Prompts, final replies and the word-count convention are in [the recordings](../data/reading-demo/README.md).
+The reader shares the explorer’s dataset picker, language and theme. Its four cases pair the CLI’s standalone HTML viewer with independently authored Markdown. Offline notes opens with the revised plan compared to the original. Both Markdown editions can also be read and downloaded. The file tile downloads the artifact. Prompts, final replies and the word-count convention are in [the recordings](../data/reading-demo/README.md).
 
 Each page is **one self-contained HTML file**: double-click it, no server, no network. Data is
 inlined into the page (browsers refuse `fetch` of neighboring files on `file://`), and the canvas uses the built-in main-thread layout runner.

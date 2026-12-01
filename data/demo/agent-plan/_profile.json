@@ -1,67 +1,43 @@
 {
   "nodePalette": {
-    "plan": "#0f172a",
-    "stage": "#1d4ed8",
-    "topic": "#64748b",
-    "group": "#3f3f46",
-    "decision": "#d97706",
-    "branch": "#16a34a",
-    "step": "#0891b2",
-    "failure": "#dc2626",
-    "recovery": "#7c3aed",
-    "state": "#475569",
-    "invariant": "#0d9488",
-    "assumption": "#ca8a04",
-    "view": "#db2777",
-    "test": "#65a30d"
+    "plan": "#6d28d9",
+    "area": "#2563eb",
+    "phase": "#d97706",
+    "step": "#059669",
+    "concept": "#475569",
+    "rule": "#dc2626",
+    "guarantee": "#0891b2"
   },
   "edgePalette": {
-    "flow": "#2563eb",
-    "requires": "#8b5cf6",
-    "recovers": "#f43f5e",
-    "raises": "#f59e0b",
-    "resolves": "#10b981",
-    "converges": "#ec4899",
-    "observes": "#6366f1",
-    "verifies": "#84cc16",
-    "violates": "#b91c1c"
+    "syncs": "#2563eb",
+    "resolves": "#dc2626",
+    "uses": "#64748b",
+    "precedes": "#d97706",
+    "produces": "#059669"
   },
   "kindLabels": {
     "plan": "Plan",
-    "stage": "Stage",
-    "topic": "Topic",
-    "group": "Group",
-    "decision": "Decision",
-    "branch": "Chosen branch",
+    "area": "Area",
+    "phase": "Phase",
     "step": "Step",
-    "failure": "Failure path",
-    "recovery": "Recovery",
-    "state": "Observable state",
-    "invariant": "Invariant",
-    "assumption": "Assumption",
-    "view": "User view",
-    "test": "Test",
-    "flow": "flows to",
-    "requires": "requires",
-    "recovers": "recovers from",
-    "raises": "raises",
-    "resolves": "resolves",
-    "converges": "converges with",
-    "observes": "observes",
-    "verifies": "verifies",
-    "violates": "violates"
+    "concept": "Concept",
+    "rule": "Merge rule",
+    "guarantee": "Guarantee"
   },
   "appearance": {
     "defaultView": "flow"
   },
   "demo": {
-    "order": 4,
+    "order": 5,
     "description": {
-      "en": "Offline edits from local save through reconnect and recovery",
-      "zh": "追踪两次离线编辑，从本地保存到回执丢失和重连。"
+      "en": "Offline collaboration before and after a lost acknowledgement",
+      "zh": "对照共享笔记的离线同步初稿与回执丢失后的修订稿"
     },
     "prompt": {
-      "en": "Using `npx glassbrain` to map each decision and failure path in depth, save a step-by-step plan for an offline notes editor that follows Alice and Bob’s conflicting edits from the first local save through a lost acknowledgement to what each sees after reconnecting."
+      "en": "Using `npx glassbrain`\nI’m designing a shared notes editor. Alice and Bob edit the same note offline, then reconnect one after the other. Write the full sync plan. At each step, show what each device and the server store, how conflicting edits merge, and what each person sees."
+    },
+    "followUp": {
+      "en": "Add one condition. The server saved Alice’s edit, but its acknowledgement was lost, so her device retries. Keep the original plan and revise it to show how duplicate writes are prevented and what Alice sees."
     }
   }
 }
